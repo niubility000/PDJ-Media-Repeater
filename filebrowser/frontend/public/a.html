@@ -1,0 +1,2591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <script>
+    !function(){if(document.getElementById("baidu-tongji-script"))return;window._hmt=window._hmt||[];var t=document.createElement("script");t.id="baidu-tongji-script",t.src="https://hm.baidu.com/hm.js?8cd25f4a6ff603e61707fa049681a149";var e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(t,e)}();
+  </script>
+  <title>PDJ计算天天练</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+    }
+
+    .container {
+      background: #fff;
+      border-radius: 20px;
+      padding: 24px 30px;
+      max-width: 800px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      position: relative;
+      z-index: 10;
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 15px;
+      font-size: 26px;
+    }
+
+    .user-switch {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .user-switch-group {
+      display: flex;
+      gap: 0;
+    }
+
+    .user-switch-group button {
+      padding: 8px 24px;
+      font-size: 14px;
+      border: 2px solid #ddd;
+      border-radius: 0;
+      background: #f8f9fa;
+      color: #666;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: inherit;
+    }
+
+    .user-switch-group button:first-child {
+      border-radius: 8px 0 0 8px;
+    }
+
+    .user-switch-group button:last-child {
+      border-radius: 0 8px 8px 0;
+    }
+
+    .user-switch-group button.active {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+      border-color: #667eea;
+    }
+
+    .user-switch-group button:not(.active):hover {
+      background: #e9ecef;
+    }
+
+    .user-switch .btn-settings {
+      padding: 6px 18px;
+      font-size: 14px;
+      background: #2196F3;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: inherit;
+    }
+
+    .user-switch .btn-settings:hover {
+      background: #1976D2;
+    }
+
+    .btn {
+      padding: 12px 30px;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      margin-top: 8px;
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+      display: block;
+      margin: 0 auto 20px;
+    }
+
+    .btn-start:hover {
+      transform: scale(1.05);
+      box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .progress-bar {
+      height: 6px;
+      background: #eee;
+      border-radius: 3px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 3px;
+      transition: width 0.3s ease;
+    }
+
+    .question-area {
+      display: none;
+    }
+
+    .question-card {
+      background: #f8f9fa;
+      border-radius: 15px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 6px;
+      border: 2px solid #e9ecef;
+      height: 38vh;
+      display: flex;
+    flex-direction: column;
+    justify-content: center;
+    }
+
+    .question {
+      font-size: 4em;
+      color: #333;
+      margin-bottom: 14px;
+      letter-spacing: 4px;
+      font-weight: bold;
+    }
+
+    .answer-input {
+      width: 110px;
+      padding: 10px;
+      font-size: 22px;
+      text-align: center;
+      border: 2px solid #ddd;
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.3s;
+    }
+
+    .answer-span {
+      display: none;
+      min-width: 110px;
+      font-size: 22px;
+      text-align: center;
+      border: 2px solid #667eea;
+      border-radius: 10px;
+      color: #333;
+      background: #f8f9fa;
+      min-height: 46px;
+      line-height: 46px;
+      box-sizing: border-box;
+    }
+
+    .answer-span.correct {
+      border-color: #4CAF50;
+      background: #e8f5e9;
+    }
+
+    .answer-span.wrong {
+      border-color: #f44336;
+      background: #ffebee;
+    }
+
+    .answer-input:focus {
+      border-color: #667eea;
+    }
+
+    .answer-input.correct {
+      border-color: #4CAF50;
+      background: #e8f5e9;
+    }
+
+    .answer-input.wrong {
+      border-color: #f44336;
+      background: #ffebee;
+    }
+
+    .feedback {
+      font-size: 17px;
+      margin-top: 10px;
+      min-height: 22px;
+      font-weight: bold;
+    }
+
+    .feedback.correct {
+      color: #4CAF50;
+    }
+
+    .feedback.wrong {
+      color: #f44336;
+    }
+
+    .feedback.hint {
+      color: #FF9800;
+      font-size: 14px;
+      margin-top: 8px;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 14px;
+      color: #666;
+    }
+
+    .result-area {
+      display: none;
+      text-align: center;
+    }
+
+    .result-card {
+      background: #f8f9fa;
+      border-radius: 15px;
+      padding: 30px;
+      margin-bottom: 20px;
+    }
+
+    .score-circle {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+      color: #fff;
+      font-size: 36px;
+      font-weight: bold;
+    }
+
+    .result-details {
+      font-size: 16px;
+      color: #555;
+      line-height: 2;
+    }
+
+    .history-list {
+      max-height: 200px;
+      overflow-y: auto;
+      margin-top: 15px;
+      text-align: left;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-bottom: 5px;
+      font-size: 14px;
+    }
+
+    .history-item.correct {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+
+    .history-item.wrong {
+      background: #ffebee;
+      color: #c62828;
+    }
+
+    .history-item span:first-child {
+      font-family: monospace;
+    }
+
+    .btn-retry {
+      background: #FF9800;
+      color: #fff;
+    }
+
+    .btn-retry:hover {
+      background: #f57c00;
+    }
+
+    .type-select {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .type-select-btn {
+      padding: 10px 24px;
+      font-size: 14px;
+      font-family: inherit;
+      border: 2px solid #667eea;
+      border-radius: 8px;
+      background: #f8f9fa;
+      color: #333;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .type-select-btn:hover {
+      background: #eef1fd;
+    }
+
+    .type-select-btn:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(102,126,234,0.2);
+    }
+
+    /* 题型选择弹窗遮罩：挡住底层页面，底层按钮不可点击 */
+    .type-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 2000;
+      display: none;
+    }
+
+    .type-overlay.active {
+      display: block;
+    }
+
+    .type-panel {
+      display: none;
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%;
+      max-width: 480px;
+      max-height: 84vh;
+      overflow-y: auto;
+      padding: 22px 24px;
+      background: #fff;
+      border: 1px solid #dde2f3;
+      border-radius: 14px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+      text-align: left;
+      z-index: 2001;
+    }
+
+    .type-panel.open {
+      display: block;
+    }
+
+    .type-panel-title {
+      margin: 0 0 10px;
+      font-size: 15px;
+      color: #888;
+    }
+
+    .type-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 2px;
+      font-size: 16px;
+      color: #444;
+      cursor: pointer;
+      user-select: none;
+      border-bottom: 1px solid #f2f2f2;
+    }
+
+    .type-item:last-of-type {
+      border-bottom: none;
+    }
+
+    .type-item input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      accent-color: #667eea;
+      cursor: pointer;
+    }
+
+    .type-panel-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .type-panel-actions .btn {
+      padding: 9px 24px;
+      font-size: 15px;
+    }
+
+    .type-btn-confirm {
+      background: #667eea;
+      color: #fff;
+    }
+
+    .type-btn-confirm:hover {
+      background: #5568d3;
+    }
+
+    .type-btn-cancel {
+      background: #ececec;
+      color: #555;
+    }
+
+    .type-summary {
+      margin-top: 8px;
+      font-size: 13px;
+      color: #888;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .mul-filter {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      margin: 2px 0 10px;
+      padding: 10px 12px;
+      background: #f7f8fc;
+      border-radius: 8px;
+    }
+
+    .mul-filter.active {
+      display: flex;
+    }
+
+    .mul-filter-label {
+      width: 100%;
+      font-size: 13px;
+      color: #888;
+    }
+
+    .mul-filter-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 15px;
+      color: #555;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .mul-filter-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      accent-color: #667eea;
+    }
+
+    .voice-indicator {
+      text-align: center;
+      font-size: 14px;
+      color: #667eea;
+      margin: 4px;
+      animation: voicePulse 1s infinite;
+    }
+    @keyframes voicePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .next-question {
+      text-align: center;
+      font-size: 2em;
+      color: #bbb;
+      border-top: 1px dashed #e0e0e0;
+    }
+    .next-question span {
+      color: #999;
+    }
+
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr) 1.1fr;
+      grid-template-rows: repeat(4, 1fr);
+      gap: 6px;
+      max-width: 280px;
+      margin: 0 auto;
+    }
+
+    .numpad-key {
+      padding: 12px 0;
+      font-size: 20px;
+      border: 2px solid #ddd;
+      border-radius: 10px;
+      background: #f8f9fa;
+      color: #333;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+      text-align: center;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .numpad-key:hover {
+      background: #e9ecef;
+      border-color: #667eea;
+    }
+
+    .numpad-key:active {
+      background: #667eea;
+      color: #fff;
+    }
+
+    /* 缩放动画由实际点击事件触发，避免按住时按钮缩小导致鼠标移出、点击失效 */
+    .numpad-key.pressed {
+      animation: numpad-press 0.16s ease;
+    }
+
+    @keyframes numpad-press {
+      0% { transform: scale(1); }
+      50% { transform: scale(0.92); }
+      100% { transform: scale(1); }
+    }
+
+    .numpad-key.numpad-enter {
+      grid-column: 4;
+      grid-row: 2 / 4;
+      font-size: 22px;
+      color: #4CAF50;
+      border-color: #c8e6c9;
+      background: #f1f8f1;
+    }
+
+    .numpad-key.numpad-enter:active {
+      background: #4CAF50;
+      color: #fff;
+    }
+
+    .numpad-key.numpad-enter.next {
+      background: #2196F3;
+      color: #fff;
+      border-color: #2196F3;
+      font-size: 14px;
+    }
+
+    .numpad-key.numpad-back {
+      font-size: 20px;
+      color: #f44336;
+      border-color: #ffcdd2;
+    }
+
+    .numpad-key.numpad-back:active {
+      background: #f44336;
+      color: #fff;
+    }
+
+    .numpad-key.numpad-fav {
+      font-size: 20px;
+      color: #FF9800;
+      border-color: #ffe0b2;
+    }
+
+    .numpad-key.numpad-fav:active {
+      background: #FF9800;
+      color: #fff;
+    }
+
+    .numpad-key.numpad-fav.favorited {
+      color: #fff;
+      background: #FF9800;
+      border-color: #FF9800;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-10px); }
+      75% { transform: translateX(10px); }
+    }
+
+    .shake {
+      animation: shake 0.4s ease;
+    }
+
+    @keyframes pop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    .pop {
+      animation: pop 0.3s ease;
+    }
+
+    /* 庆祝动画 */
+    .celebration-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+      display: none;
+    }
+
+    .celebration-overlay.active {
+      display: block;
+    }
+
+    .confetti {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      top: -10px;
+      animation: confetti-fall linear forwards;
+    }
+
+    @keyframes confetti-fall {
+      0% {
+        transform: translateY(0) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(100vh) rotate(720deg);
+        opacity: 0;
+      }
+    }
+
+    .celebration-text {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      text-align: center;
+      z-index: 10000;
+      pointer-events: auto;
+      display: none;
+    }
+
+    .celebration-text.active {
+      display: block;
+      animation: celebration-pop 1s ease forwards 0.3s;
+    }
+
+    .celebration-text .trophy {
+      font-size: 80px;
+      margin-bottom: 15px;
+    }
+
+    .celebration-text .msg {
+      font-size: 28px;
+      font-weight: bold;
+      color: #FFD700;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+      background: rgba(255,255,255,0.95);
+      padding: 20px 40px;
+      border-radius: 15px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    }
+
+    .celebration-text .submsg {
+      font-size: 18px;
+      color: #666;
+      margin-top: 10px;
+      background: antiquewhite;
+    }
+
+    .celebration-close {
+      position: absolute;
+      top: -30px;
+      right: -30px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.5);
+      color: #fff;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .celebration-close:hover {
+      background: rgba(0, 0, 0, 0.7);
+      transform: scale(1.1);
+    }
+
+    @keyframes celebration-pop {
+      0% { transform: translate(-50%, -50%) scale(0); }
+      60% { transform: translate(-50%, -50%) scale(1.1); }
+      100% { transform: translate(-50%, -50%) scale(1); }
+    }
+
+    .ok-toast {
+      position: fixed;
+      top: 10%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      background: rgba(108, 183, 110, 0.95);
+      color: #fff;
+      font-size: 58px;
+      font-weight: bold;
+      padding: 10px 30px;
+      border-radius: 20px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      z-index: 3000;
+      display: none;
+      pointer-events: none;
+    }
+
+    .ok-toast.active {
+      display: block;
+      animation: ok-pop 0.4s ease forwards;
+    }
+
+    @keyframes ok-pop {
+      0% { transform: translate(-50%, -50%) scale(0); }
+      70% { transform: translate(-50%, -50%) scale(1.1); }
+      100% { transform: translate(-50%, -50%) scale(1); }
+    }
+
+    .settings-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 2000;
+      display: none;
+    }
+
+    .settings-overlay.active {
+      display: block;
+    }
+
+    .settings-modal {
+      position: fixed;
+      top: 30%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: #fff;
+      padding: 24px 32px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      z-index: 2001;
+      display: none;
+      max-width: 580px;
+      text-align: center;
+      width: 90%;
+    }
+
+    .settings-modal.active {
+      display: block;
+    }
+
+    .settings-item {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      margin: 14px 0;
+      color: #666;
+      font-size: 14px;
+    }
+
+    .settings-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+
+    .settings-voice-hint {
+      color: #4CAF50;
+      font-size: 13px;
+      margin-top: 4px;
+      display: none;
+      text-align: justify;
+      text-align-last: left;
+    }
+
+    .settings-voice-hint.active {
+      display: block;
+    }
+
+    @media screen and (max-width: 600px) {
+      body {
+        padding: 0;
+        overflow: hidden;
+      }
+      .container {
+        border-radius: 0;
+        padding: 50px 16px;
+        max-width: 100%;
+        width: 100%;
+        min-height: 100vh;
+        box-shadow: none;
+      }
+      h1 {
+        font-size: 22px;
+        margin-bottom: 12px;
+      }
+      .user-switch-group button {
+        padding: 6px 18px;
+        font-size: 13px;
+      }
+      .user-switch .btn-settings {
+        padding: 5px 14px;
+        font-size: 13px;
+      }
+      .type-select-btn {
+        padding: 8px 18px;
+        font-size: 13px;
+      }
+      .type-panel {
+        max-width: 100%;
+      }
+      .question {
+        font-size: 28px;
+      }
+      .answer-input {
+        display: none;
+      }
+      .answer-span {
+        display: inline-block;
+        width: 100px;
+        font-size: 20px;
+        min-height: 50px;
+        line-height: 42px;
+      }
+      .numpad {
+        max-width: 100%;
+        gap: 5px;
+      }
+      .numpad-key {
+        padding: 10px 0;
+        font-size: 18px;
+      }
+      .celebration-text {
+        font-size: 24px;
+        width: 85%;
+      }
+      .ok-toast {
+        top: 10%;
+        font-size: 28px;
+        padding: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>PDJ计算天天练</h1>
+
+    <div class="user-switch" id="userSwitch">
+      <div class="user-switch-group">
+        <button id="user1Btn" class="active" onclick="switchUser(1)">用户一</button>
+        <button id="user2Btn" onclick="switchUser(2)">用户二</button>
+      </div>
+      <button class="btn-settings" onclick="openSettings()">设置</button>
+    </div>
+
+    <div class="start-area" id="startArea">
+      <div class="type-select">
+        <button type="button" class="type-select-btn" id="typeSelectBtn" onclick="toggleTypePanel()" aria-expanded="false" aria-controls="typePanel">题型选择</button>
+        <div class="type-summary" id="typeSummary"></div>
+      </div>
+
+      <div class="fav-auto-remove" id="favAutoRemove" style="display:none; text-align:center; color:#666; font-size:13px; margin-top:8px;">
+        如果收藏的题目连续正确 <input type="number" id="autoRemoveThreshold" value="3" min="1" max="20" style="width:40px; padding:2px 4px; font-size:13px; text-align:center; border:1px solid #ddd; border-radius:4px;"> 次，则自动移出收藏
+      </div>
+
+      <button class="btn btn-start" onclick="startQuiz()">开始练习</button>
+
+      <div class="history-list" id="historyList" style="margin-top:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="color:#666; font-size:16px;">历史记录</h3>
+          <span id="bestRecord" style="color:#FF9800; font-size:14px; font-weight:bold;"></span>
+          <button class="btn" onclick="clearHistory()" style="padding:6px 14px; font-size:13px; background:#f44336; color:#fff;">清空记录</button>
+        </div>
+        <div id="historyContent"></div>
+      </div>
+    </div>
+
+    <div class="question-area" id="questionArea">
+      <div class="stats">
+        <span>第 <b id="currentNum">1</b> / <b id="totalNum">10</b> 题</span>
+        <span>用时：<b id="timerDisplay">0秒</b> | 正确率：<b id="accuracyDisplay">0%</b> | 已错：<b id="wrongCountDisplay">0题</b></span>
+      </div>
+      <div class="stats" id="historyStats" style="font-size:13px; color:#888; display:none; justify-content: flex-end;">
+        <span>历史平均用时：<b id="avgTimeDisplay">0</b>秒 | 历史平均正确率：<b id="avgAccuracyDisplay">0%</b></span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="question-card">
+        <div class="question" id="questionText"></div>
+        <div>
+          <input type="number" class="answer-input" id="answerInput" placeholder="?" inputmode="none">
+          <span class="answer-span" id="answerSpan"></span>
+        </div>
+        <div class="feedback" id="feedback"></div>
+        <div class="feedback hint" id="hintText"></div>
+        <div class="voice-indicator" id="voiceIndicator" style="display:none;">🎤</div>
+        <div class="next-question" id="nextQuestion"></div>
+      </div>
+      <div class="numpad">
+        <button class="numpad-key" style="grid-column:1;grid-row:1" onclick="numpadInput('1')">1</button>
+        <button class="numpad-key" style="grid-column:2;grid-row:1" onclick="numpadInput('2')">2</button>
+        <button class="numpad-key" style="grid-column:3;grid-row:1" onclick="numpadInput('3')">3</button>
+        <button class="numpad-key" style="grid-column:1;grid-row:2" onclick="numpadInput('4')">4</button>
+        <button class="numpad-key" style="grid-column:2;grid-row:2" onclick="numpadInput('5')">5</button>
+        <button class="numpad-key" style="grid-column:3;grid-row:2" onclick="numpadInput('6')">6</button>
+        <button class="numpad-key numpad-enter" id="enterBtn" onclick="numpadEnter()">&#8629;</button>
+        <button class="numpad-key" style="grid-column:1;grid-row:3" onclick="numpadInput('7')">7</button>
+        <button class="numpad-key" style="grid-column:2;grid-row:3" onclick="numpadInput('8')">8</button>
+        <button class="numpad-key" style="grid-column:3;grid-row:3" onclick="numpadInput('9')">9</button>
+        <button class="numpad-key numpad-fav" style="grid-column:1;grid-row:4" id="favBtn" onclick="toggleFavorite()">&#9734;</button>
+        <button class="numpad-key" style="grid-column:2;grid-row:4" onclick="numpadInput('0')">0</button>
+        <button class="numpad-key numpad-back" style="grid-column:3;grid-row:4" onclick="numpadBackspace()">&#9003;</button>
+      </div>
+    </div>
+
+    <div class="result-area" id="resultArea">
+      <div class="result-card">
+        <div class="score-circle" id="scoreCircle">0</div>
+        <div class="result-details" id="resultDetails"></div>
+      </div>
+      <div class="history-list" id="resultHistory"></div>
+      <button class="btn btn-retry" onclick="restart()">确定</button>
+    </div>
+  </div>
+
+  <!-- 庆祝动画层 -->
+  <div class="celebration-overlay" id="celebrationOverlay"></div>
+  <div class="celebration-text" id="celebrationText">
+    <div class="celebration-close" id="celebrationClose" onclick="closeCelebration()">✕</div>
+    <div class="trophy">🏆</div>
+    <div class="msg" id="celebrationMsg">恭喜！全对！</div>
+    <div class="submsg" id="celebrationSub"></div>
+  </div>
+
+  <div class="ok-toast" id="okToast">OK</div>
+
+  <!-- 题型选择弹窗 -->
+  <div class="type-overlay" id="typeOverlay" onclick="closeTypePanel()"></div>
+  <div class="type-panel" id="typePanel" role="dialog" aria-modal="true" aria-label="选择题型">
+    <p class="type-panel-title">选择题型（可多选）</p>
+    <label class="type-item"><input type="checkbox" value="20">一年级上：二十以内加减</label>
+    <label class="type-item"><input type="checkbox" value="100">一年级下：一百以内加减</label>
+    <label class="type-item"><input type="checkbox" value="multiply" onchange="syncMulFilterVisibility()">二年级上：乘法口诀</label>
+    <div class="mul-filter" id="mulFilter">
+      <span class="mul-filter-label">口诀范围（不选则 1~9 全部）</span>
+      <label class="mul-filter-item"><input type="checkbox" value="1" onchange="saveMulFilter()">1</label>
+      <label class="mul-filter-item"><input type="checkbox" value="2" onchange="saveMulFilter()">2</label>
+      <label class="mul-filter-item"><input type="checkbox" value="3" onchange="saveMulFilter()">3</label>
+      <label class="mul-filter-item"><input type="checkbox" value="4" onchange="saveMulFilter()">4</label>
+      <label class="mul-filter-item"><input type="checkbox" value="5" onchange="saveMulFilter()">5</label>
+      <label class="mul-filter-item"><input type="checkbox" value="6" onchange="saveMulFilter()">6</label>
+      <label class="mul-filter-item"><input type="checkbox" value="7" onchange="saveMulFilter()">7</label>
+      <label class="mul-filter-item"><input type="checkbox" value="8" onchange="saveMulFilter()">8</label>
+      <label class="mul-filter-item"><input type="checkbox" value="9" onchange="saveMulFilter()">9</label>
+    </div>
+    <label class="type-item"><input type="checkbox" value="divide" onchange="syncMulFilterVisibility()">二年级上：除法 (根据乘法口诀所选范围)</label>
+    <label class="type-item"><input type="checkbox" value="muladdsub" onchange="syncMulFilterVisibility()">二年级上：乘加与乘减 (乘法根据乘法口诀所选范围)</label>
+    <label class="type-item"><input type="checkbox" value="favorites">收藏中的题目</label>
+    <div class="type-panel-actions">
+      <button type="button" class="btn type-btn-cancel" onclick="closeTypePanel()">取消</button>
+      <button type="button" class="btn type-btn-confirm" onclick="confirmTypeSelection()">确定</button>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div class="settings-overlay" id="settingsOverlay" onclick="closeSettings()"></div>
+  <div class="settings-modal" id="settingsModal">
+    <h3 style="margin-top:0; color:#333; font-size:18px;">设置</h3>
+    <div class="settings-item">
+      <label for="questionCount" style="flex-shrink:0;">题目数量：</label>
+      <input type="number" id="questionCount" value="10" min="1" max="50" style="width:60px; padding:4px 8px; border:2px solid #ddd; border-radius:8px; text-align:center; font-size:14px;" onchange="saveQuestionCount(this.value)">
+      <span style="color:#999; font-size:12px;">题</span>
+    </div>
+    <div class="settings-item">
+      <input type="checkbox" id="soundToggle" checked>
+      <label for="soundToggle">开启音效</label>
+    </div>
+    <div class="settings-item">
+      <input type="checkbox" id="showNextToggle">
+      <label for="showNextToggle">显示下一题</label>
+    </div>
+    <div class="settings-item">
+      <input type="checkbox" id="voiceToggle" disabled>
+      <label for="voiceToggle" id="voiceToggleLabel">开启语音输入</label>
+    </div>
+    <div class="settings-voice-hint" id="settingsVoiceHint">
+      <p>推荐使用edge、google、safari浏览器，将自动调用浏览器自带语音识别接口。识别速度取决于网速。</p>
+      <p>可在对应页面朗读按钮内容'开始练习'、'确定'进行语音控制。</p>
+      <p>答题时可直接说数字。但由于语音识别引擎对单独的一位数'1''2''8'识别欠准确，可以加前缀，说'等于1，等于2'等。同时，有容错机制，在出现错题时，会提示'是错题吗？'，回答'是'或'不是'以继续。</p>
+    </div>
+    <button class="btn" onclick="closeSettings()" style="margin-top:16px; padding:8px 24px;">关闭</button>
+  </div>
+
+  <script>
+    let questions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let history = [];
+    let favorites = [];
+    let soundEnabled = true;
+    let waitingForNext = false;
+    let favConsecutiveCorrect = {};
+    let answerValue = '';
+    let quizStats = {};
+    const isMobile = () => window.innerWidth <= 600;
+
+    const QUESTION_TYPE_NAMES = {
+      '20': '二十以内加减',
+      '100': '一百以内加减',
+      'multiply': '乘法口诀',
+      'divide': '除法',
+      'muladdsub': '乘加与乘减',
+      'mixedops': '混合运算',
+      'favorites': '收藏中的题目'
+    };
+
+    function getQuizTypeName(range) {
+      return QUESTION_TYPE_NAMES[range] || '未知题型';
+    }
+
+    const STAT_RANGES = ['20', '100', 'divide', 'mixedops'];
+    function initQuizStats() {
+      STAT_RANGES.forEach(r => {
+        if (!quizStats[r]) quizStats[r] = { bestRecords: [], totalTime: 0, totalQuestions: 0, totalCorrect: 0 };
+      });
+    }
+
+    function getAnswerEl() {
+      return isMobile()
+        ? document.getElementById('answerSpan')
+        : document.getElementById('answerInput');
+    }
+
+    function setAnswerValue(val) {
+      answerValue = val;
+      if (isMobile()) {
+        document.getElementById('answerSpan').textContent = val || '';
+      } else {
+        document.getElementById('answerInput').value = val || '';
+      }
+    }
+
+    function getAnswerValue() {
+      // 桌面端用户可能直接用键盘输入到 input 框，需同步实际值
+      if (!isMobile()) {
+        const input = document.getElementById('answerInput');
+        if (input) answerValue = input.value;
+      }
+      return answerValue;
+    }
+
+    function setAnswerClass(cls) {
+      const input = document.getElementById('answerInput');
+      const span = document.getElementById('answerSpan');
+      input.className = 'answer-input' + (cls ? ' ' + cls : '');
+      span.className = 'answer-span' + (cls ? ' ' + cls : '');
+    }
+
+    let startTime;
+    let elapsedTime = 0;
+    let answered = false;
+    let maxRange = 20;
+    let currentUser = 1;
+    let timerInterval = null;
+    let mulFilterNums = []; // 乘法口诀筛选的数字列表
+    let selectedTypes = ['20']; // 已选题型（多选）
+
+    // 更新本次练习已错题数（统计当前及之前已作答的题目）
+    function updateWrongCount() {
+      const wrongEl = document.getElementById('wrongCountDisplay');
+      if (!wrongEl) return;
+      const wrongCount = questions.slice(0, currentIndex + 1).filter(q => q.isCorrect === false).length;
+      wrongEl.textContent = wrongCount + '题';
+    }
+
+    function startTimer() {
+      stopTimer();
+      const timerEl = document.getElementById('timerDisplay');
+      const accEl = document.getElementById('accuracyDisplay');
+      timerEl.style.color = '';
+      if (elapsedTime === 0) {
+        accEl.textContent = '0%';
+      }
+      updateWrongCount();
+      startTime = Date.now();
+      timerInterval = setInterval(() => {
+        const currentElapsed = elapsedTime + Math.floor((Date.now() - startTime) / 1000);
+        timerEl.textContent = formatDuration(currentElapsed);
+
+        const answeredCount = questions.slice(0, currentIndex + 1).filter(q => q.isCorrect !== undefined).length;
+
+        const stats = quizStats[maxRange];
+        if (stats && stats.totalQuestions > 0 && maxRange !== 'multiply' && maxRange !== 'favorites' && answeredCount > 0) {
+          const avgTimePerQuestion = stats.totalTime / stats.totalQuestions;
+          const expectedTime = Math.round(avgTimePerQuestion * answeredCount);
+          timerEl.style.color = elapsedTime > expectedTime ? '#f44336' : '';
+        }
+
+        if (answeredCount > 0) {
+          const correctCount = questions.slice(0, currentIndex + 1).filter(q => q.isCorrect === true).length;
+          accEl.textContent = Math.round(correctCount / answeredCount * 100) + '%';
+        }
+        updateWrongCount();
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        elapsedTime += Math.floor((Date.now() - startTime) / 1000);
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function formatDuration(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      if (m > 0) {
+        return m + '分' + s + '秒';
+      }
+      return s + '秒';
+    }
+
+    // 按用户加载数据
+    function loadUserData() {
+      history = JSON.parse(localStorage.getItem('mathQuizHistory_u' + currentUser) || '[]');
+      favorites = JSON.parse(localStorage.getItem('mathFavorites_u' + currentUser) || '[]');
+      favConsecutiveCorrect = JSON.parse(localStorage.getItem('mathFavConsec_u' + currentUser) || '{}');
+      quizStats = JSON.parse(localStorage.getItem('mathQuizStats_u' + currentUser) || '{}');
+      initQuizStats();
+      const savedCount = localStorage.getItem('mathQuestionCount_u' + currentUser);
+      if (savedCount) {
+        document.getElementById('questionCount').value = savedCount;
+      }
+      const savedShowNext = localStorage.getItem('mathShowNext_u' + currentUser);
+      document.getElementById('showNextToggle').checked = savedShowNext === 'true';
+      loadMulFilter();
+      loadSelectedTypes();
+    }
+
+    function saveHistory() {
+      localStorage.setItem('mathQuizHistory_u' + currentUser, JSON.stringify(history));
+    }
+
+    function saveQuizStats() {
+      localStorage.setItem('mathQuizStats_u' + currentUser, JSON.stringify(quizStats));
+    }
+
+    function saveQuestionCount(count) {
+      localStorage.setItem('mathQuestionCount_u' + currentUser, count);
+    }
+
+    function saveFavorites() {
+      localStorage.setItem('mathFavorites_u' + currentUser, JSON.stringify(favorites));
+    }
+
+    function saveFavConsecutive() {
+      localStorage.setItem('mathFavConsec_u' + currentUser, JSON.stringify(favConsecutiveCorrect));
+    }
+
+    // 切换用户
+    function switchUser(user) {
+      currentUser = user;
+      document.getElementById('user1Btn').classList.toggle('active', user === 1);
+      document.getElementById('user2Btn').classList.toggle('active', user === 2);
+      loadUserData();
+      initHistory();
+    }
+
+    // 收藏题目
+
+    // 判断题目是否已收藏（用 expr 作为唯一标识）
+    function isFavorited(q) {
+      return favorites.some(f => f.expr === q.expr);
+    }
+
+    // 切换收藏状态
+    function toggleFavorite() {
+      if (answered && !waitingForNext) return;
+      const q = questions[currentIndex];
+      const idx = favorites.findIndex(f => f.expr === q.expr);
+      if (idx >= 0) {
+        favorites.splice(idx, 1);
+      } else {
+        const fav = { expr: q.expr, answer: q.answer };
+        if (q.mulA !== undefined) { fav.mulA = q.mulA; fav.mulB = q.mulB; }
+        favorites.push(fav);
+      }
+      saveFavorites();
+      updateFavButton();
+    }
+    function updateFavButton() {
+      const btn = document.getElementById('favBtn');
+      if (!btn) return;
+      const q = questions[currentIndex];
+      const fav = isFavorited(q);
+      btn.innerHTML = fav ? '&#9733;' : '&#9734;';
+      btn.classList.toggle('favorited', fav);
+    }
+
+    // 中文数字
+    const CN_NUMS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+
+    // 初始化历史记录（按天统计）
+    function initHistory() {
+      const content = document.getElementById('historyContent');
+      const bestEl = document.getElementById('bestRecord');
+      if (history.length === 0) {
+        content.innerHTML = '<p style="text-align:center;color:#999;">暂无记录</p>';
+        bestEl.textContent = '';
+        return;
+      }
+
+      // 按天分组（北京时间）
+      const dayMap = {};
+      history.forEach(h => {
+        const d = new Date(h.date);
+        // 转换为北京时间日期字符串
+        const bjDate = new Date(d.getTime() + 8 * 3600000);
+        const dayKey = `${bjDate.getUTCFullYear()}-${String(bjDate.getUTCMonth()+1).padStart(2,'0')}-${String(bjDate.getUTCDate()).padStart(2,'0')}`;
+        if (!dayMap[dayKey]) dayMap[dayKey] = { total: 0, wrong: 0, time: 0 };
+        dayMap[dayKey].total += h.total;
+        dayMap[dayKey].wrong += (h.total - h.score);
+        dayMap[dayKey].time += (h.avgTime !== undefined ? h.avgTime * h.total : h.time);
+      });
+
+      // 按日期降序排列
+      const days = Object.keys(dayMap).sort((a, b) => b.localeCompare(a));
+
+      // 计算平均速度最快的那天
+      const bestDay = days.reduce((best, k) => {
+        const avg = dayMap[k].time / dayMap[k].total;
+        return (!best || avg < best.avg) ? { avg } : best;
+      }, null);
+      bestEl.textContent = bestDay ? '日排名最快：' + bestDay.avg.toFixed(1) + '秒/题' : '';
+
+      // 获取今天的日期（北京时间）
+      const now = new Date();
+      const bjNow = new Date(now.getTime() + 8 * 3600000);
+      const todayKey = `${bjNow.getUTCFullYear()}-${String(bjNow.getUTCMonth()+1).padStart(2,'0')}-${String(bjNow.getUTCDate()).padStart(2,'0')}`;
+
+      let html = '';
+      days.forEach(dayKey => {
+        const info = dayMap[dayKey];
+        const isToday = dayKey === todayKey;
+        const label = isToday
+          ? '今日'
+          : dayKey.replace(/(\d{4})-(\d{2})-(\d{2})/, '$1年$2月$3日');
+        const cls = info.wrong === 0 ? 'correct' : 'wrong';
+        html += `
+          <div class="history-item ${cls}">
+            <span>${label}</span>
+            <span>练习 ${info.total} 题，错误 ${info.wrong} 题，平均 ${(info.time / info.total).toFixed(1)}秒/题</span>
+          </div>`;
+      });
+
+      content.innerHTML = html;
+    }
+
+    // ========== 语音输入 ==========
+    let voiceEnabled = false;
+    let recognition = null;
+    let voiceAvailable = false;
+    let voiceSeq = 0;
+
+    function initVoice() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        voiceAvailable = false;
+        document.getElementById('voiceToggleLabel').textContent = '开启语音输入（不支持）';
+        return;
+      }
+      voiceAvailable = true;
+      document.getElementById('voiceToggle').disabled = false;
+
+      recognition = new SpeechRecognition();
+      recognition.lang = 'zh-CN';
+      recognition.continuous = true;
+      recognition.interimResults = false;
+
+      recognition.onresult = function(event) {
+        // 只处理最终结果，忽略中间结果
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          if (event.results[i].isFinal) {
+            const transcript = event.results[i][0].transcript.trim();
+
+            // 结果页面：说"确定"自动执行确定按钮
+            if (/确定/.test(transcript)) {
+              if (document.getElementById('resultArea').style.display === 'block') {
+                restart();
+                continue;
+              }
+            }
+
+            // 首页：说"开始练习"自动开始
+            if (/开始练习/.test(transcript)) {
+              const startArea = document.getElementById('startArea');
+              if (startArea.style.display !== 'none') {
+                startQuiz();
+                continue;
+              }
+            }
+
+            // 答题页面答错后：说"不是"则算对并取消收藏，然后进入下一题
+            if (/不是/.test(transcript)) {
+              if (waitingForNext) {
+                const q = questions[currentIndex];
+                q.isCorrect = true;
+                score++;
+                const idx = favorites.findIndex(f => f.expr === q.expr);
+                if (idx >= 0) {
+                  favorites.splice(idx, 1);
+                  saveFavorites();
+                }
+                const toast = document.getElementById('okToast');
+                toast.textContent = '已记录';
+                setTimeout(() => { goToNext(); }, 1000);
+                continue;
+              }
+            }
+
+            // 答题页面答错后：说"是"则进入下一题（保留错题和收藏）
+            if (/^(是|是的)/.test(transcript)) {
+              if (waitingForNext) {
+                const toast = document.getElementById('okToast');
+                toast.textContent = '已记录';
+                setTimeout(() => { goToNext(); }, 1000);
+                continue;
+              }
+            }
+
+            const num = extractNumber(transcript);
+            if (num === null) continue;
+            // 用序号过滤：如果结果到达时已经换题了，就忽略
+            const seqWhenResult = voiceSeq;
+            setTimeout(() => {
+              if (seqWhenResult !== voiceSeq) return; // 已经换题，忽略旧结果
+              if (answered) return;
+              setAnswerValue(String(num));
+              checkAnswer();
+            }, 0);
+          }
+        }
+      };
+
+      recognition.onerror = function() {
+        // 静默处理错误
+      };
+
+      recognition.onend = function() {
+        voiceRunning = false;
+        // continuous模式下，如果被意外停止，尝试重启
+        // 只在答题页面（内联display非none）且未答完时重启
+        // 注意：首页时CSS隐藏questionArea但style.display为空，不能用!=='none'判断
+        if (voiceEnabled && !answered && document.getElementById('questionArea').style.display !== 'none' && document.getElementById('questionArea').style.display !== '') {
+          setTimeout(() => {
+            if (voiceEnabled && !answered && !voiceRunning) {
+              try { recognition.start(); voiceRunning = true; } catch(e) {}
+            }
+          }, 300);
+        }
+      };
+    }
+
+    // 从语音文本中提取数字
+    function extractNumber(text) {
+      const cnMap = {'零':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};
+      // 优先匹配纯数字
+      const digitMatch = text.match(/\d+/);
+      if (digitMatch) return parseInt(digitMatch[0]);
+
+      // 中文数字：逐字映射
+      let result = '';
+      for (const ch of text) {
+        if (cnMap[ch] !== undefined) {
+          result += cnMap[ch];
+        }
+      }
+      if (result.length > 0) {
+        const n = parseInt(result);
+        if (!isNaN(n)) return n;
+      }
+
+      return null;
+    }
+
+    function startVoice() {
+      if (!recognition) return;
+      document.getElementById('voiceIndicator').style.display = 'block';
+      // 如果已经在运行，不重复启动（避免重复弹窗）
+      if (!voiceRunning) {
+        try {
+          recognition.start();
+          voiceRunning = true;
+        } catch(e) {}
+      }
+    }
+    // 设置弹窗
+    function openSettings() {
+      document.getElementById('settingsOverlay').classList.add('active');
+      document.getElementById('settingsModal').classList.add('active');
+    }
+
+    function closeSettings() {
+      document.getElementById('settingsOverlay').classList.remove('active');
+      document.getElementById('settingsModal').classList.remove('active');
+    }
+
+    // 语音开关变化
+    let voiceRunning = false;
+
+    document.getElementById('voiceToggle').addEventListener('change', function() {
+      voiceEnabled = this.checked;
+      const hint = document.getElementById('settingsVoiceHint');
+      if (this.checked) {
+        hint.classList.add('active');
+        if (recognition && !voiceRunning) {
+          try {
+            recognition.start();
+            voiceRunning = true;
+          } catch(e) {}
+        }
+      } else {
+        hint.classList.remove('active');
+        stopVoice();
+      }
+    });
+
+    // 音效开关：立即生效
+    document.getElementById('soundToggle').addEventListener('change', function() {
+      soundEnabled = this.checked;
+    });
+
+    // 显示下一题开关：立即持久化
+    document.getElementById('showNextToggle').addEventListener('change', function() {
+      localStorage.setItem('mathShowNext_u' + currentUser, this.checked);
+    });
+
+    loadUserData();
+    initHistory();
+    initVoice();
+    // 根据语音开关初始状态显示提示
+    if (document.getElementById('voiceToggle').checked) {
+      document.getElementById('settingsVoiceHint').classList.add('active');
+    }
+
+    // 清空历史记录
+    function clearHistory() {
+      if (history.length === 0 && favorites.length === 0) return;
+      if (confirm('确定要清空所有历史记录和收藏题目吗？')) {
+        history = [];
+        localStorage.removeItem('mathQuizHistory_u' + currentUser);
+        favorites = [];
+        favConsecutiveCorrect = {};
+        localStorage.removeItem('mathFavorites_u' + currentUser);
+        localStorage.removeItem('mathFavConsec_u' + currentUser);
+        initHistory();
+      }
+    }
+
+    // ========== 音效（Web Audio API 实时合成，不依赖任何 mp3 文件） ==========
+    let sharedAudioCtx = null;
+
+    // 清理早期版本缓存到 localStorage 的 mp3 base64 数据
+    try {
+      localStorage.removeItem('audio_cache_1');
+      localStorage.removeItem('audio_cache_2');
+    } catch (e) {}
+
+    // 懒加载共享 AudioContext：首次发声发生在用户点击回调中，可绕过浏览器自动播放限制
+    function getAudioCtx() {
+      if (!sharedAudioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        sharedAudioCtx = new AC();
+      }
+      if (sharedAudioCtx.state === 'suspended') {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+      return sharedAudioCtx;
+    }
+
+    // 播放单个音符：快速起音 + 指数衰减，听感更自然
+    function playTone(ctx, freq, startAt, duration, type, peakGain) {
+      const osc = ctx.createOscillator();
+      const gn = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, startAt);
+      gn.gain.setValueAtTime(0.0001, startAt);
+      gn.gain.exponentialRampToValueAtTime(peakGain, startAt + 0.015);
+      gn.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+      osc.connect(gn);
+      gn.connect(ctx.destination);
+      osc.start(startAt);
+      osc.stop(startAt + duration + 0.02);
+    }
+
+    // 钟琴/八音盒音色：基频 + 多组泛音（含钟特有的非谐和泛音），声音透亮有"闪光感"
+    // partials: [倍频, 音量比例, 衰减比例]
+    function playPartials(ctx, freq, startAt, duration, peakGain, partials) {
+      partials.forEach(([ratio, vol, decayRatio]) => {
+        const osc = ctx.createOscillator();
+        const gn = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * ratio, startAt);
+        const peak = peakGain * vol;
+        const decay = duration * decayRatio;
+        gn.gain.setValueAtTime(0.0001, startAt);
+        gn.gain.exponentialRampToValueAtTime(peak, startAt + 0.008);
+        gn.gain.exponentialRampToValueAtTime(0.0001, startAt + decay);
+        osc.connect(gn);
+        gn.connect(ctx.destination);
+        osc.start(startAt);
+        osc.stop(startAt + decay + 0.02);
+      });
+    }
+
+    // 透亮的钟琴音：高频泛音让音色"亮"，非谐和泛音让音色"透"
+    function playBell(ctx, freq, startAt, duration, peakGain) {
+      playPartials(ctx, freq, startAt, duration, peakGain, [
+        [1.0, 1.0, 1.0],
+        [2.0, 0.45, 0.6],
+        [2.76, 0.3, 0.45],   // 钟的非谐和泛音
+        [4.0, 0.15, 0.3],
+        [5.4, 0.08, 0.22]
+      ]);
+    }
+
+    // 温暖柔和的音：只加少量低次泛音，圆润不刺耳
+    function playWarmTone(ctx, freq, startAt, duration, peakGain) {
+      playPartials(ctx, freq, startAt, duration, peakGain, [
+        [1.0, 1.0, 1.0],
+        [2.0, 0.18, 0.7],
+        [3.0, 0.06, 0.5]
+      ]);
+    }
+
+    // 音效播放器
+    function playSound(type) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      if (type === 'correct') {
+        // true（正确）：钟琴音色演奏上行大三和弦琶音 C6 → E6 → G6，透亮欢快
+        playBell(ctx, 1046.5, now, 0.45, 0.2);          // C6
+        playBell(ctx, 1318.5, now + 0.09, 0.45, 0.2);   // E6
+        playBell(ctx, 1568.0, now + 0.18, 0.75, 0.24);  // G6（尾音延长并加强）
+        playBell(ctx, 2093.0, now + 0.27, 0.5, 0.1);    // C7 高音点缀，增加"闪亮"感
+      } else if (type === 'wrong') {
+        // false（错误）：温暖柔和的下行两音 A4 → F4，清晰提示但不刺耳
+        playWarmTone(ctx, 440.0, now, 0.3, 0.22);       // A4
+        playWarmTone(ctx, 349.23, now + 0.18, 0.5, 0.22); // F4
+      } else if (type === 'key') {
+        // 模拟键盘打字声 - 短促点击音，随机轻微偏移频率
+        const osc = ctx.createOscillator();
+        const gn = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(800 + Math.random() * 400, now);
+        osc.frequency.exponentialRampToValueAtTime(200, now + 0.03);
+        gn.gain.setValueAtTime(0.3, now);
+        gn.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.connect(gn);
+        gn.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      } else if (type === 'celebrate') {
+        // 庆祝音效 - 欢快琶音
+        const notes = [523, 659, 784, 1047, 784, 1047];
+        notes.forEach((freq, i) => {
+          playTone(ctx, freq, now + i * 0.1, 0.3, 'sine', 0.2);
+        });
+      }
+    }
+
+    // 生成随机数
+    function rand(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    // 题型选择面板
+    function getTypeCheckboxes() {
+      return Array.from(document.querySelectorAll('#typePanel .type-item input[type="checkbox"]'));
+    }
+
+    // 弹窗打开时禁用底层按钮，避免未确定就出题
+    function setStartAreaDisabled(disabled) {
+      document.querySelectorAll('#startArea .btn').forEach(btn => {
+        btn.disabled = disabled;
+      });
+    }
+
+    // 勾选乘法口诀/除法时显示 1~9 范围选项
+    function syncMulFilterVisibility() {
+      const on = getTypeCheckboxes().some(cb => cb.checked && (cb.value === 'multiply' || cb.value === 'divide' || cb.value === 'muladdsub'));
+      document.getElementById('mulFilter').classList.toggle('active', on);
+    }
+
+    function toggleTypePanel() {
+      const panel = document.getElementById('typePanel');
+      const btn = document.getElementById('typeSelectBtn');
+      const willOpen = !panel.classList.contains('open');
+      if (willOpen) {
+        const current = selectedTypes.slice();
+        getTypeCheckboxes().forEach(cb => { cb.checked = current.includes(cb.value); });
+        syncMulFilterVisibility();
+      }
+      panel.classList.toggle('open', willOpen);
+      document.getElementById('typeOverlay').classList.toggle('active', willOpen);
+      btn.setAttribute('aria-expanded', String(willOpen));
+      setStartAreaDisabled(willOpen);
+    }
+
+    function closeTypePanel() {
+      document.getElementById('typePanel').classList.remove('open');
+      document.getElementById('typeOverlay').classList.remove('active');
+      document.getElementById('typeSelectBtn').setAttribute('aria-expanded', 'false');
+      setStartAreaDisabled(false);
+    }
+
+    function confirmTypeSelection() {
+      const picked = getTypeCheckboxes().filter(cb => cb.checked).map(cb => cb.value);
+      if (picked.length === 0) {
+        alert('请至少选择一种题型');
+        return;
+      }
+      selectedTypes = picked;
+      maxRange = primaryType();
+      saveSelectedTypes();
+      syncTypeUI();
+      closeTypePanel();
+    }
+
+    // 主要题型（用于历史成绩统计；收藏不计入）
+    function primaryType() {
+      return selectedTypes.find(t => t !== 'favorites') || 'favorites';
+    }
+
+    // 同步按钮下方的当前题型说明、乘法筛选与收藏设置显隐
+    function syncTypeUI() {
+      const names = selectedTypes.map(getQuizTypeName);
+      document.getElementById('typeSummary').textContent = '当前：' + (selectedTypes.length === 1
+        ? names[0]
+        : '已选 ' + selectedTypes.length + ' 项（' + names.join('、') + '）');
+      document.getElementById('favAutoRemove').style.display = selectedTypes.includes('favorites') ? 'block' : 'none';
+      document.getElementById('mulFilter').classList.toggle('active', selectedTypes.includes('multiply') || selectedTypes.includes('divide') || selectedTypes.includes('muladdsub'));
+    }
+
+    function saveSelectedTypes() {
+      localStorage.setItem('mathTypes_u' + currentUser, JSON.stringify(selectedTypes));
+    }
+
+    function loadSelectedTypes() {
+      const valid = ['20', '100', 'multiply', 'divide', 'muladdsub', 'favorites'];
+      let saved = null;
+      try {
+        saved = JSON.parse(localStorage.getItem('mathTypes_u' + currentUser) || 'null');
+      } catch (err) {
+        saved = null;
+      }
+      const picked = Array.isArray(saved) ? saved.filter(t => valid.includes(t)) : [];
+      selectedTypes = picked.length ? picked : ['20'];
+      maxRange = primaryType();
+      syncTypeUI();
+    }
+
+    // 获取乘法口诀筛选的数字
+    function getMulFilter() {
+      const checks = document.querySelectorAll('#mulFilter input[type="checkbox"]');
+      const nums = [];
+      checks.forEach(cb => { if (cb.checked) nums.push(parseInt(cb.value)); });
+      return nums;
+    }
+
+    // 保存乘法口诀筛选状态
+    function saveMulFilter() {
+      mulFilterNums = getMulFilter();
+      localStorage.setItem('mathMulFilter_u' + currentUser, JSON.stringify(mulFilterNums));
+    }
+
+    // 加载乘法口诀筛选状态
+    function loadMulFilter() {
+      const saved = localStorage.getItem('mathMulFilter_u' + currentUser);
+      if (saved) {
+        mulFilterNums = JSON.parse(saved);
+      } else {
+        mulFilterNums = [];
+      }
+      const checks = document.querySelectorAll('#mulFilter input[type="checkbox"]');
+      checks.forEach(cb => { cb.checked = mulFilterNums.includes(parseInt(cb.value)); });
+    }
+
+    // 生成题目
+    function generateQuestion(forceType, forceRightSide) {
+      if (maxRange === 'multiply') {
+        return generateQuestionMul(forceType);
+      }
+      if (maxRange === 'divide') {
+        return generateQuestionDivide();
+      }
+      if (maxRange === 'muladdsub') {
+        return genMulAddSubQuestion();
+      }
+      if (maxRange === 'mixedops') {
+        return generateQuestionMixedOps(forceRightSide);
+      }
+      if (maxRange <= 20) {
+        return generateQuestion20(forceType, forceRightSide);
+      }
+      return generateQuestion100(forceType, forceRightSide);
+    }
+
+    // 按指定题型生成题目（不改变当前 maxRange）
+    function generateQuestionOf(type, forceType, forceRightSide) {
+      const prev = maxRange;
+      maxRange = type;
+      try {
+        return generateQuestion(forceType, forceRightSide);
+      } finally {
+        maxRange = prev;
+      }
+    }
+
+    // 判断是否进位加法（个位加个位>=10）
+    function hasCarry(a, b) {
+      return (a % 10) + (b % 10) >= 10;
+    }
+
+    // 判断是否退位减法（被减数个位<减数个位，需要借位）
+    function hasBorrow(a, b) {
+      return (a % 10) < (b % 10);
+    }
+
+    // 生成进位加法 a+b，确保个位之和>=10，结果<=maxVal
+    function genCarryAddition(maxVal) {
+      let a, b, attempts = 0;
+      do {
+        a = rand(2, maxVal - 2);
+        b = rand(2, maxVal - a - 1);
+        attempts++;
+      } while ((!hasCarry(a, b) || a + b >= maxVal) && attempts < 500);
+      return { a, b };
+    }
+
+    // 生成退位减法 a-b，确保被减数个位<减数个位，结果>=0
+    function genBorrowSubtraction(maxVal) {
+      const maxA = maxVal <= 20 ? 19 : maxVal;
+      let a, b, attempts = 0;
+      do {
+        a = rand(11, maxA);
+        b = rand(1, a - 1);
+        attempts++;
+      } while (!hasBorrow(a, b) && attempts < 500);
+      return { a, b };
+    }
+
+    // 生成普通加法（无进位）
+    function genPlainAddition(maxVal, minA, minB) {
+      let a, b, attempts = 0;
+      do {
+        a = rand(minA || 1, maxVal - 2);
+        b = rand(minB || 1, maxVal - a - 1);
+        attempts++;
+      } while ((hasCarry(a, b) || a + b >= maxVal) && attempts < 200);
+      return { a, b };
+    }
+
+    // 生成普通减法（无退位）
+    function genPlainSubtraction(maxVal, minA, minB) {
+      const maxA = maxVal <= 20 ? 19 : maxVal;
+      let a, b, attempts = 0;
+      do {
+        a = rand(minA || 2, maxA);
+        b = rand(minB || 1, a - 1);
+        attempts++;
+      } while (hasBorrow(a, b) && attempts < 200);
+      return { a, b };
+    }
+
+    // 生成一道加法或减法，可强制进位/退位，随机未知数位置
+    function genAddSub(maxVal, options) {
+      const { forceCarryBorrow, minA, minB, forceRightSide } = options || {};
+      const isAdd = Math.random() < 0.5;
+      let a, b, c, expr, answer;
+
+      if (isAdd) {
+        if (forceCarryBorrow) {
+          const pair = genCarryAddition(maxVal);
+          a = pair.a; b = pair.b;
+        } else {
+          const pair = genPlainAddition(maxVal, minA, minB);
+          a = pair.a; b = pair.b;
+        }
+        c = a + b;
+        const pos = forceRightSide ? 0 : rand(0, 2);
+        if (pos === 0) {
+          expr = `${a} + ${b} = ?`;
+          answer = c;
+        } else if (pos === 1) {
+          expr = `${a} + ? = ${c}`;
+          answer = b;
+        } else {
+          expr = `? + ${b} = ${c}`;
+          answer = a;
+        }
+      } else {
+        if (forceCarryBorrow) {
+          const pair = genBorrowSubtraction(maxVal);
+          a = pair.a; b = pair.b;
+        } else {
+          const pair = genPlainSubtraction(maxVal, minA, minB);
+          a = pair.a; b = pair.b;
+        }
+        c = a - b;
+        const pos = forceRightSide ? 0 : rand(0, 2);
+        if (pos === 0) {
+          expr = `${a} - ${b} = ?`;
+          answer = c;
+        } else if (pos === 1) {
+          expr = `${a} - ? = ${c}`;
+          answer = b;
+        } else {
+          expr = `? - ${b} = ${c}`;
+          answer = a;
+        }
+      }
+
+      return { expr, answer };
+    }
+
+    // ========== 二十以内加减法 ==========
+    function generateQuestion20(forceType, forceRightSide) {
+      if (forceType === 'mixed') {
+        return genMixed20(forceRightSide);
+      }
+      // 50% 进位/退位
+      if (Math.random() < 0.5) {
+        return genAddSub(20, { forceCarryBorrow: true, forceRightSide });
+      }
+      return genAddSub(20, { forceCarryBorrow: false, forceRightSide });
+    }
+
+    // 二十以内两步混合运算，随机未知数位置
+    function genMixed20(forceRightSide) {
+      const pattern = Math.random() < 0.5 ? 1 : 2;
+      let a, b, c, d, expr, answer, attempts = 0;
+      do {
+        if (pattern === 1) {
+          a = rand(2, 10); b = rand(1, 10); c = rand(1, 10);
+          if (a + b >= 20) a = rand(2, 19 - b);
+          d = a + b - c;
+          expr = `${a} + ${b} - ${c}`;
+        } else {
+          a = rand(5, 19); b = rand(1, 10); c = rand(1, 5);
+          if (a < b) { a = b + rand(1, Math.min(10, 19 - b)); }
+          if (a > 19) a = 19;
+          const maxC = 19 - (a - b);
+          if (maxC <= 0) { a = rand(10, 16); b = rand(1, 5); }
+          if (a - b + c >= 20) c = rand(1, Math.max(1, 19 - (a - b)));
+          d = a - b + c;
+          expr = `${a} - ${b} + ${c}`;
+        }
+        attempts++;
+      } while ((d < 0 || d >= 20) && attempts < 200);
+
+      // 混合运算：?只在等号右边（求结果）
+      if (pattern === 1) {
+        expr = `${a} + ${b} - ${c} = ?`; answer = d;
+      } else {
+        expr = `${a} - ${b} + ${c} = ?`; answer = d;
+      }
+      return { expr, answer };
+    }
+
+    // ========== 一百以内加减法 ==========
+    function generateQuestion100(forceType, forceRightSide) {
+      if (forceType === 'mixed') {
+        return genMixed100(forceRightSide);
+      }
+      // 50% 进位/退位
+      if (Math.random() < 0.5) {
+        return genAddSub(99, { forceCarryBorrow: true, forceRightSide });
+      }
+      return genAddSub(99, { forceCarryBorrow: false, forceRightSide });
+    }
+
+    // 一百以内两步混合运算，随机未知数位置
+    function genMixed100(forceRightSide) {
+      const pattern = Math.random() < 0.5 ? 1 : 2;
+      let a, b, c, d, expr, answer, attempts = 0;
+      do {
+        if (pattern === 1) {
+          a = rand(10, 80); b = rand(1, 20); c = rand(1, 20);
+          if (a + b >= 100) a = rand(10, 99 - b);
+          d = a + b - c;
+          expr = `${a} + ${b} - ${c}`;
+        } else {
+          a = rand(20, 99); b = rand(1, 20); c = rand(1, 20);
+          if (a < b) [a, b] = [b + 10, a];
+          if (a - b + c >= 100) c = rand(1, 99 - (a - b));
+          d = a - b + c;
+          expr = `${a} - ${b} + ${c}`;
+        }
+        attempts++;
+      } while ((d < 0 || d >= 100) && attempts < 100);
+      if (d < 0 || d >= 100) {
+        a = rand(10, 80); b = rand(1, 10); c = rand(1, 10);
+        d = a + b - c;
+        expr = `${a} + ${b} - ${c}`;
+      }
+
+      // 混合运算：?只在等号右边（求结果）
+      if (pattern === 1 || (d < 0 || d >= 100)) {
+        expr = `${a} + ${b} - ${c} = ?`; answer = d;
+      } else {
+        expr = `${a} - ${b} + ${c} = ?`; answer = d;
+      }
+      return { expr, answer };
+    }
+
+    // ========== 乘法口诀 ==========
+    function generateQuestionMul(forceType, ignoreFilter) {
+      let a, b, expr, answer;
+      const filter = ignoreFilter ? [] : getMulFilter();
+      if (filter.length > 0) {
+        // 按筛选数字出题：先随机选一个数字 N，再随机选 1~N 中的乘数
+        const n = filter[Math.floor(Math.random() * filter.length)];
+        const m = rand(1, n);
+        // 随机决定 a×b 还是 b×a 的显示顺序
+        if (Math.random() < 0.5) {
+          a = m; b = n;
+        } else {
+          a = n; b = m;
+        }
+      } else {
+        // 未筛选：全部 1-9 随机
+        if (Math.random() < 0.5) {
+          a = rand(1, 9); b = rand(1, 9);
+        } else {
+          b = rand(1, 9); a = rand(1, 9);
+        }
+      }
+      answer = a * b;
+      expr = `${a} \u00d7 ${b} = ?`;
+      return { expr, answer, mulA: a, mulB: b };
+    }
+
+    // ========== 除法（由乘法口诀转换） ==========
+    function generateQuestionDivide(ignoreFilter) {
+      // 复用乘法生成：得到乘法口诀中的两个因数 a、b（遵守当前筛选）
+      const mq = generateQuestionMul(undefined, ignoreFilter);
+      const a = mq.mulA, b = mq.mulB;
+      const c = a * b;
+      let expr, answer;
+      // 随机决定除数，求另一个因数：c ÷ a = ? 或 c ÷ b = ?
+      if (Math.random() < 0.5) {
+        expr = `${c} \u00f7 ${a} = ?`;
+        answer = b;
+      } else {
+        expr = `${c} \u00f7 ${b} = ?`;
+        answer = a;
+      }
+      // 保留 mulA/mulB，答完可朗读对应的乘法口诀
+      return { expr, answer, mulA: a, mulB: b };
+    }
+
+    // ========== 乘加 / 乘减（a×b 来自乘法口诀） ==========
+    function genMulAddSub(op) {
+      let a, b, prod, c, expr, answer, attempts = 0;
+      do {
+        a = rand(1, 9);
+        b = rand(1, 9);
+        prod = a * b;
+        attempts++;
+      } while (op === 'sub' && prod < 2 && attempts < 50);
+      if (op === 'add') {
+        c = rand(1, 9);
+        answer = prod + c;
+        expr = `${a} \u00d7 ${b} + ${c} = ?`;
+      } else {
+        c = rand(1, Math.min(9, Math.max(1, prod - 1)));
+        answer = prod - c;
+        expr = `${a} \u00d7 ${b} - ${c} = ?`;
+      }
+      return { expr, answer };
+    }
+
+    // ========== 二年级上：乘加与乘减（a×b+c / a×b-c） ==========
+    // a×b 来自乘法口诀（遵守所选口诀范围）；c 为 0~99 的整数，结果限定 0~99。
+    function genMulAddSubQuestion() {
+      const mq = generateQuestionMul();
+      const a = mq.mulA, b = mq.mulB;
+      const prod = a * b;
+      let c, expr, answer;
+      if (Math.random() < 0.5) {
+        c = rand(0, 99 - prod);
+        answer = prod + c;
+        expr = `${a} \u00d7 ${b} + ${c} = ?`;
+      } else {
+        c = rand(0, prod);
+        answer = prod - c;
+        expr = `${a} \u00d7 ${b} - ${c} = ?`;
+      }
+      return { expr, answer, mulA: a, mulB: b };
+    }
+
+    // ========== 二年级上：混合运算 ==========
+    // 包含：一年级上（二十以内加减）、一年级下（一百以内加减）、
+    //       二年级上（乘法口诀、除法）、a×b+c、a×b-c
+    function generateQuestionMixedOps(forceRightSide) {
+      const r = Math.random();
+      if (r < 1 / 6) {
+        return generateQuestion20(undefined, forceRightSide);
+      }
+      if (r < 2 / 6) {
+        return generateQuestion100(undefined, forceRightSide);
+      }
+      if (r < 3 / 6) {
+        // 混合运算中的乘法覆盖全部 1-9，不受筛选数字限制
+        return generateQuestionMul(undefined, true);
+      }
+      if (r < 4 / 6) {
+        // 除法由乘法口诀转换，同样覆盖全部 1-9
+        return generateQuestionDivide(true);
+      }
+      if (r < 5 / 6) {
+        return genMulAddSub('add');
+      }
+      return genMulAddSub('sub');
+    }
+
+    // 乘积转中文（乘法口诀读法）
+    function mulResultToChinese(n) {
+      if (n === 0) return '零';
+      if (n < 10) return CN_NUMS[n];
+      if (n === 10) return '一十';
+      if (n < 20) return '十' + CN_NUMS[n % 10];
+      const tens = Math.floor(n / 10);
+      const ones = n % 10;
+      if (ones === 0) return CN_NUMS[tens] + '十';
+      return CN_NUMS[tens] + '十' + CN_NUMS[ones];
+    }
+
+    // 朗读乘法口诀（使用 Web Speech API）
+    function speakFormula(a, b) {
+      if (!('speechSynthesis' in window)) return;
+      const small = Math.min(a, b);
+      const big = Math.max(a, b);
+      const product = small * big;
+      const resultCN = product < 10 ? '得' + CN_NUMS[product] : mulResultToChinese(product);
+      const formula = CN_NUMS[small] + CN_NUMS[big] + resultCN;
+      const utterance = new SpeechSynthesisUtterance(formula);
+      utterance.lang = 'zh-CN';
+      utterance.rate = 0.85;
+      utterance.pitch = 1;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // 开始练习
+    function startQuiz() {
+      const count = parseInt(document.getElementById('questionCount').value) || 10;
+      localStorage.setItem('mathQuestionCount_u' + currentUser, count);
+      soundEnabled = document.getElementById('soundToggle').checked;
+      voiceEnabled = document.getElementById('voiceToggle').checked;
+      localStorage.setItem('mathShowNext_u' + currentUser, document.getElementById('showNextToggle').checked);
+      questions = [];
+
+      // 只选收藏：按实际收藏数量出题
+      const wantsFavorites = selectedTypes.includes('favorites');
+      const typePlan = selectedTypes.filter(t => t !== 'favorites');
+      if (wantsFavorites && typePlan.length === 0) {
+        if (favorites.length === 0) {
+          alert('收藏夹为空，请先在练习中收藏题目！');
+          return;
+        }
+        // 从收藏中随机打乱，全部出题
+        const favCopy = [...favorites];
+        for (let i = favCopy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [favCopy[i], favCopy[j]] = [favCopy[j], favCopy[i]];
+        }
+        questions = favCopy.map(f => ({ ...f, fromFavorites: true }));
+      } else {
+        // 问号在等号左侧的最大数量（不超过30%）
+        const maxLeftSide = Math.floor(count * 0.3);
+        let leftSideCount = 0;
+
+        // 辅助函数：判断当前是否还能生成左侧问号
+        function canUseLeftSide() {
+          return leftSideCount < maxLeftSide;
+        }
+        // 辅助函数：按题型生成题目并统计（去重）
+        const usedExprs = new Set();
+        function gen(forceType, type) {
+          let q, attempts = 0;
+          do {
+            const forceRightSide = !canUseLeftSide();
+            q = generateQuestionOf(type, forceType, forceRightSide);
+            attempts++;
+          } while (usedExprs.has(q.expr) && attempts < 100);
+          usedExprs.add(q.expr);
+          if (q.expr.indexOf('?') < q.expr.indexOf('=')) {
+            leftSideCount++;
+          }
+          return q;
+        }
+
+        // 按所选题型均分题量（收藏题不超过实际收藏数量）
+        const share = Math.floor(count / selectedTypes.length);
+        let remainder = count - share * selectedTypes.length;
+        const planCounts = new Map();
+        selectedTypes.forEach(t => {
+          let n = share + (remainder > 0 ? 1 : 0);
+          if (remainder > 0) remainder--;
+          if (t === 'favorites') n = Math.min(n, favorites.length);
+          planCounts.set(t, n);
+        });
+        // 收藏题不足时，把剩余名额补给其他题型
+        let leftover = count - Array.from(planCounts.values()).reduce((a, b) => a + b, 0);
+        if (leftover > 0 && typePlan.length) {
+          let i = 0;
+          while (leftover > 0) {
+            const t = typePlan[i % typePlan.length];
+            planCounts.set(t, planCounts.get(t) + 1);
+            leftover--;
+            i++;
+          }
+        }
+
+        // 收藏题：从收藏夹随机取
+        if (wantsFavorites && planCounts.get('favorites') > 0) {
+          const favCopy = [...favorites];
+          for (let i = favCopy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [favCopy[i], favCopy[j]] = [favCopy[j], favCopy[i]];
+          }
+          favCopy.slice(0, planCounts.get('favorites')).forEach(f => {
+            usedExprs.add(f.expr);
+            questions.push({ ...f, fromFavorites: true });
+          });
+        }
+
+        // 按题型生成题目（二十以内仍需至少10%混合运算）
+        typePlan.forEach(type => {
+          const n = planCounts.get(type) || 0;
+          if (n <= 0) return;
+          const mixedCount = type === '20' ? Math.max(1, Math.ceil(n * 0.1)) : 0;
+          for (let i = 0; i < mixedCount; i++) {
+            questions.push(gen('mixed', type));
+          }
+          for (let i = mixedCount; i < n; i++) {
+            questions.push(gen(null, type));
+          }
+        });
+
+        // 打乱题目顺序
+        for (let i = questions.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [questions[i], questions[j]] = [questions[j], questions[i]];
+        }
+      }
+      currentIndex = 0;
+      score = 0;
+      elapsedTime = 0;
+      waitingForNext = false;
+      startTime = Date.now();
+      startTimer();
+
+      document.getElementById('startArea').style.display = 'none';
+      document.getElementById('resultArea').style.display = 'none';
+      document.getElementById('userSwitch').style.display = 'none';
+      document.getElementById('questionArea').style.display = 'block';
+      document.getElementById('totalNum').textContent = questions.length;
+
+      showHistoryStats();
+      if (voiceEnabled) {
+        startVoice();
+      }
+      showQuestion();
+    }
+
+    function showHistoryStats() {
+      const historyStatsEl = document.getElementById('historyStats');
+      const avgTimeEl = document.getElementById('avgTimeDisplay');
+      const avgAccuracyEl = document.getElementById('avgAccuracyDisplay');
+
+      if (maxRange === 'multiply' || maxRange === 'favorites') {
+        historyStatsEl.style.display = 'none';
+        return;
+      }
+
+      const stats = quizStats[maxRange];
+      if (!stats || stats.totalQuestions === 0) {
+        historyStatsEl.style.display = 'none';
+        return;
+      }
+
+      const avgTimePerQuestion = stats.totalTime / stats.totalQuestions;
+      const avgTime = Math.round(avgTimePerQuestion * questions.length);
+      const avgAccuracy = Math.round(stats.totalCorrect / stats.totalQuestions * 100);
+
+      avgTimeEl.textContent = avgTime;
+      avgAccuracyEl.textContent = avgAccuracy + '%';
+      historyStatsEl.style.display = 'flex';
+    }
+
+    // 显示题目
+    function showQuestion() {
+      answered = false;
+      waitingForNext = false;
+      voiceSeq++;
+      const q = questions[currentIndex];
+      document.getElementById('currentNum').textContent = currentIndex + 1;
+      document.getElementById('questionText').textContent = q.expr;
+      setAnswerValue('');
+      setAnswerClass('');
+      document.getElementById('answerInput').disabled = false;
+      document.getElementById('feedback').textContent = '';
+      document.getElementById('feedback').className = 'feedback';
+      document.getElementById('hintText').textContent = '';
+      document.getElementById('okToast').classList.remove('active');
+      document.getElementById('progressFill').style.width = ((currentIndex + 1) / questions.length * 100) + '%';
+      const enterBtn = document.getElementById('enterBtn');
+      enterBtn.textContent = '\u23CE';
+      enterBtn.classList.remove('next');
+      updateFavButton();
+      // 显示下一题预览
+      const nextEl = document.getElementById('nextQuestion');
+      if (document.getElementById('showNextToggle').checked && currentIndex + 1 < questions.length) {
+        nextEl.innerHTML = '下一题：<span>' + questions[currentIndex + 1].expr + '</span>';
+        nextEl.style.display = 'block';
+      } else {
+        nextEl.style.display = 'none';
+      }
+      if (!isMobile()) {
+        document.getElementById('answerInput').focus();
+      }
+      updateWrongCount();
+    }
+
+    // 检查答案
+    function checkAnswer() {
+      if (answered && waitingForNext) {
+        // 正在等待按回车/确定键继续
+        goToNext();
+        return;
+      }
+      if (answered) return;
+
+      const input = document.getElementById('answerInput');
+      const userAnswer = parseInt(getAnswerValue());
+      if (isNaN(userAnswer)) {
+        if (!isMobile()) input.focus();
+        return;
+      }
+
+      answered = true;
+      stopTimer();
+      const q = questions[currentIndex];
+      const correct = userAnswer === q.answer;
+      const feedback = document.getElementById('feedback');
+      const hint = document.getElementById('hintText');
+
+      // 乘法口诀模式：答完即朗读
+      if (q.mulA !== undefined) {
+        speakFormula(q.mulA, q.mulB);
+      }
+
+      if (correct) {
+        score++;
+        playSound('correct');
+        setAnswerClass('correct');
+        feedback.textContent = '太棒了！答对了！';
+        feedback.className = 'feedback correct pop';
+        q.userAnswer = userAnswer;
+        q.isCorrect = true;
+        updateWrongCount();
+
+        // 收藏题：追踪连续正确次数，达到阈值自动移出收藏
+        if (q.fromFavorites) {
+          favConsecutiveCorrect[q.expr] = (favConsecutiveCorrect[q.expr] || 0) + 1;
+          const threshold = parseInt(document.getElementById('autoRemoveThreshold').value) || 3;
+          if (favConsecutiveCorrect[q.expr] >= threshold && isFavorited(q)) {
+            const idx = favorites.findIndex(f => f.expr === q.expr);
+            if (idx >= 0) {
+              favorites.splice(idx, 1);
+              saveFavorites();
+              delete favConsecutiveCorrect[q.expr];
+            }
+          }
+          saveFavConsecutive();
+        }
+
+        setTimeout(() => {
+          currentIndex++;
+          if (currentIndex < questions.length) {
+            startTimer();
+            showQuestion();
+          } else {
+            showResult();
+          }
+        }, q.mulA !== undefined ? 2500 : 200);
+      } else {
+        playSound('wrong');
+        setAnswerClass('wrong shake');
+        feedback.textContent = `答错了，正确答案是 ${q.answer}`;
+        feedback.className = 'feedback wrong';
+        hint.textContent = '按回车键继续下一题';
+        q.userAnswer = userAnswer;
+        q.isCorrect = false;
+        updateWrongCount();
+        // 答错时重置连续正确计数
+        favConsecutiveCorrect[q.expr] = 0;
+        saveFavConsecutive();
+        // 错题自动加入收藏
+        if (!isFavorited(q)) {
+          const fav = { expr: q.expr, answer: q.answer };
+          if (q.mulA !== undefined) { fav.mulA = q.mulA; fav.mulB = q.mulB; }
+          favorites.push(fav);
+          saveFavorites();
+        }
+        waitingForNext = true;
+        const enterBtn = document.getElementById('enterBtn');
+        enterBtn.textContent = '下一题';
+        enterBtn.classList.add('next');
+
+        // 语音输入模式下，显示"是错题吗？"提示等待用户回答
+        if (voiceEnabled) {
+          const toast = document.getElementById('okToast');
+          toast.textContent = '是错题吗？';
+          toast.classList.add('active');
+        }
+      }
+    }
+
+    // 进入下一题
+    function goToNext() {
+      if (!waitingForNext) return;
+      waitingForNext = false;
+      document.getElementById('okToast').classList.remove('active');
+      currentIndex++;
+      if (currentIndex < questions.length) {
+        startTimer();
+        showQuestion();
+      } else {
+        showResult();
+      }
+    }
+
+    // 全局键盘监听
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        const overlay = document.getElementById('celebrationOverlay');
+        if (overlay.classList.contains('active')) {
+          e.preventDefault();
+          closeCelebration();
+          return;
+        }
+      }
+      if (e.key === 'Enter') {
+        const answerInput = document.getElementById('answerInput');
+        const questionArea = document.getElementById('questionArea');
+        if (questionArea.style.display === 'none') return;
+
+        if (waitingForNext) {
+          e.preventDefault();
+          goToNext();
+        } else if (!answered && !isMobile() && document.activeElement !== answerInput) {
+          answerInput.focus();
+        } else if (!answered) {
+          checkAnswer();
+        }
+      } else if (/^[0-9]$/.test(e.key) || e.key === 'Backspace') {
+        // 数字键和退格键播放按键音效
+        const questionArea = document.getElementById('questionArea');
+        if (questionArea.style.display !== 'none' && !answered) {
+          playSound('key');
+        }
+      }
+    });
+
+    // 点击庆祝动画区域关闭
+    document.getElementById('celebrationOverlay').addEventListener('click', closeCelebration);
+    document.getElementById('celebrationText').addEventListener('click', closeCelebration);
+
+    // 显示结果
+    function showResult() {
+      stopTimer();
+      const timeUsed = elapsedTime;
+      const total = questions.length;
+      const percentage = Math.round(score / total * 100);
+
+      document.getElementById('questionArea').style.display = 'none';
+      document.getElementById('resultArea').style.display = 'block';
+      document.getElementById('scoreCircle').textContent = percentage + '%';
+      document.getElementById('resultDetails').innerHTML = `
+        答对 <b>${score}</b> 题，答错 <b>${total - score}</b> 题<br>
+        总用时 <b>${timeUsed}</b> 秒，平均每题 <b>${(timeUsed / total).toFixed(1)}</b> 秒<br>
+        <span style="color:#FF9800;font-size:14px;">错题已自动加入收藏</span>
+      `;
+
+      document.getElementById('resultHistory').innerHTML = questions.map((q, i) => `
+        <div class="history-item ${q.isCorrect ? 'correct' : 'wrong'}">
+          <span>${i + 1}. ${q.expr}</span>
+          <span>${q.isCorrect ? '✓' : '✗ 你的答案：' + q.userAnswer}</span>
+        </div>
+      `).join('');
+
+      const avgTime = parseFloat((timeUsed / total).toFixed(2));
+
+      const record = {
+        date: new Date().toLocaleString('zh-CN'),
+        score: score,
+        total: total,
+        time: timeUsed,
+        avgTime: avgTime
+      };
+      history.push(record);
+      if (history.length > 200) history = history.slice(-200);
+      saveHistory();
+      initHistory();
+
+      if (maxRange !== 'multiply' && maxRange !== 'favorites') {
+        const stats = quizStats[maxRange];
+        stats.totalTime += timeUsed;
+        stats.totalQuestions += total;
+        stats.totalCorrect += score;
+
+        if (score === total) {
+          const currentRank = stats.bestRecords.filter(r => r.avgTime < avgTime).length + 1;
+          stats.bestRecords.push({ avgTime: avgTime, date: new Date().toLocaleString('zh-CN') });
+          stats.bestRecords.sort((a, b) => a.avgTime - b.avgTime);
+          if (stats.bestRecords.length > 10) {
+            stats.bestRecords = stats.bestRecords.slice(0, 10);
+          }
+          saveQuizStats();
+          if (currentRank <= 10) {
+            showCelebration(avgTime, currentRank);
+          }
+        } else {
+          saveQuizStats();
+        }
+      }
+    }
+
+    let celebrationTimer = null;
+
+    // 关闭庆祝动画
+    function closeCelebration() {
+      const overlay = document.getElementById('celebrationOverlay');
+      const text = document.getElementById('celebrationText');
+      overlay.classList.remove('active');
+      overlay.innerHTML = '';
+      text.classList.remove('active');
+      if (celebrationTimer) {
+        clearTimeout(celebrationTimer);
+        celebrationTimer = null;
+      }
+    }
+
+    // 显示庆祝动画
+    function showCelebration(avgTime, rank) {
+      playSound('celebrate');
+      const overlay = document.getElementById('celebrationOverlay');
+      const text = document.getElementById('celebrationText');
+      const msg = document.getElementById('celebrationMsg');
+      const sub = document.getElementById('celebrationSub');
+      const trophy = text.querySelector('.trophy');
+
+      const typeName = getQuizTypeName(maxRange);
+      if (rank === 1) {
+        trophy.textContent = '🏆';
+        trophy.style.display = 'block';
+        msg.textContent = '恭喜！获得第一名！';
+        sub.textContent = `全对！平均 ${avgTime.toFixed(1)}秒/题，${typeName}历史成绩第一名！`;
+      } else if (rank === 2) {
+        trophy.textContent = '🥈';
+        trophy.style.display = 'block';
+        msg.textContent = '恭喜！获得第二名！';
+        sub.textContent = `全对！平均 ${avgTime.toFixed(1)}秒/题，${typeName}历史成绩第二名！`;
+      } else if (rank === 3) {
+        trophy.textContent = '🥉';
+        trophy.style.display = 'block';
+        msg.textContent = '恭喜！获得第三名！';
+        sub.textContent = `全对！平均 ${avgTime.toFixed(1)}秒/题，${typeName}历史成绩第三名！`;
+      } else {
+        trophy.style.display = 'none';
+        msg.textContent = '🎉 恭喜！全对！🎉';
+        sub.textContent = `全对！平均 ${avgTime.toFixed(1)}秒/题，${typeName}历史成绩第${rank}名！`;
+      }
+      overlay.classList.add('active');
+      text.classList.add('active');
+
+      const colors = ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', '#2196f3', '#03a9f4', '#00bcd4', '#009688', '#4caf50', '#8bc34a', '#cddc39', '#ffeb3b', '#ffc107', '#ff9800', '#ff5722'];
+      for (let i = 0; i < 80; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        confetti.style.left = Math.random() * 100 + '%';
+        confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.width = (Math.random() * 8 + 6) + 'px';
+        confetti.style.height = (Math.random() * 8 + 6) + 'px';
+        confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+        confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+        confetti.style.animationDelay = (Math.random() * 1.5) + 's';
+        overlay.appendChild(confetti);
+      }
+
+    }
+
+    // 数字键盘输入
+    // 点击动画只在点击真正生效后播放，避免按键边缘点击时「有动画却没输入」
+    document.querySelectorAll('.numpad-key').forEach((key) => {
+      key.addEventListener('click', () => {
+        key.classList.remove('pressed');
+        void key.offsetWidth;
+        key.classList.add('pressed');
+      });
+      key.addEventListener('animationend', () => key.classList.remove('pressed'));
+    });
+
+    function numpadInput(digit) {
+      if (answered && !waitingForNext) return;
+      const input = document.getElementById('answerInput');
+      if (input.disabled) return;
+      setAnswerValue(getAnswerValue() + digit);
+      playSound('key');
+      if (!isMobile()) input.focus();
+    }
+
+    function numpadBackspace() {
+      if (answered && !waitingForNext) return;
+      const input = document.getElementById('answerInput');
+      if (input.disabled) return;
+      setAnswerValue(getAnswerValue().slice(0, -1));
+      playSound('key');
+      if (!isMobile()) input.focus();
+    }
+
+    function numpadEnter() {
+      if (answered && waitingForNext) {
+        goToNext();
+      } else if (!answered) {
+        checkAnswer();
+      }
+    }
+
+    // 重新开始
+    function restart() {
+      closeCelebration();
+      document.getElementById('resultArea').style.display = 'none';
+      document.getElementById('startArea').style.display = 'block';
+      document.getElementById('userSwitch').style.display = 'flex';
+      document.getElementById('voiceIndicator').style.display = 'none';
+    }
+  </script>
+</body>
+</html>

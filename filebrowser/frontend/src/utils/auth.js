@@ -14,15 +14,15 @@ export function parseToken(token) {
 
   document.cookie = `auth=${token}; path=/`;
 
-  window.localStorage.setItem("jwt", token);
+  window.sessionStorage.setItem("jwt", token);
   store.commit("setJWT", token);
   store.commit("setUser", data.user);
 }
 
 export async function validateLogin() {
   try {
-    if (window.localStorage.getItem("jwt")) {
-      await renew(window.localStorage.getItem("jwt"));
+    if (window.sessionStorage.getItem("jwt")) {
+      await renew(window.sessionStorage.getItem("jwt"));
     }
   } catch (_) {
     console.warn("Invalid JWT token in storage"); // eslint-disable-line
@@ -119,6 +119,6 @@ export function logout() {
 
   store.commit("setJWT", "");
   store.commit("setUser", null);
-  window.localStorage.setItem("jwt", null);
+  window.sessionStorage.removeItem("jwt");
   router.push({ path: "/login" });
 }

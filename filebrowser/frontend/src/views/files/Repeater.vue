@@ -38,7 +38,7 @@
           @action="close()"
         />
         <title style="flex-grow: 1; white-space: nowrap" v-if="!isMobile">
-          {{ mediaName.slice(0, -4) }}
+          {{ stripExtension(mediaName) }}
         </title>
         <span
           :style="{
@@ -147,7 +147,7 @@
         </button>
 
         <button
-          v-if="isSingle && !isDictation"
+          v-if="isSingle"
           :disabled="
             loading ||
             isSetting ||
@@ -159,27 +159,15 @@
           class="action"
           @click="onSingle"
           @dblclick.prevent
-          :title="$t('repeater.singleSentenceRepetitionMode')"
-        >
-          <i :style="playMode" class="material-icons">repeat_one</i>
-        </button>
-
-        <button
-          v-if="isSingle && isDictation"
-          :disabled="
-            loading ||
-            isSetting ||
-            showSubtitleList ||
-            showNewWordList ||
-            isEditSubandNotes ||
-            showRevision
+          :title="
+            isDictation
+              ? $t('repeater.dictation')
+              : $t('repeater.singleSentenceRepetitionMode')
           "
-          class="action"
-          @click="onSingle"
-          @dblclick.prevent
-          :title="$t('repeater.dictation')"
         >
-          <i :style="playMode" class="material-icons">hearing</i>
+          <i :style="playMode" class="material-icons">{{
+            isDictation ? "hearing" : "repeat_one"
+          }}</i>
         </button>
 
         <button
@@ -343,7 +331,7 @@
             <li
               v-for="(item, index) in reviseData"
               :key="index"
-              :id="index + 1"
+              :id="'revise-' + (index + 1)"
             >
               <hr
                 style="border: none; border-top: 1px solid black; height: 0"
@@ -360,11 +348,15 @@
                     )
                   "
                 >
-                  {{ index + 1 }}. {{ item.name.slice(0, -4) }}&nbsp;(
+                  {{ index + 1 }}. {{ stripExtension(item.name) }}&nbsp;(
                   {{ item.startIndex }} -- {{ item.endIndex }})&nbsp;:
                 </span>
                 &nbsp;&nbsp;
-                <span v-for="(itm, i) in item.date" :key="i" :id="i + 1">
+                <span
+                  v-for="(itm, i) in item.date"
+                  :key="i"
+                  :id="'revise-date-' + (index + 1) + '-' + (i + 1)"
+                >
                   <span
                     style="cursor: pointer"
                     @click="switchDateReviseStatus(index, i)"
@@ -449,14 +441,16 @@
             <button @click="close">
               <i class="material-icons">close</i>
             </button>
-            <button @click="prPrintWords">打印（横版A4）</button>
+            <button @click="prPrintWords">
+              {{ $t("repeater.printLandscapeA4") }}
+            </button>
           </div>
           <div class="prArticlePreview" style="height: calc(100vh - 4em)">
             <div
               v-if="prArticlePreviewData.length == 0"
               class="sw-sentence-container1"
             >
-              Please wait, preparing...
+              {{ $t("repeater.preparing") }}
             </div>
 
             <div
@@ -534,12 +528,16 @@
                       >close</i
                     >
                   </button>
-                  <span style="font-size: 1.38em">句子打印</span>
+                  <span style="font-size: 1.38em">{{
+                    $t("repeater.sentencePrint")
+                  }}</span>
                 </header>
 
                 <div class="prContent">
                   <div class="prSection">
-                    <h2 class="prSectionTitle"><i>📚📚📚📚</i> 句子列表</h2>
+                    <h2 class="prSectionTitle">
+                      <i>📚📚📚📚</i> {{ $t("repeater.sentenceList") }}
+                    </h2>
 
                     <div class="prSelectAll">
                       <input
@@ -548,11 +546,12 @@
                         v-model="prAllSelected"
                         @change="prToggleSelectAll"
                       />
-                      <label for="prSelectAll"
-                        >选择全部句子 ({{ prSelectedSentences.length }}/{{
-                          prSentences.length
-                        }})</label
-                      >
+                      <label for="prSelectAll">{{
+                        $t("repeater.selectAllSentences", {
+                          selected: prSelectedSentences.length,
+                          total: prSentences.length,
+                        })
+                      }}</label>
                     </div>
 
                     <div class="prWordList">
@@ -581,23 +580,27 @@
                   </div>
 
                   <div class="prSection">
-                    <h2 class="prSectionTitle"><i>📊📊📊📊</i> 表格设置</h2>
+                    <h2 class="prSectionTitle">
+                      <i>📊📊📊📊</i> {{ $t("repeater.tableSettings") }}
+                    </h2>
 
                     <div class="prExcelOptions">
                       <div class="prOptionGroup">
-                        <label for="prFileName">文件名:</label>
+                        <label for="prFileName">{{
+                          $t("repeater.fileName")
+                        }}</label>
                         <input
                           type="text"
                           id="prFileName"
                           v-model="prFileName"
-                          placeholder="PDJ句子英汉互译"
+                          :placeholder="$t('repeater.prFileNameDefault')"
                         />
                       </div>
                     </div>
 
                     <div class="prPreview">
                       <h3 class="prPreviewTitle">
-                        句子卡片布局预览
+                        {{ $t("repeater.sentenceCardLayoutPreview") }}
                         <button
                           class="action"
                           @click="openAlert(1, $t('repeater.alertPrOutPut'))"
@@ -605,20 +608,32 @@
                         >
                           <i style="color: blue" class="material-icons">help</i>
                         </button>
+                        <label class="prPrintNoteOption">
+                          <input type="checkbox" v-model="prPrintNote" />
+                          {{ $t("repeater.printNoteLine") }}
+                        </label>
                       </h3>
                       <div class="prPreviewContent">
                         <table class="prPreviewTable">
                           <tr v-for="i in 3" :key="i">
                             <td v-for="j in 4" :key="j" class="prPreviewCell">
-                              <div v-if="j === 1">序号</div>
-                              <div v-else-if="j === 2">句子英文</div>
-                              <div v-else-if="j === 3">句子翻译</div>
-                              <div v-else-if="j === 4" class="prCheckboxCell">
+                              <div v-if="j === 1">
+                                {{ $t("repeater.serialNumber") }}
+                              </div>
+                              <div v-else-if="j === 2">
+                                {{ $t("repeater.sentenceEnglish") }}
+                              </div>
+                              <div v-else-if="j === 3">
+                                {{ $t("repeater.sentenceTranslation") }}
                                 <div
-                                  class="prCheckbox"
-                                  v-for="k in 1"
-                                  :key="k"
-                                ></div>
+                                  v-if="prPrintNote"
+                                  class="prPreviewNoteLine"
+                                >
+                                  {{ $t("repeater.sentenceNote") }}
+                                </div>
+                              </div>
+                              <div v-else-if="j === 4" class="prCheckboxCell">
+                                <div class="prCheckbox"></div>
                               </div>
                             </td>
                           </tr>
@@ -627,14 +642,16 @@
                     </div>
 
                     <div class="prStats">
-                      <span
-                        >已选择句子: {{ prSelectedSentences.length }} 个</span
-                      >
-                      <span
-                        >预计页数:
-                        {{ Math.ceil(prSelectedSentences.length / 30) }}
-                        页</span
-                      >
+                      <span>{{
+                        $t("repeater.selectedSentencesCount", {
+                          count: prSelectedSentences.length,
+                        })
+                      }}</span>
+                      <span>{{
+                        $t("repeater.estimatedPages", {
+                          count: Math.ceil(prSelectedSentences.length / 30),
+                        })
+                      }}</span>
                     </div>
 
                     <div class="prExportButtons">
@@ -645,8 +662,8 @@
                       >
                         {{
                           prSelectedSentences.length === 0
-                            ? "请选择句子"
-                            : "生成HTML表格"
+                            ? $t("repeater.pleaseSelectSentence")
+                            : $t("repeater.generateHtmlTable")
                         }}
                       </button>
                       <button
@@ -656,8 +673,8 @@
                       >
                         {{
                           prSelectedSentences.length === 0
-                            ? "请选择句子"
-                            : "直接打印"
+                            ? $t("repeater.pleaseSelectSentence")
+                            : $t("repeater.printDirectly")
                         }}
                       </button>
                     </div>
@@ -702,59 +719,13 @@
                 {{ $t("repeater.tsc004") }}
               </p>
 
-              <p
-                style="display: flex; flex-direction: row; align-items: center"
-              >
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  style="width: 2em"
-                  v-model="isFromLocal"
-                />&nbsp;&nbsp;
-                {{ fromLocal }}
-              </p>
-              <p v-if="isFromLocal == 0" style="color: black">
-                {{ $t("repeater.tsc02") }}
-                <button
-                  class="action"
-                  @click="showOnLineTscNote"
-                  :title="$t('repeater.help')"
-                >
-                  <i
-                    style="padding: 0; font-size: 1.2em; color: red"
-                    class="material-icons"
-                    >help</i
-                  >
-                </button>
-              </p>
-              <p
-                v-if="isFromLocal == 1"
-                style="display: flex; flex-direction: row; align-items: center"
-              >
-                {{ $t("repeater.tsc04") }}
-                <input
-                  style="flex-grow: 1; padding: 0; margin: 0"
-                  class="input input--repeater"
-                  type="text"
-                  placeholder="for example: defaultkey1,eastasia"
-                  v-model.lazy="transcribeUrl"
-                />
-
-                &nbsp;&nbsp;
-
-                <button
-                  class="action"
-                  @click="showTscSetting"
-                  :title="$t('repeater.help')"
-                >
-                  <i
-                    style="padding: 0; font-size: 1.2em; color: blue"
-                    class="material-icons"
-                    >help</i
-                  >
-                </button>
-              </p>
+              <tsc-local-setting
+                :is-from-local.sync="isFromLocal"
+                :transcribe-url="transcribeUrl"
+                @update:transcribe-url="transcribeUrl = $event"
+                @show-online-note="showOnLineTscNote"
+                @show-tsc-setting="showTscSetting"
+              />
             </div>
             <div>
               <p>
@@ -779,7 +750,7 @@
 
             <div class="percentage-control">
               <label for="percentageSlider" class="form-label">
-                单词填空：挖空比例 {{ percentage }}%
+                {{ $t("repeater.clozeRatio", { percentage: percentage }) }}
               </label>
               <input
                 id="percentageSlider"
@@ -798,7 +769,7 @@
                 {{ $t("repeater.splitSentenceByLetter") }}
               </p>
               <p>
-                <span>字母排序时干扰项比例：(0为无干扰项)</span>
+                <span>{{ $t("repeater.distractorRatio") }}</span>
                 <input
                   @click.stop
                   class="input input--repeater"
@@ -862,11 +833,7 @@
                   openAlert(
                     2,
                     $t('repeater.confirmUploadDictation2', {
-                      recordingDir:
-                        '/!PDJ/user-' +
-                        user.username +
-                        '/Repeater-backup/Rec-' +
-                        mediaName.slice(0, -4),
+                      recordingDir: '/' + backupRecDisplay,
                     }),
                     'uploadDictation'
                   )
@@ -901,18 +868,8 @@
                   openAlert(
                     2,
                     $t('repeater.confirmdeleteDicRec', {
-                      dictationFile:
-                        '!PDJ/user-' +
-                        user.username +
-                        '/Repeater-backup/' +
-                        mediaName.slice(0, -4) +
-                        '-dictation.txt',
-                      recordDir:
-                        '!PDJ/user-' +
-                        user.username +
-                        '/Repeater-backup/Rec-' +
-                        mediaName.slice(0, -4) +
-                        '/',
+                      dictationFile: dictationDisplay,
+                      recordDir: backupRecDisplay + '/',
                     }),
                     'deleteDicRec'
                   )
@@ -950,57 +907,13 @@
             {{ $t("repeater.tsc01") }}
           </div>
           <div>
-            <p style="display: flex; flex-direction: row; align-items: center">
-              <input
-                type="range"
-                min="0"
-                max="1"
-                style="width: 2em"
-                v-model="isFromLocal"
-              />&nbsp;&nbsp;
-              {{ fromLocal }}
-            </p>
-            <p v-if="isFromLocal == 0" style="color: black">
-              {{ $t("repeater.tsc02") }}
-              <button
-                class="action"
-                @click="showOnLineTscNote"
-                :title="$t('repeater.help')"
-              >
-                <i
-                  style="padding: 0; font-size: 1.2em; color: red"
-                  class="material-icons"
-                  >help</i
-                >
-              </button>
-            </p>
-            <p
-              v-if="isFromLocal == 1"
-              style="display: flex; flex-direction: row; align-items: center"
-            >
-              {{ $t("repeater.tsc04") }}
-              <input
-                style="flex-grow: 1; padding: 0; margin: 0"
-                class="input input--repeater"
-                type="text"
-                placeholder="for example: defaultkey1,eastasia"
-                v-model.lazy="transcribeUrl"
-              />
-
-              &nbsp;&nbsp;
-
-              <button
-                class="action"
-                @click="showTscSetting"
-                :title="$t('repeater.help')"
-              >
-                <i
-                  style="padding: 0; font-size: 1.2em; color: blue"
-                  class="material-icons"
-                  >help</i
-                >
-              </button>
-            </p>
+            <tsc-local-setting
+              :is-from-local.sync="isFromLocal"
+              :transcribe-url="transcribeUrl"
+              @update:transcribe-url="transcribeUrl = $event"
+              @show-online-note="showOnLineTscNote"
+              @show-tsc-setting="showTscSetting"
+            />
             <p>
               {{ $t("repeater.tsc06") }}
               <input
@@ -1291,22 +1204,14 @@
               >
                 <option
                   v-for="option in optionsEdit"
-                  :key="option"
-                  :value="option"
+                  :key="option.id"
+                  :value="option.id"
                 >
-                  {{ option }}
+                  {{ option.label }}
                 </option>
               </select>
               <p
-                v-if="
-                  selectedOption &&
-                  (selectedOption.includes(1) ||
-                    selectedOption.includes(6) ||
-                    selectedOption.includes(7) ||
-                    selectedOption.includes(8) ||
-                    selectedOption.includes(9) ||
-                    selectedOption.includes(10))
-                "
+                v-if="selectedOption && backupToolIds.includes(selectedOption)"
                 style="font-size: 0.8em"
               >
                 {{
@@ -1399,6 +1304,23 @@
             align-items: center;
           "
         >
+          <button
+            class="action"
+            name="buttons"
+            @click="switchSubtitleListMode"
+            :title="subtitleListModeTitle"
+          >
+            <span
+              style="
+                color: blue;
+                font-size: 0.85em;
+                background-color: #e8e8e8;
+                padding: 0.1em 0.3em;
+                white-space: nowrap;
+              "
+              >{{ subtitleListModeLabel }}</span
+            >
+          </button>
           <button
             class="action"
             name="buttons"
@@ -1553,8 +1475,8 @@
           <li
             v-for="(subtitle, index) in srtSubtitlesSearch"
             :key="index"
-            :id="index + 1"
-            @click="chooseSentence(subtitle.sn, index, 1)"
+            :id="'subtitle-' + (index + 1)"
+            @click="onSubtitleListClick(subtitle, index)"
           >
             <p
               style="cursor: pointer"
@@ -1571,7 +1493,7 @@
                 name="buttons"
                 @click.stop="
                   switchIsFav(
-                    index + 1,
+                    subtitle.sn,
                     (!isUser2 && subtitle.content.includes('[star];')) ||
                       (isUser2 && subtitle.content.includes('[star2];'))
                   )
@@ -1590,7 +1512,7 @@
                 name="buttons"
                 @click.stop="
                   switchIsFav(
-                    index + 1,
+                    subtitle.sn,
                     (!isUser2 && subtitle.content.includes('[star];')) ||
                       (isUser2 && subtitle.content.includes('[star2];'))
                   )
@@ -1604,17 +1526,49 @@
                 >
               </button>
               {{ index + 1 }}.
-              <span
-                v-html="
-                  highlightWord(subtitle.content.split('\r\n')[0] || '', 1)
-                "
-              ></span
-              >&nbsp;&nbsp; -
-              <span
-                v-html="
-                  highlightWord(subtitle.content.split('\r\n')[1] || '', 2)
-                "
-              ></span>
+              <template v-if="subtitleListMode === 1">
+                <span
+                  v-html="
+                    highlightWord(subtitle.content.split('\r\n')[0] || '', 1)
+                  "
+                ></span
+                >&nbsp;&nbsp; -
+                <span
+                  v-html="
+                    highlightWord(subtitle.content.split('\r\n')[1] || '', 2)
+                  "
+                ></span>
+              </template>
+              <template v-else-if="subtitleListMode === 2">
+                <span
+                  v-html="
+                    highlightWord(subtitle.content.split('\r\n')[0] || '', 1)
+                  "
+                ></span>
+                <template v-if="isSubtitleRevealed(subtitle)">
+                  &nbsp;&nbsp; -
+                  <span
+                    v-html="
+                      highlightWord(subtitle.content.split('\r\n')[1] || '', 2)
+                    "
+                  ></span>
+                </template>
+              </template>
+              <template v-else>
+                <span
+                  v-html="
+                    highlightWord(subtitle.content.split('\r\n')[1] || '', 2)
+                  "
+                ></span>
+                <template v-if="isSubtitleRevealed(subtitle)">
+                  &nbsp;&nbsp; -
+                  <span
+                    v-html="
+                      highlightWord(subtitle.content.split('\r\n')[0] || '', 1)
+                    "
+                  ></span>
+                </template>
+              </template>
             </p>
             <hr style="border: none; border-top: 1px solid black; height: 0" />
           </li>
@@ -1641,7 +1595,6 @@
         }"
       >
         <p
-          v-if="!this.withTrans"
           style="
             padding: 0 1em;
             color: yellow;
@@ -1650,36 +1603,13 @@
             align-items: center;
           "
         >
-          <span>{{ $t("repeater.newWordTest") }}&nbsp;&nbsp;&nbsp;&nbsp;</span>
-          <button
-            @click="
-              openAlert(
-                2,
-                $t('repeater.saveWordList', { xx: user.username }),
-                'saveWordList'
-              )
-            "
-            style="background: gray; border: 0; padding: 0"
-            :title="$t('repeater.word4')"
+          <span
+            >{{
+              withTrans
+                ? $t("repeater.newWordList")
+                : $t("repeater.newWordTest")
+            }}&nbsp;&nbsp;&nbsp;&nbsp;</span
           >
-            <i
-              style="color: blue; width: 1em; padding: 0"
-              class="material-icons"
-              >save</i
-            >
-          </button>
-        </p>
-        <p
-          v-if="this.withTrans"
-          style="
-            padding: 0 1em;
-            color: yellow;
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-          "
-        >
-          <span>{{ $t("repeater.newWordList") }}&nbsp;&nbsp;&nbsp;&nbsp;</span>
           <button
             @click="
               openAlert(
@@ -1714,7 +1644,7 @@
           <li
             v-for="(newWord, index) in newWordList"
             :key="index"
-            :id="index + 1"
+            :id="'word-' + (index + 1)"
             @click="chooseSentence(newWord.num, index, 2)"
           >
             <p
@@ -1738,7 +1668,7 @@
               <button
                 class="action"
                 name="buttons"
-                @click="
+                @click.stop="
                   openAlert(
                     2,
                     $t('repeater.confirmDeleteWord'),
@@ -1978,7 +1908,7 @@
               />
             </div>
             <p style="color: springgreen">
-              自动检测可能不准！请仔细核对以上四项的设置，否则可能导致TTS朗读失败。
+              {{ $t("repeater.ttsAutoDetectWarning") }}
             </p>
 
             <div style="color: white">
@@ -2678,6 +2608,11 @@
                 />
               </p>
               <p style="margin-top: 0">
+                <input
+                  type="checkbox"
+                  v-model="autoSaveWordToWordList"
+                  :title="$t('repeater.require')"
+                />
                 {{ $t("repeater.require") }}
                 <input
                   style="flex-grow: 1; text-align: left; width: 100%"
@@ -2726,7 +2661,7 @@
                   <li
                     v-for="(name, index) in cachedKeysArr"
                     :key="index"
-                    :id="index + 1"
+                    :id="'cached-key-' + (index + 1)"
                   >
                     <p
                       style="
@@ -3164,9 +3099,13 @@
                       : 'red',
                 }"
               >
-                正确率: {{ correctCount }}/{{ totalBlanks }} ({{
-                  Math.round((correctCount / totalBlanks) * 100)
-                }}%)
+                {{
+                  $t("repeater.correctRate", {
+                    correct: correctCount,
+                    total: totalBlanks,
+                    percentage: Math.round((correctCount / totalBlanks) * 100),
+                  })
+                }}
               </p>
             </div>
             <!-- 单词模式：字母挖空 -->
@@ -3287,16 +3226,22 @@
               <button class="sw-toggle-btn" @click="swToggleDisplayMode">
                 {{
                   swDisplayMode === "always"
-                    ? "切换到悬停显示"
-                    : "切换到始终显示"
+                    ? $t("repeater.switchToHover")
+                    : $t("repeater.switchToAlways")
                 }}
               </button>
               &nbsp;&nbsp;&nbsp;&nbsp;
-              <button class="sw-toggle-btn" @click="toOutput2">全文打印</button>
+              <button class="sw-toggle-btn" @click="toOutput2">
+                {{ $t("repeater.printFullText") }}
+              </button>
               &nbsp;&nbsp;&nbsp;&nbsp;
-              <button class="sw-toggle-btn" @click="fontSizeVar++">大</button>
+              <button class="sw-toggle-btn" @click="fontSizeVar++">
+                {{ $t("repeater.larger") }}
+              </button>
               {{ fontSizeVar }}
-              <button class="sw-toggle-btn" @click="fontSizeVar--">小</button>
+              <button class="sw-toggle-btn" @click="fontSizeVar--">
+                {{ $t("repeater.smaller") }}
+              </button>
             </div>
           </div>
 
@@ -3321,7 +3266,7 @@
                     v-for="(letter, index) in currentSpelling"
                     :key="index"
                     class="spelled-letter"
-                    :title="letter === ' ' ? '空格' : ''"
+                    :title="letter === ' ' ? $t('repeater.space') : ''"
                     @click="!isCorrect && removeFromSpelling(index)"
                   >
                     {{ letter === " " ? "␣" : letter }}
@@ -3342,11 +3287,11 @@
                 {{
                   isCorrect
                     ? isSentence && !splitSentenceByLetter
-                      ? "句子顺序正确！"
-                      : "拼写正确！"
+                      ? $t("repeater.sentenceOrderCorrect")
+                      : $t("repeater.spellingCorrect")
                     : isSentence && !splitSentenceByLetter
-                    ? "句子顺序错误！"
-                    : "拼写错误！"
+                    ? $t("repeater.sentenceOrderWrong")
+                    : $t("repeater.spellingWrong")
                 }}
               </div>
               <div class="shuffled-items">
@@ -3360,7 +3305,7 @@
                       ? 'word-btn'
                       : 'letter-btn'
                   "
-                  :title="item === ' ' ? '空格' : ''"
+                  :title="item === ' ' ? $t('repeater.space') : ''"
                 >
                   {{ item === " " ? "␣" : item }}
                 </button>
@@ -4160,7 +4105,13 @@
 
       <div
         v-if="showEditNew"
-        :disabled="loading || isSetting || !isSingle"
+        :aria-disabled="loading || isSetting || !isSingle"
+        @click.capture="
+          blockWhenDisabled($event, loading || isSetting || !isSingle)
+        "
+        @keydown.capture="
+          blockWhenDisabled($event, loading || isSetting || !isSingle)
+        "
         style="z-index: 1008; position: fixed; right: 1em; text-align: right"
         :style="{
           width: isMobile ? '18em' : '45%',
@@ -4169,6 +4120,7 @@
             : isFullScreen && !isSingle
             ? '5.5em'
             : '2.5em',
+          pointerEvents: loading || isSetting || !isSingle ? 'none' : 'auto',
         }"
       >
         <div
@@ -4220,13 +4172,19 @@
           </p>
           <p style="display: flex; align-items: center; color: white">
             <span v-if="!isMobile">Note:&nbsp;</span>
-            <input
-              style="flex-grow: 1; padding: 0.2em; margin-right: 0.2em"
+            <textarea
+              style="
+                flex-grow: 1;
+                padding: 0.2em;
+                margin-right: 0.2em;
+                resize: vertical;
+                min-height: 2.6em;
+              "
               class="input input--repeater"
-              type="text"
+              rows="2"
               placeholder="mnemonics, fixed collocations, etc."
               v-model="wordNotes"
-            />
+            ></textarea>
             <button
               @click="saveWordToSRT"
               style="background: gray; border: 0; padding: 0"
@@ -4244,7 +4202,9 @@
 
       <div
         v-if="(showRetracePlay || showTempSpeed) && !showEditNew"
-        :disabled="loading || isSetting"
+        :aria-disabled="loading || isSetting"
+        @click.capture="blockWhenDisabled($event, loading || isSetting)"
+        @keydown.capture="blockWhenDisabled($event, loading || isSetting)"
         style="z-index: 1007; position: fixed; left: 1em"
         :style="{
           bottom: isWaveSurfer
@@ -4252,6 +4212,7 @@
             : isFullScreen && !isSingle
             ? '5.5em'
             : '2.5em',
+          pointerEvents: loading || isSetting ? 'none' : 'auto',
         }"
       >
         <button
@@ -4366,7 +4327,6 @@ import { files as api } from "@/api";
 import url from "@/utils/url";
 import HeaderBar from "@/components/header/HeaderBar.vue";
 import Action from "@/components/header/Action.vue";
-import { setTimeout } from "core-js";
 import { Howl } from "howler";
 import localforage from "localforage";
 import WaveSurfer from "wavesurfer.js";
@@ -4374,11 +4334,90 @@ import RegionsPlugin from "wavesurfer.js/dist/plugins/regions.esm.js";
 import CryptoJS from "crypto-js";
 import wavEncoder from "wav-encoder";
 
+// 转写来源（本地/在线）的公共设置块，两处设置面板复用
+const TscLocalSetting = {
+  name: "tscLocalSetting",
+  props: {
+    isFromLocal: {
+      type: [Number, String],
+      default: 1,
+    },
+    transcribeUrl: {
+      type: String,
+      default: "",
+    },
+  },
+  computed: {
+    fromLocalLabel() {
+      if (this.isFromLocal == 0) return this.$t("repeater.subTranscribe00");
+      else return this.$t("repeater.subTranscribe01");
+    },
+  },
+  template: `
+    <div>
+      <p style="display: flex; flex-direction: row; align-items: center">
+        <input
+          type="range"
+          min="0"
+          max="1"
+          style="width: 2em"
+          :value="isFromLocal"
+          @input="$emit('update:is-from-local', $event.target.value)"
+        />&nbsp;&nbsp;
+        {{ fromLocalLabel }}
+      </p>
+      <p v-if="isFromLocal == 0" style="color: black">
+        {{ $t("repeater.tsc02") }}
+        <button
+          class="action"
+          @click="$emit('show-online-note')"
+          :title="$t('repeater.help')"
+        >
+          <i
+            style="padding: 0; font-size: 1.2em; color: red"
+            class="material-icons"
+            >help</i
+          >
+        </button>
+      </p>
+      <p
+        v-if="isFromLocal == 1"
+        style="display: flex; flex-direction: row; align-items: center"
+      >
+        {{ $t("repeater.tsc04") }}
+        <input
+          style="flex-grow: 1; padding: 0; margin: 0"
+          class="input input--repeater"
+          type="text"
+          placeholder="for example: defaultkey1,eastasia"
+          :value="transcribeUrl"
+          @change="$emit('update:transcribe-url', $event.target.value)"
+        />
+
+        &nbsp;&nbsp;
+
+        <button
+          class="action"
+          @click="$emit('show-tsc-setting')"
+          :title="$t('repeater.help')"
+        >
+          <i
+            style="padding: 0; font-size: 1.2em; color: blue"
+            class="material-icons"
+            >help</i
+          >
+        </button>
+      </p>
+    </div>
+  `,
+};
+
 export default {
   name: "repeater",
   components: {
     HeaderBar,
     Action,
+    TscLocalSetting,
   },
   data: function () {
     return {
@@ -4388,17 +4427,22 @@ export default {
       preset: "General",
       newPreset: "",
       requireLevel: "0",
+      autoSaveWordToWordList:
+        window.localStorage.getItem("autoSaveWordToWordList") == "true",
       cIndex: 0,
       fontSizeVar: 16,
       prArticlePreviewData: [],
       moreLetters: 0.5,
       prSentences: null,
-      prFileName: "PDJ句子英汉互译",
+      prFileName: this.$t("repeater.prFileNameDefault"),
+      prPrintNote: false,
       prAllSelected: true,
       prSelectedIndexes: {},
       prOutput2: false,
       prOutput: false,
-      ttsName: "",
+      // TTS 请求序号：迟到的响应不得覆盖/播放当前内容
+      ttsReqId: 0,
+      ttsOReqId: 0,
       swDisplayMode: "always",
       swIsSpeaking: -1,
       wordDataResolver: null,
@@ -4409,6 +4453,8 @@ export default {
       dictionaryWord: null,
       dictionary: [],
       wordList: [],
+      // 词表文件头部的元信息行（顺序表、设置），写回时原样保留
+      wordListHeaderLines: [],
       percentage: 30,
       dRead: 2,
       processedItems: [],
@@ -4436,11 +4482,7 @@ export default {
       showAlert: false,
       fakeAudio: false,
       lastI: 10000,
-      tempFakeAudio: false,
       showFakeAlert: false,
-      tempUrl: "",
-      tempType: 1,
-      fakeStatus: false,
       audioEnded: true,
       keySound: null,
       allowLoadDiction: false,
@@ -4483,23 +4525,27 @@ export default {
       alertVisible: false,
       alertMessage: "",
       clickTimer: null,
+      subClickWord: "",
+      wordSpeakTimer: null,
       inSubProcess: false,
       showsubTools: false,
       showsubTools1: false,
       currentTab: 1,
       selectedOption: null,
       optionsEdit: [
-        this.$t("repeater.tool1"),
-        this.$t("repeater.tool2"),
-        this.$t("repeater.tool3"),
-        this.$t("repeater.tool4"),
-        this.$t("repeater.tool5"),
-        this.$t("repeater.tool6"),
-        this.$t("repeater.tool7"),
-        this.$t("repeater.tool8"),
-        this.$t("repeater.tool9"),
-        this.$t("repeater.tool10"),
+        { id: 1, label: this.$t("repeater.tool1") },
+        { id: 2, label: this.$t("repeater.tool2") },
+        { id: 3, label: this.$t("repeater.tool3") },
+        { id: 4, label: this.$t("repeater.tool4") },
+        { id: 5, label: this.$t("repeater.tool5") },
+        { id: 6, label: this.$t("repeater.tool6") },
+        { id: 7, label: this.$t("repeater.tool7") },
+        { id: 8, label: this.$t("repeater.tool8") },
+        { id: 9, label: this.$t("repeater.tool9") },
+        { id: 10, label: this.$t("repeater.tool10") },
       ],
+      // 需要把结果保存到服务器备份目录的工具，选中时提示保存位置
+      backupToolIds: [1, 6, 7, 8, 9, 10],
       textToTranslate: "",
       targetLanguage: "aa",
       originTargetLanguage: "bb",
@@ -4533,6 +4579,7 @@ export default {
       audioChunks: [],
       audioBlob: null,
       audioUrl: null,
+      mediaStream: null,
       isRecording: false,
       fromRetrace: false,
       retraceTime: 2,
@@ -4555,7 +4602,6 @@ export default {
       audioContext: null,
       minPxPerSec: 45,
       scrollbar: false,
-      fillParent: false,
       autoCenter: true,
       regions: null,
       isWaveSurfer: false,
@@ -4576,11 +4622,15 @@ export default {
       replayFromStart: false,
       timeOutId: null,
       intervalId: null,
-      timeOutId1: null,
+      todayTimer: null,
       timeOutId2: null,
       timeOutId3: null,
       timeOutId4: null,
       timeOutId5: null,
+      saveSubTimer: null,
+      saveTimer: null,
+      createdObjectUrls: [],
+      isComponentDestroyed: false,
       autoPlayNext: true,
       nextLoopPlay: false,
       random: false,
@@ -4638,6 +4688,8 @@ export default {
       noteTemp: "     ",
       confirmType: "",
       showSubtitleList: false,
+      subtitleListMode: 1,
+      subtitleRevealMap: {},
       showNewWordList: false,
       sessionLength: null,
       isSlowInternet: false,
@@ -4711,23 +4763,25 @@ export default {
     ...mapState(["req", "user", "oldReq", "jwt", "loading"]),
 
     readLang() {
-      if (this.dRead == 1) return "朗读译文";
-      if (this.dRead == 2) return "朗读原文";
-      if (this.dRead == 3) return "复读";
-      else return "静音";
+      if (this.dRead == 1) return this.$t("repeater.readTranslation");
+      if (this.dRead == 2) return this.$t("repeater.readOriginal");
+      if (this.dRead == 3) return this.$t("repeater.repeatRead");
+      else return this.$t("repeater.mute");
     },
 
     prSelectedSentences() {
-      return this.prSentences?.filter(
-        (sentence, index) => this.prSelectedIndexes[index]
+      return (
+        this.prSentences?.filter(
+          (sentence, index) => this.prSelectedIndexes[index]
+        ) || []
       );
     },
     isPinyin() {
-      return this.srtSubtitles[0].content.split("\r\n")[0].startsWith("PinYin");
-    },
-    fromLocal() {
-      if (this.isFromLocal == 0) return this.$t("repeater.subTranscribe00");
-      else return this.$t("repeater.subTranscribe01");
+      return (
+        this.srtSubtitles?.[0]?.content
+          ?.split("\r\n")[0]
+          ?.startsWith("PinYin") ?? false
+      );
     },
 
     inputSentence() {
@@ -4756,6 +4810,8 @@ export default {
       let contentAll =
         this.originLine == 1 ? this.subFirstLine : this.subSecLine;
       if (!contentAll) return;
+      // 字幕文本来自共享 .srt，先转义再插入高亮标记，防止 v-html XSS
+      contentAll = this.escapeHtml(contentAll);
       const contentDictation = this.transcriptionResult;
       if (contentDictation == "" || contentDictation.includes("error:")) {
         return contentAll;
@@ -4806,8 +4862,9 @@ export default {
     },
 
     subtitleStyle1() {
-      var content =
-        this.srtSubtitles[this.sentenceIndex - 1].content.split("\r\n")[0];
+      var content = this.escapeHtml(
+        this.srtSubtitles[this.sentenceIndex - 1].content.split("\r\n")[0]
+      );
       var contentAll = "";
       if (!this.isCustomFont) {
         contentAll =
@@ -4825,8 +4882,9 @@ export default {
       return contentAll;
     },
     subtitleStyle2() {
-      var content =
-        this.srtSubtitles[this.sentenceIndex - 1].content.split("\r\n")[1];
+      var content = this.escapeHtml(
+        this.srtSubtitles[this.sentenceIndex - 1].content.split("\r\n")[1]
+      );
       var contentAll = "";
       if (!this.isCustomFont) {
         contentAll =
@@ -4860,7 +4918,23 @@ export default {
     },
 
     favFileName() {
-      return "/!PDJ/user-" + this.user.username + "/PDJ-Repeater.txt";
+      return "/" + this.pdjPath("PDJ-Repeater.txt");
+    },
+
+    // 提示文案里展示用的录音目录（不带 /files 前缀）
+    backupRecDisplay() {
+      return this.pdjPath(
+        "Repeater-backup/Rec-" + this.stripExtension(this.mediaName)
+      );
+    },
+
+    // 提示文案里展示用的听写记录文件（不带前导 /）
+    dictationDisplay() {
+      return this.pdjPath(
+        "Repeater-backup/" +
+          this.stripExtension(this.mediaName) +
+          "-dictation.txt"
+      );
     },
 
     key1() {
@@ -4896,7 +4970,7 @@ export default {
       if (this.isSetting || !this.isSingle || this.showRevision)
         return { color: "grey" };
       if (!this.isPlayFullFavList) {
-        if (this.currentFileFavList.length == 0) {
+        if (this.favList.length == 0) {
           return { color: "grey" };
         } else if (this.isFavOnPlay) {
           return { color: "red" };
@@ -5028,7 +5102,8 @@ export default {
             parseFloat(startSS) +
             (parseFloat(startMS) + this.timeStampChangeStart) / 1000;
           var endTimeUnformat = textSubtitle[1].split(" --> ")[1];
-          if (!endTimeUnformat) return null;
+          // 单个坏块（缺 -->）跳过，不能 return null 否则会让整条字幕链渲染崩溃
+          if (!endTimeUnformat) continue;
           var endHH = endTimeUnformat.split(":")[0];
           var endMM = endTimeUnformat.split(":")[1];
           var endSS = endTimeUnformat.split(":")[2];
@@ -5068,15 +5143,27 @@ export default {
     srtSubtitles() {
       if (!this.isFavOnPlay) {
         return this.srtSubtitlesO;
-      } else if (this.isPlayFullFavList) {
-        return this.favList;
       } else {
         return this.favList;
       }
     },
 
     srtSubtitlesLength() {
-      return this.srtSubtitles.length;
+      return (this.srtSubtitles || []).length;
+    },
+
+    subtitleListModeLabel() {
+      if (this.subtitleListMode === 2)
+        return this.$t("repeater.showOriginalOnly");
+      if (this.subtitleListMode === 3)
+        return this.$t("repeater.showTranslationOnly");
+      return this.$t("repeater.originalAndTranslation");
+    },
+
+    subtitleListModeTitle() {
+      return this.$t("repeater.switchSubtitleDisplayMode", {
+        mode: this.subtitleListModeLabel,
+      });
     },
 
     srtSubtitlesSearch() {
@@ -5286,15 +5373,12 @@ export default {
       } else return null;
     },
 
-    currentFileFavList() {
-      return this.favList;
-    },
-
     mediaName() {
+      const baseName = this.stripExtension(this.reqF.name);
       if (this.isMediaType == 1) {
-        return this.reqF.name.replace(".srt", ".mp3");
+        return baseName + ".mp3";
       } else if (this.isMediaType == 2) {
-        return this.reqF.name.replace(".srt", ".mp4");
+        return baseName + ".mp4";
       } else {
         return "";
       }
@@ -5321,8 +5405,11 @@ export default {
         return "";
       }
       const [line1, line2] = currentSubtitle.content.split("\r\n");
-      let contentLine1 = !this.isEmpty && line1 !== undefined ? line1 : " ";
-      let contentLine2 = !this.isEmpty && line2 !== undefined ? line2 : " ";
+      // 字幕文本来自共享 .srt，先转义再做高亮/拼接，防止 v-html XSS
+      let contentLine1 =
+        !this.isEmpty && line1 !== undefined ? this.escapeHtml(line1) : " ";
+      let contentLine2 =
+        !this.isEmpty && line2 !== undefined ? this.escapeHtml(line2) : " ";
       let custom1 =
         "font-size:1.5em;color: yellow;text-shadow: 2px 2px 2px #000;text-align: center;";
       let custom2 =
@@ -5398,7 +5485,7 @@ export default {
             ? part.split("::")[0]
             : part.split("]}")[0];
           if (highLightWord.trim() !== "") {
-            const escapedB = highLightWord.replace(
+            const escapedB = this.escapeHtml(highLightWord).replace(
               /[.*+?^${}()|[\]\\]/g,
               "\\$&"
             );
@@ -5477,14 +5564,6 @@ export default {
       return hasContent !== undefined && hasContent !== " ";
     },
 
-    canUtterO() {
-      let hasContent =
-        this.srtSubtitles[this.sentenceIndex - 1].content.split("\r\n")[
-          this.lineNumOfOrigin - 1
-        ];
-      return hasContent !== undefined && hasContent !== " ";
-    },
-
     isIphone() {
       return /iPhone/i.test(navigator.userAgent);
     },
@@ -5492,7 +5571,13 @@ export default {
 
   watch: {
     $route: function () {
+      // 嵌套于 Files.vue 动态渲染，路由级守卫不一定触发，这里同步兜底落盘
+      this.flushPendingSave();
       this.updatePreview();
+    },
+    // 切换字幕文件时重新评估是否仍需 fakeAudio 降级模式
+    "reqF.name"() {
+      this.calcRaw();
     },
     prOutput2() {
       if (this.prOutput2) {
@@ -5506,6 +5591,11 @@ export default {
 
     srtSubtitlesO: {
       handler(newVal) {
+        // 防御：解析异常时 newVal 可能为 null/非数组，避免 .filter 抛错拖垮渲染
+        if (!Array.isArray(newVal)) {
+          this.favList = [];
+          return;
+        }
         if (!this.isUser2)
           this.favList = newVal.filter((item) => {
             return item?.content?.includes("[star];");
@@ -5515,7 +5605,8 @@ export default {
             return item?.content?.includes("[star2];");
           });
       },
-      deep: true,
+      // srtSubtitlesO 每次重算都会返回全新数组，浅监听即可；
+      // deep 会递归遍历全部字幕对象，编辑时带来无谓开销。
       immediate: true,
     },
 
@@ -5550,7 +5641,7 @@ export default {
 
     isFromLocal() {
       this.transcriptionResult = "";
-      this.save();
+      this.saveDebounced();
     },
 
     transcriptionResult() {
@@ -5610,23 +5701,23 @@ export default {
       this.translatorUrl = this.translatorUrl.replaceAll(" ", "");
       if (this.translatorUrl.trim() == "")
         this.translatorUrl = "ali-translator:default";
-      this.save();
+      this.saveDebounced();
     },
 
     targetLanguage() {
-      this.save();
+      this.saveDebounced();
     },
 
     isCustomFont() {
-      this.save();
+      this.saveDebounced();
     },
 
     customCss1() {
-      this.save();
+      this.saveDebounced();
     },
 
     customCss2() {
-      this.save();
+      this.saveDebounced();
     },
 
     startNum: function () {
@@ -5655,25 +5746,32 @@ export default {
       if (this.onTempSpeed) {
         this.click();
       }
-      this.save();
+      this.saveDebounced();
     },
 
     showTempSpeed: function () {
       if (!this.showTempSpeed) {
         this.onTempSpeed = false;
       }
-      this.save();
+      this.saveDebounced();
     },
 
     requireLevel: function () {
       if (this.requireLevel.trim() == "") {
         this.requireLevel = "0";
       }
-      this.save();
+      this.saveDebounced();
+    },
+
+    autoSaveWordToWordList: function () {
+      window.localStorage.setItem(
+        "autoSaveWordToWordList",
+        this.autoSaveWordToWordList
+      );
     },
 
     readOriginByTTS: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     newWord: function () {
@@ -5729,7 +5827,9 @@ export default {
         if (this.noNewWordFile) {
           this.noNewWordFile = false;
           alert(
-            "未在服务器上找到生词表文件!PDJ/user-{{this.user.username}}/PDJ-WordList.txt，将在保存生词时新建。或请刷新后重试。"
+            this.$t("repeater.wordListFileNotFound", {
+              username: this.user.username,
+            })
           );
         }
       }
@@ -5852,10 +5952,21 @@ export default {
     preset: function () {
       window.localStorage.setItem("preset" + this.mediaName, this.preset);
       if (this.isSetting) {
-        let favContent = window.localStorage.getItem(this.favFileName);
-        this.setPara(
-          favContent.split(this.preset + "private")[1].split("\n\n")[0]
-        );
+        try {
+          let favContent = window.localStorage.getItem(this.favFileName);
+          if (!favContent) throw new Error("saved config not found");
+          this.setPara(
+            favContent.split(this.preset + "private")[1].split("\n\n")[0]
+          );
+        } catch (e) {
+          console.warn(
+            "Repeater: failed to parse preset config for " +
+              this.favFileName +
+              "; using defaults.",
+            e
+          );
+          this.openAlert(1, this.$t("error"));
+        }
       }
     },
 
@@ -6052,7 +6163,7 @@ export default {
         this.srtSubtitlesLength == this.srtSubtitlesSearch.length
       ) {
         document
-          .getElementById(this.sentenceIndex)
+          .getElementById("subtitle-" + this.sentenceIndex)
           .scrollIntoView({ block: "center", behavior: "smooth" });
       }
       if (this.isDictation) {
@@ -6075,7 +6186,7 @@ export default {
           );
           if (tempRec) {
             this.audioBlob = tempRec.con;
-            this.audioUrl = URL.createObjectURL(this.audioBlob);
+            this.audioUrl = this.createAndTrackObjectURL(this.audioBlob);
           }
         }
         if (
@@ -6109,65 +6220,65 @@ export default {
     repeatTimes: function () {
       if (this.repeatTimes < 0) this.repeatTimes = 0;
       this.repeatTimes = Math.floor(this.repeatTimes);
-      this.save();
+      this.saveDebounced();
     },
 
     reviseData: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     revisePlan: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     replayFromStart: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     interval: function () {
       if (this.interval < 0) this.interval = 0;
       this.interval = Math.floor(this.interval);
-      this.save();
+      this.saveDebounced();
     },
 
     autoPlayNext: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     defaultWaveSurfer: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     nextLoopPlay: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     random: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     autoStop: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     autoStopMins: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     loopStart: function () {
       if (this.loopStart >= this.loopEnd) this.loopStart = this.loopEnd - 1;
       if (this.loopStart < 1) this.loopStart = 1;
-      this.save();
+      this.saveDebounced();
     },
 
     loopEnd: function () {
       if (this.loopEnd <= this.loopStart) this.loopEnd = this.loopStart + 1;
-      this.save();
+      this.saveDebounced();
     },
 
     currentSpeed: function () {
       if (this.currentSpeed == "") this.currentSpeed = "0.8 0.5";
-      this.save();
+      this.saveDebounced();
     },
 
     timeStampChangeStart: function () {
@@ -6187,49 +6298,49 @@ export default {
     },
 
     subtitleLang: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     isUtterTransLine: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     isSystemTTS: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     TTSurl: function () {
       this.TTSurl = this.TTSurl.replaceAll(" ", "");
-      this.save();
+      this.saveDebounced();
     },
 
     TTSurlO: function () {
       this.TTSurlO = this.TTSurlO.replaceAll(" ", "");
-      this.save();
+      this.saveDebounced();
     },
 
     transcribeUrl: function () {
       if (this.transcribeUrl == "") this.transcribeUrl = "defaultkey1,eastasia";
-      this.save();
+      this.saveDebounced();
     },
 
     pauseTimeTransLine: function () {
       if (this.pauseTimeTransLine < 0) this.pauseTimeTransLine = 0;
       this.pauseTimeTransLine = Math.floor(this.pauseTimeTransLine);
-      this.save();
+      this.saveDebounced();
     },
 
     speedOfUtter: function () {
       if (this.speedOfUtter < 0.1) this.speedOfUtter = 0.1;
-      this.save();
+      this.saveDebounced();
     },
 
     isUtterTransLineFirstly: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     langInTransLine: function () {
-      if (!this.isAutoDetectLang) this.save();
+      if (!this.isAutoDetectLang) this.saveDebounced();
     },
 
     lineNumOfTrans: function () {
@@ -6238,14 +6349,14 @@ export default {
       if (this.lineNumOfTrans > 3) this.lineNumOfTrans = 3;
       if (this.isAutoDetectLang && this.lineNumOfOrigin == this.lineNumOfTrans)
         this.lineNumOfOrigin = this.lineNumOfTrans == 1 ? 2 : 1;
-      if (!this.isAutoDetectLang) this.save();
+      if (!this.isAutoDetectLang) this.saveDebounced();
     },
 
     lineNumOfOrigin: function () {
       this.lineNumOfOrigin = Math.floor(this.lineNumOfOrigin);
       if (this.lineNumOfOrigin < 1) this.lineNumOfOrigin = 1;
       if (this.lineNumOfOrigin > 3) this.lineNumOfOrigin = 3;
-      if (!this.isAutoDetectLang) this.save();
+      if (!this.isAutoDetectLang) this.saveDebounced();
     },
 
     isAutoDetectLang: function () {
@@ -6258,59 +6369,59 @@ export default {
           this.lineNumOfOrigin = this.lineNumOfTrans == 1 ? 2 : 1;
         }
       }
-      this.save();
+      this.saveDebounced();
     },
 
     isPauseAfterFirstDone: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     dubbingMode: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     autoPlay: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     isPlayFullFavList: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     autoCloseCheck: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     autoRealCheck: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     ignoreC: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     allowLoadDiction: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     typingSound: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     showRetracePlay: function () {
-      this.save();
+      this.saveDebounced();
     },
     retraceTime: function () {
-      this.save();
+      this.saveDebounced();
     },
     showArrow: function () {
-      this.save();
+      this.saveDebounced();
     },
 
     transUrl: function () {
       if (this.transUrl.trim() == "")
         this.transUrl = "https://fanyi.baidu.com/#zh/en/";
-      this.save();
+      this.saveDebounced();
     },
 
     allowCache() {
@@ -6402,8 +6513,18 @@ export default {
     },
   },
 
+  beforeRouteLeave(to, from, next) {
+    if (this.flushPendingSave()) {
+      next();
+    } else {
+      this.openAlert(1, this.$t("error"));
+      next(false);
+    }
+  },
+
   async mounted() {
     window.localStorage.setItem("cachedOther", 1);
+    window.addEventListener("beforeunload", this.handleBeforeUnload);
     window.addEventListener("keydown", this.key);
     window.addEventListener("keyup", this.keyUp);
     window.addEventListener("resize", this.handleResize);
@@ -6426,36 +6547,113 @@ export default {
       this.openAlert(1, this.$t("repeater.alertSpace"));
     }
     this.loadBaiDuTJScript();
+    // today 在 data 里挂载时算一次会冻结；跨天后复习日期判断会错（未来日期永久白色不可点）。
+    // 每分钟刷新一次，仅在日期真正变化时才写回，避免无谓的响应式触发。
+    this.refreshToday();
+    this.todayTimer = setInterval(() => this.refreshToday(), 60000);
     setTimeout(() => {
       this.pageView();
     }, 500);
   },
 
   beforeDestroy() {
+    // 合并保存尚未触发时立即落盘，避免丢失最后一次设置
+    this.flushPendingSave();
+    // 标记销毁，阻止 recognition1.onend 等异步回调在已销毁实例上重启
+    this.isComponentDestroyed = true;
+    window.removeEventListener("beforeunload", this.handleBeforeUnload);
     window.removeEventListener("keydown", this.key);
     window.removeEventListener("keyup", this.keyUp);
     window.removeEventListener("resize", this.handleResize);
+    // isDictation 侦听器里注册的 document 键盘监听，只在切换时移除，销毁时必须兜底移除
+    document.removeEventListener("keydown", this.handleKeyPress);
     this.cleanUp1();
+    // 清理 cleanUp1 未覆盖的其余定时器，避免回调在销毁后触发
+    [
+      this.timeOutId,
+      this.timeOutId2,
+      this.timeOutId3,
+      this.timeOutId4,
+      this.timeOutId5,
+      this.saveSubTimer,
+      this.clickTimer,
+      this.wordSpeakTimer,
+    ].forEach((id) => {
+      if (id) clearTimeout(id);
+    });
+    if (this.intervalId) clearInterval(this.intervalId);
+    if (this.todayTimer) clearInterval(this.todayTimer);
+    // 停止语音识别并禁止其 onend 自动重启
+    this.isRecordingTrans = false;
+    if (this.recognition1) {
+      try {
+        this.recognition1.stop();
+      } catch (e) {
+        /* ignore */
+      }
+      this.recognition1.onend = null;
+      this.recognition1.onerror = null;
+      this.recognition1.onresult = null;
+      this.recognition1 = null;
+    }
+    // 释放 Howl 音效资源
+    if (this.keySound) {
+      try {
+        this.keySound.unload();
+      } catch (e) {
+        /* ignore */
+      }
+      this.keySound = null;
+    }
+    // 释放麦克风轨道（若 stopRecording 未走到）
+    this.releaseMediaStream();
     if (this.wavesurfer) {
       this.wavesurfer.destroy();
     }
     if (this.audioContext) {
       this.audioContext.close();
     }
+    // 回收全部 Blob URL（此前仅回收 1 处，长会话会持续增长）
+    this.revokeAllObjectURLs();
   },
 
   methods: {
+    refreshToday() {
+      const now = new Date().toLocaleDateString("af").replaceAll("/", "-");
+      if (now !== this.today) this.today = now;
+    },
+
+    // div 不支持 disabled：禁用时阻止点击与键盘触发（保留 Tab 以便离开该区域）
+    blockWhenDisabled(event, disabled) {
+      if (!disabled) return;
+      if (event.type === "keydown" && event.key === "Tab") return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+
     prPrintWords() {
       if (this.prArticlePreviewData.length === 0) {
-        alert("暂无单词数据可打印");
+        alert(this.$t("repeater.noWordDataToPrint"));
         return;
       }
       const htmlContent = this.prCreateWordPrintHTML();
       const printWindow = window.open("", "_blank");
+      if (!printWindow) {
+        console.warn(
+          "Repeater: window.open returned null (popup blocked); print aborted."
+        );
+        alert(this.$t("error"));
+        return;
+      }
       printWindow.document.write(htmlContent);
       printWindow.document.close();
       setTimeout(() => {
-        printWindow.print();
+        try {
+          if (!printWindow || printWindow.closed) return;
+          printWindow.print();
+        } catch (e) {
+          console.warn("Repeater: print window is no longer available.", e);
+        }
       }, 500);
     },
     prCreateWordPrintHTML() {
@@ -6465,7 +6663,9 @@ export default {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>单词文章打印-${this.prFileName || "单词列表"}</title>
+    <title>${this.$t("repeater.wordArticlePrintTitle", {
+      name: this.prFileName || this.$t("repeater.wordList"),
+    })}</title>
     <style>
         /* 核心：A4横版设置 - 最小页边距 */
         @page {
@@ -6585,6 +6785,53 @@ export default {
         .replace(/'/g, "&#039;");
     },
 
+    // SSML 文本节点只需转义这三个字符，避免破坏 XML 结构
+    escapeXml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    },
+
+    // 按最后一个点去掉扩展名，兼容 .srt/.vtt/.ass 等不同长度
+    stripExtension(name) {
+      if (!name) return "";
+      const str = String(name);
+      const dotIndex = str.lastIndexOf(".");
+      const slashIndex = Math.max(str.lastIndexOf("/"), str.lastIndexOf("\\"));
+      if (dotIndex <= slashIndex + 1) return str;
+      return str.slice(0, dotIndex);
+    },
+
+    // !PDJ 用户目录下的路径（不含前导 /），备份相关路径统一从这里拼，避免魔法串散落
+    pdjPath(subPath) {
+      return "!PDJ/user-" + this.user.username + "/" + subPath;
+    },
+
+    // 备份目录下的接口路径（带 /files 前缀）
+    backupPath(subPath) {
+      return "/files/" + this.pdjPath("Repeater-backup/" + subPath);
+    },
+
+    // 当前媒体对应的录音目录（接口路径）
+    backupRecPath() {
+      return this.backupPath(
+        "Rec-" + this.stripExtension(this.mediaName) + "/"
+      );
+    },
+
+    // 当前媒体对应的听写记录文件（接口路径）
+    dictationPath() {
+      return this.backupPath(
+        this.stripExtension(this.mediaName) + "-dictation.txt"
+      );
+    },
+
+    // 词表文件（接口路径）
+    wordListPath() {
+      return "/files/" + this.pdjPath("PDJ-WordList.txt");
+    },
+
     async generateLayout2Preview() {
       if (this.prArticlePreviewData.length !== 0) return;
       let tempArtical = "";
@@ -6636,7 +6883,7 @@ export default {
 
     prGenerateHTML() {
       if (this.prSelectedSentences.length === 0) {
-        alert("请至少选择一个句子");
+        alert(this.$t("repeater.selectAtLeastOneSentence"));
         return;
       }
 
@@ -6652,21 +6899,33 @@ export default {
 
     prPrintDirectly() {
       if (this.prSelectedSentences.length === 0) {
-        alert("请至少选择一个句子");
+        alert(this.$t("repeater.selectAtLeastOneSentence"));
         return;
       }
 
       const htmlContent = this.prCreateHTMLTable();
       const printWindow = window.open("", "_blank");
+      if (!printWindow) {
+        console.warn(
+          "Repeater: window.open returned null (popup blocked); print aborted."
+        );
+        alert(this.$t("error"));
+        return;
+      }
       printWindow.document.write(htmlContent);
       printWindow.document.close();
       setTimeout(() => {
-        printWindow.print();
+        try {
+          if (!printWindow || printWindow.closed) return;
+          printWindow.print();
+        } catch (e) {
+          console.warn("Repeater: print window is no longer available.", e);
+        }
       }, 500);
     },
 
     prCreateHTMLTable() {
-      const rowsPerPage = this.prSelectedSentences.length;
+      const rowsPerPage = 30;
       const totalSheets = Math.ceil(
         this.prSelectedSentences.length / rowsPerPage
       );
@@ -6676,7 +6935,7 @@ export default {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${this.prFileName}</title>
+    <title>${this.escapeHtml(this.prFileName)}</title>
     <style>
         @page {
             size: A4 portrait; /* A4竖向排版 */
@@ -6728,6 +6987,16 @@ export default {
             width: 388px;
             font-size: 1em;
         }
+        .prNoteLine {
+            margin-top: 2px;
+            padding: 1px 4px;
+            border-radius: 2px;
+            font-size: 0.85em;
+            color: #555;
+            background-color: #e8f4fc;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
         .prCheckboxCell {
             text-align: center;
             width: 40px
@@ -6761,13 +7030,24 @@ export default {
 
         for (let i = startIndex; i < endIndex; i++) {
           const sentence = this.prSelectedSentences[i];
+          const lines = sentence.content.split("\r\n");
+          // 字幕文本来自共享 .srt，写入打印 HTML 前必须转义，防止 document.write XSS
+          const originLine = this.escapeHtml(lines[this.lineNumOfOrigin - 1]);
+          const translation = this.escapeHtml(lines[this.lineNumOfTrans - 1]);
+          const noteText = this.escapeHtml(
+            (lines[2] || "").replace(/\[star2?\];/g, "").trim()
+          );
+          const noteLine =
+            this.prPrintNote &&
+            this.lineNumOfTrans - 1 !== 2 &&
+            this.lineNumOfOrigin - 1 !== 2
+              ? noteText
+              : "";
           html += `<tr>`;
           html += `<td class="prRowNumber">${i + 1}</td>`;
-          html += `<td class="prEnglishCell">${
-            sentence.content.split("\r\n")[this.lineNumOfOrigin - 1]
-          }</td>`;
-          html += `<td class="prChineseCell">${
-            sentence.content.split("\r\n")[this.lineNumOfTrans - 1]
+          html += `<td class="prEnglishCell">${originLine}</td>`;
+          html += `<td class="prChineseCell">${translation}${
+            noteLine ? `<div class="prNoteLine">${noteLine}</div>` : ""
           }</td>`;
           html += `<td class="prCheckboxCell">□</td>`;
           html += `</tr>`;
@@ -7034,19 +7314,6 @@ export default {
       this.processedLetters[index].isCorrect =
         userInput === this.originalLetters[index];
       this.checkAllAnswered();
-    },
-
-    checkAllAnswers() {
-      if (this.isSingleWord) {
-        this.blankLetterIndices.forEach((index) => {
-          this.checkLetterAnswer(index);
-        });
-      } else {
-        this.blankIndices.forEach((index) => {
-          this.checkAnswer(index);
-        });
-      }
-      this.showFeedback = true;
     },
 
     checkAllAnswered() {
@@ -7379,7 +7646,8 @@ export default {
       };
 
       this.recognition1.onend = () => {
-        if (this.isRecordingTrans) {
+        // 组件销毁后禁止自动重启，否则 onend 会在已销毁实例上无限 start 造成泄漏
+        if (this.isRecordingTrans && !this.isComponentDestroyed) {
           this.recognition1.start();
         }
       };
@@ -7654,20 +7922,6 @@ export default {
         alert("Error: unsupported audio format!");
       }
     },
-    // merge the cached audio
-    mergeBuffers(buffers) {
-      const totalLength = buffers.reduce((acc, buf) => acc + buf.length, 0);
-      const result = new Float32Array(totalLength);
-      let offset = 0;
-
-      buffers.forEach((buf) => {
-        result.set(buf, offset);
-        offset += buf.length;
-      });
-
-      return result;
-    },
-
     // resample the audio
     async resampleAudio(inputBuffer, inputSampleRate, outputSampleRate) {
       const ratio = outputSampleRate / inputSampleRate;
@@ -7761,7 +8015,7 @@ export default {
             );
             if (tempRec) {
               vmm.audioBlob = tempRec.con;
-              vmm.audioUrl = URL.createObjectURL(vmm.audioBlob);
+              vmm.audioUrl = vmm.createAndTrackObjectURL(vmm.audioBlob);
             }
           })
           .catch(function () {
@@ -7778,22 +8032,22 @@ export default {
       if (!text) {
         return "";
       }
-      if (type == 1 && !this.selectedReplaceLine.includes("1")) return text;
-      if (type == 2 && !this.selectedReplaceLine.includes("2")) return text;
-
-      if (!this.isCaseSensitive) {
-        const regex = new RegExp(this.rOldWord, "gi");
-        return text.replace(
-          regex,
-          (match) => `<span style="color: springgreen;">${match}</span>`
-        );
-      } else {
-        const regex = new RegExp(this.rOldWord, "g");
-        return text.replace(
-          regex,
-          `<span style="color: springgreen;">${this.rOldWord}</span>`
-        );
+      // 字幕文本来自共享 .srt，必须先转义再注入高亮，防止 v-html XSS
+      const safeText = this.escapeHtml(text);
+      if (!this.rOldWord) {
+        return safeText;
       }
+      if (type == 1 && !this.selectedReplaceLine.includes("1")) return safeText;
+      if (type == 2 && !this.selectedReplaceLine.includes("2")) return safeText;
+
+      // 搜索词先按 HTML 转义（匹配已转义的文本），再转义正则元字符，防止注入与渲染崩溃
+      const word = this.escapeHtml(this.rOldWord);
+      const safeWord = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(safeWord, this.isCaseSensitive ? "g" : "gi");
+      return safeText.replace(
+        regex,
+        (match) => `<span style="color: springgreen;">${match}</span>`
+      );
     },
 
     switchCaseSensitive() {
@@ -7984,8 +8238,7 @@ export default {
           this.inSubProcess = false;
           return;
         }
-        let selected = Number(this.selectedOption.split(".")[0]);
-        this.saveSpecialSub(selected);
+        this.saveSpecialSub(this.selectedOption);
       }
     },
     handleConfirm1() {
@@ -8545,7 +8798,8 @@ export default {
                 textSubtitles[i - 1].split("\n")[1] +
                 "\n" +
                 textSubtitles[i - 1].split("\n")[2],
-              textSubtitles[i - 1].split("\n")[0] +
+              () =>
+                textSubtitles[i - 1].split("\n")[0] +
                 "\n" +
                 textSubtitles[i - 1].split("\n")[1] +
                 "\n" +
@@ -8560,7 +8814,8 @@ export default {
                 textSubtitles[i - 1].split("\n")[2] +
                 "\n" +
                 textSubtitles[i - 1].split("\n")[3],
-              textSubtitles[i - 1].split("\n")[0] +
+              () =>
+                textSubtitles[i - 1].split("\n")[0] +
                 "\n" +
                 textSubtitles[i - 1].split("\n")[1] +
                 "\n" +
@@ -8572,8 +8827,9 @@ export default {
         } else {
           newContent = textSubtitles[i - 1] + "\n" + newLineContent;
         }
-        formatContent = formatContent.replace(textSubtitles[i - 1], newContent);
+        textSubtitles[i - 1] = newContent;
       }
+      formatContent = textSubtitles.join("\n\n");
 
       formatContent = formatContent.replaceAll("\n\n\n\n", "\n\n");
       formatContent = formatContent.replaceAll(/^\s*\r?\n|\r?\n\s*$/g, "");
@@ -8590,32 +8846,21 @@ export default {
       }, 10);
       window.localStorage.setItem(this.mediaName, formatContent);
       this.showsubTools = false;
-      if (this.timeOutId3) clearTimeout(this.timeOutId3);
-      this.timeOutId3 = setTimeout(() => {
+      if (this.saveSubTimer) clearTimeout(this.saveSubTimer);
+      this.saveSubTimer = setTimeout(() => {
         this.saveSubFinal();
       }, 1000);
     },
 
     async checkDownload() {
       try {
-        var content = await api.fetch(
-          "/files/!PDJ/user-" +
-            this.user.username +
-            "/Repeater-backup/" +
-            this.mediaName.slice(0, -4) +
-            "-dictation.txt"
-        );
+        var content = await api.fetch(this.dictationPath());
         let temp2 = JSON.parse(content.content);
         if (temp2.length > 0) {
           this.canDownload = true;
           return;
         }
-        let path =
-          "/files/!PDJ/user-" +
-          this.user.username +
-          "/Repeater-backup/Rec-" +
-          this.mediaName.slice(0, -4) +
-          "/";
+        let path = this.backupRecPath();
         let baseItems = (await api.fetch(path)).items;
         if (baseItems.length > 0) {
           this.canDownload = true;
@@ -8629,7 +8874,7 @@ export default {
     async getDictionary() {
       try {
         let urla = api.getDownloadURL(this.req, true);
-        let url = urla.split("/api/")[0] + "/static/dictionary01.txt";
+        let url = urla.split("/api/")[0] + "/static/dictionary10.txt";
         var res = await fetch(url);
         if (!res.ok) {
           throw new Error(`${res.status}`);
@@ -8665,14 +8910,41 @@ export default {
       }
     },
 
+    // 笔记字段编解码：与 Wordreciter.vue 保持一致。
+    // 词表文件是"一行一条记录、字段用 || 分隔"的纯文本，因此把真实换行编码为字面 "\n"，
+    // 并把反斜杠、竖线一并转义，避免破坏行/字段分隔；空内容（含仅空白）落盘为 "-"。
+    encodeWordNote(value) {
+      const s = String(value == null ? "" : value);
+      if (s.trim() === "") return "-";
+      return s
+        .replace(/\r\n?/g, "\n")
+        .replace(/[\\\n|]/g, (m) =>
+          m === "\\" ? "\\\\" : m === "\n" ? "\\n" : "\\p"
+        );
+    },
+
+    // 与 encodeWordNote 对称的解码；历史单行数据不含转义序列，会原样返回，兼容旧词表。
+    decodeWordNote(value) {
+      const s = String(value == null ? "" : value);
+      if (s === "-" || s === "") return "";
+      return s.replace(/\\([\\np])/g, (m, c) =>
+        c === "\\" ? "\\" : c === "n" ? "\n" : "|"
+      );
+    },
+
     async getNewWordList() {
       try {
-        var content = await api.fetch(
-          "/files/!PDJ/user-" + this.user.username + "/PDJ-WordList.txt"
-        );
+        var content = await api.fetch(this.wordListPath());
         const lines = content.content.split(/\r?\n/);
+        // 单独保存文件头部的元信息行（顺序表、设置），避免被当作单词行丢弃，
+        // 并在写回服务器时原样保留
+        this.wordListHeaderLines = lines.filter((line) =>
+          line.trim().startsWith("##WORD_")
+        );
         const wordList = lines
-          .filter((line) => line.trim() !== "")
+          .filter(
+            (line) => line.trim() !== "" && !line.trim().startsWith("##WORD_")
+          )
           .map((line, index) => {
             const parts = line.split("||");
             if (parts.length < 18) {
@@ -8691,7 +8963,7 @@ export default {
               exampleSentence: parts[8],
               exampleTranslation: parts[9],
               level: parts[10],
-              wordNote: parts[11],
+              wordNote: this.decodeWordNote(parts[11]),
               familiarity: parts[12],
               date: parts[13],
               require: parts[14],
@@ -8718,7 +8990,6 @@ export default {
     },
 
     selectOption(option) {
-      if (this.timeOutId1) clearTimeout(this.timeOutId1);
       this.subtitleLang = Number(option.split(".")[0]);
       this.showModal = false;
       this.switchSubtitleMini();
@@ -8795,10 +9066,11 @@ export default {
       this.cleanUp1();
       this.cleanUp2();
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        // 保存到实例，stopRecording 与 beforeDestroy 才能释放麦克风轨道（否则指示灯常亮）
+        this.mediaStream = await navigator.mediaDevices.getUserMedia({
           audio: true,
         });
-        this.mediaRecorder = new MediaRecorder(stream);
+        this.mediaRecorder = new MediaRecorder(this.mediaStream);
         this.mediaRecorder.start();
         this.isRecording = true;
 
@@ -8808,10 +9080,13 @@ export default {
 
         this.mediaRecorder.onstop = () => {
           this.audioBlob = new Blob(this.audioChunks, { type: "audio/mp3" });
-          this.audioUrl = URL.createObjectURL(this.audioBlob);
+          // 复用 this.audioUrl 前先回收旧 URL，避免长会话 Blob URL 累积
+          this.revokeObjectURL(this.audioUrl);
+          this.audioUrl = this.createAndTrackObjectURL(this.audioBlob);
           this.audioChunks = [];
           this.isRecording = false;
           this.saveRecording();
+          this.releaseMediaStream();
         };
       } catch (error) {
         this.openAlert(1, this.$t("repeater.noRecordFound"));
@@ -8820,6 +9095,54 @@ export default {
 
     stopRecording() {
       if (this.mediaRecorder) this.mediaRecorder.stop();
+      // stop() 是异步的，onstop 里会释放；这里兜底立即释放轨道
+      this.releaseMediaStream();
+    },
+
+    releaseMediaStream() {
+      if (this.mediaStream) {
+        this.mediaStream.getTracks().forEach((track) => {
+          try {
+            track.stop();
+          } catch (e) {
+            /* ignore */
+          }
+        });
+        this.mediaStream = null;
+      }
+    },
+
+    createAndTrackObjectURL(blob) {
+      const url = URL.createObjectURL(blob);
+      if (!this.createdObjectUrls) this.createdObjectUrls = [];
+      this.createdObjectUrls.push(url);
+      return url;
+    },
+
+    revokeObjectURL(url) {
+      if (!url) return;
+      try {
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        /* ignore */
+      }
+      if (this.createdObjectUrls) {
+        const idx = this.createdObjectUrls.indexOf(url);
+        if (idx !== -1) this.createdObjectUrls.splice(idx, 1);
+      }
+    },
+
+    revokeAllObjectURLs() {
+      if (this.createdObjectUrls) {
+        this.createdObjectUrls.forEach((url) => {
+          try {
+            URL.revokeObjectURL(url);
+          } catch (e) {
+            /* ignore */
+          }
+        });
+        this.createdObjectUrls = [];
+      }
     },
 
     playRecording() {
@@ -8870,12 +9193,7 @@ export default {
         return;
       }
       this.canDownload = true;
-      let path =
-        "/files/!PDJ/user-" +
-        this.user.username +
-        "/Repeater-backup/" +
-        this.mediaName.slice(0, -4) +
-        "-dictation.txt";
+      let path = this.dictationPath();
       try {
         api.remove(path);
       } catch (e) {
@@ -8894,14 +9212,7 @@ export default {
     },
 
     async saveServerRecord(itemIndex, itemBlob) {
-      let saveUrl =
-        "/files/!PDJ/user-" +
-        this.user.username +
-        "/Repeater-backup/Rec-" +
-        this.mediaName.slice(0, -4) +
-        "/" +
-        itemIndex +
-        ".mp3";
+      let saveUrl = this.backupRecPath() + itemIndex + ".mp3";
       const arrayBuffer = await itemBlob.arrayBuffer();
 
       try {
@@ -8920,11 +9231,7 @@ export default {
             )
           ) || [];
         await api.post(
-          "/files/!PDJ/user-" +
-            this.user.username +
-            "/Repeater-backup/" +
-            this.mediaName.slice(0, -4) +
-            "-dictation.txt",
+          this.dictationPath(),
           JSON.stringify(this.dictationArray),
           true
         );
@@ -8951,12 +9258,7 @@ export default {
         .catch((error) => {
           console.error("Error removing data:", error);
         });
-      let path =
-        "/files/!PDJ/user-" +
-        this.user.username +
-        "/Repeater-backup/Rec-" +
-        this.mediaName.slice(0, -4) +
-        "/";
+      let path = this.backupRecPath();
       try {
         let baseItems = (await api.fetch(path)).items;
         for (let item of baseItems) {
@@ -8965,12 +9267,7 @@ export default {
             await this.readServerRecord(itemUrl);
           }
         }
-        let tempIndex = this.sentenceIndex;
-        if (tempIndex > 1) this.sentenceIndex = 1;
-        else this.sentenceIndex = 2;
-        setTimeout(() => {
-          this.sentenceIndex = tempIndex;
-        }, 10);
+        this.forceRefreshSentence(this.sentenceIndex);
       } catch (e) {
         return;
       }
@@ -8980,10 +9277,8 @@ export default {
       let srtUrl = api.getDownloadURL(this.req, true);
       let playUrl =
         srtUrl.split("/api/raw/")[0] +
-        "/api/raw/!PDJ/user-" +
-        this.user.username +
-        "/Repeater-backup/Rec-" +
-        itemUrl +
+        "/api/raw/" +
+        this.pdjPath("Repeater-backup/Rec-" + itemUrl) +
         srtUrl.split(".srt")[1];
       let index = Number(itemUrl.split("/")[1].split(".mp3")[0]);
       try {
@@ -8993,7 +9288,7 @@ export default {
         }
         const arrayBuffer = await response.arrayBuffer();
         this.audioBlob = new Blob([arrayBuffer], { type: "audio/mp3" });
-        this.audioUrl = URL.createObjectURL(this.audioBlob);
+        this.audioUrl = this.createAndTrackObjectURL(this.audioBlob);
         let filteredArray = this.audioRecordArray.filter(
           (item) => item.id !== index
         );
@@ -9015,13 +9310,7 @@ export default {
 
     async readServerDictation() {
       try {
-        var content = await api.fetch(
-          "/files/!PDJ/user-" +
-            this.user.username +
-            "/Repeater-backup/" +
-            this.mediaName.slice(0, -4) +
-            "-dictation.txt"
-        );
+        var content = await api.fetch(this.dictationPath());
         this.dictationArray = JSON.parse(content.content);
         if (this.dictationArray.length > 0) {
           window.localStorage.setItem(
@@ -9394,21 +9683,34 @@ export default {
       }
 
       if (PDJcontent !== "") {
-        const presetConfig = PDJcontent.split("####")[0];
-        let arr = presetConfig.split("##");
-        this.preset =
-          window.localStorage.getItem("preset" + this.mediaName) || "General";
-        this.arrPreset = JSON.parse(arr[1]);
-        this.setPara(
-          PDJcontent.split(this.preset + "private")[1].split("\n\n")[0]
-        );
-        this.reviseData = JSON.parse(PDJcontent.split("\n\n\n\n")[1]);
-        this.calcFav();
-        if (!this.hasSpeechSynthesis) {
-          this.isSystemTTS = "No";
+        try {
+          const presetConfig = PDJcontent.split("####")[0];
+          let arr = presetConfig.split("##");
+          this.preset =
+            window.localStorage.getItem("preset" + this.mediaName) || "General";
+          this.arrPreset = JSON.parse(arr[1]);
+          this.setPara(
+            PDJcontent.split(this.preset + "private")[1].split("\n\n")[0]
+          );
+          this.reviseData = JSON.parse(PDJcontent.split("\n\n\n\n")[1]);
+          this.calcFav();
+          if (!this.hasSpeechSynthesis) {
+            this.isSystemTTS = "No";
+          }
+          this.onLoop();
+        } catch (e) {
+          console.warn(
+            "Repeater: failed to parse saved config for " +
+              this.favFileName +
+              "; using defaults.",
+            e
+          );
+          this.arrPreset = "General";
+          this.reviseData = [];
+          this.openAlert(1, this.$t("error"));
+        } finally {
+          this.isReadyToPlay = true;
         }
-        this.onLoop();
-        this.isReadyToPlay = true;
       }
       if (
         window.localStorage.getItem(this.favNotUpload) ||
@@ -9419,84 +9721,95 @@ export default {
     },
 
     setPara(PDJcontent) {
-      this.repeatTimes = Number(JSON.parse(PDJcontent.split("::")[1]));
-      this.interval = Number(JSON.parse(PDJcontent.split("::")[2]));
-      this.autoPlayNext = JSON.parse(PDJcontent.split("::")[3]);
-      this.currentSpeed = JSON.parse(PDJcontent.split("::")[5]);
-      this.subtitleLang = JSON.parse(PDJcontent.split("::")[6]);
+      const parts = PDJcontent.split("::");
+      const parse = (index, fallback, name) => {
+        const raw = parts[index];
+        if (raw === undefined || raw === "") return fallback;
+        try {
+          return JSON.parse(raw);
+        } catch (e) {
+          console.warn(
+            `Repeater: invalid saved config for "${name}" (index ${index}); using default`,
+            e
+          );
+          return fallback;
+        }
+      };
+      this.repeatTimes = Number(parse(1, 3, "repeatTimes"));
+      this.interval = Number(parse(2, 3, "interval"));
+      this.autoPlayNext = parse(3, true, "autoPlayNext");
+      this.currentSpeed = parse(5, "0.8 0.5", "currentSpeed");
+      this.subtitleLang = parse(6, 1, "subtitleLang");
       this.switchSubtitleMini();
-      this.pauseTimeTransLine = Number(JSON.parse(PDJcontent.split("::")[8]));
-      this.speedOfUtter = Number(JSON.parse(PDJcontent.split("::")[9]));
-      this.isUtterTransLineFirstly = JSON.parse(PDJcontent.split("::")[10]);
-      this.isAutoDetectLang = JSON.parse(PDJcontent.split("::")[13]);
-      this.isPauseAfterFirstDone = JSON.parse(PDJcontent.split("::")[14]);
-      this.autoPlay = JSON.parse(PDJcontent.split("::")[15]);
-      this.isSystemTTS = JSON.parse(PDJcontent.split("::")[16]);
-      this.TTSurl = JSON.parse(PDJcontent.split("::")[17]);
-      this.replayFromStart = JSON.parse(PDJcontent.split("::")[18]);
-      this.isPlayFullFavList = JSON.parse(PDJcontent.split("::")[19]);
-      this.revisePlan = JSON.parse(PDJcontent.split("::")[21]);
-      this.nextLoopPlay = JSON.parse(PDJcontent.split("::")[22]);
-      this.loopStart = Number(JSON.parse(PDJcontent.split("::")[23]));
-      this.loopEnd = Number(JSON.parse(PDJcontent.split("::")[24]));
-      this.autoStop = JSON.parse(PDJcontent.split("::")[25]);
-      this.autoStopMins = Number(JSON.parse(PDJcontent.split("::")[26]));
-      this.transUrl = JSON.parse(PDJcontent.split("::")[27]);
-      if (PDJcontent.split("::")[28])
-        this.random = JSON.parse(PDJcontent.split("::")[28]);
-      if (PDJcontent.split("::")[29])
-        this.defaultWaveSurfer = JSON.parse(PDJcontent.split("::")[29]);
-      if (PDJcontent.split("::")[30])
-        this.dubbingMode = JSON.parse(PDJcontent.split("::")[30]);
-      if (PDJcontent.split("::")[31])
-        this.autoCloseCheck = JSON.parse(PDJcontent.split("::")[31]);
-      if (PDJcontent.split("::")[32])
-        this.ignoreC = JSON.parse(PDJcontent.split("::")[32]);
-      if (PDJcontent.split("::")[33])
-        this.showTempSpeed = JSON.parse(PDJcontent.split("::")[33]);
-      if (PDJcontent.split("::")[34])
-        this.tempSpeed = Number(JSON.parse(PDJcontent.split("::")[34]));
-      if (PDJcontent.split("::")[35])
-        this.showRetracePlay = JSON.parse(PDJcontent.split("::")[35]);
-      if (PDJcontent.split("::")[36])
-        this.retraceTime = Number(JSON.parse(PDJcontent.split("::")[36]));
-      if (PDJcontent.split("::")[37])
-        this.showArrow = JSON.parse(PDJcontent.split("::")[37]);
-      if (PDJcontent.split("::")[38])
-        this.transcribeUrl = JSON.parse(PDJcontent.split("::")[38]);
-      if (PDJcontent.split("::")[39])
-        this.targetLanguage = JSON.parse(PDJcontent.split("::")[39]);
-      if (PDJcontent.split("::")[40])
-        this.translatorUrl = JSON.parse(PDJcontent.split("::")[40]);
-      if (PDJcontent.split("::")[41])
-        this.isCustomFont = JSON.parse(PDJcontent.split("::")[41]);
-      if (PDJcontent.split("::")[42])
-        this.customCss1 = JSON.parse(PDJcontent.split("::")[42]);
-      if (PDJcontent.split("::")[43])
-        this.customCss2 = JSON.parse(PDJcontent.split("::")[43]);
-      this.isUtterTransLine = JSON.parse(PDJcontent.split("::")[7]);
+      this.pauseTimeTransLine = Number(parse(8, 3, "pauseTimeTransLine"));
+      this.speedOfUtter = Number(parse(9, 1, "speedOfUtter"));
+      this.isUtterTransLineFirstly = parse(
+        10,
+        false,
+        "isUtterTransLineFirstly"
+      );
+      this.isAutoDetectLang = parse(13, false, "isAutoDetectLang");
+      this.isPauseAfterFirstDone = parse(14, false, "isPauseAfterFirstDone");
+      this.autoPlay = parse(15, true, "autoPlay");
+      this.isSystemTTS = parse(16, "Yes", "isSystemTTS");
+      this.TTSurl = parse(
+        17,
+        "azure-tts:defaultkey1,eastasia,zh-CN-YunyiMultilingualNeural",
+        "TTSurl"
+      );
+      this.replayFromStart = parse(18, false, "replayFromStart");
+      this.isPlayFullFavList = parse(19, false, "isPlayFullFavList");
+      this.revisePlan = parse(21, "0 1 3 7 15 30 60", "revisePlan");
+      this.nextLoopPlay = parse(22, false, "nextLoopPlay");
+      this.loopStart = Number(parse(23, 1, "loopStart"));
+      this.loopEnd = Number(parse(24, 1000, "loopEnd"));
+      this.autoStop = parse(25, true, "autoStop");
+      this.autoStopMins = Number(parse(26, 60, "autoStopMins"));
+      this.transUrl = parse(
+        27,
+        "https://fanyi.baidu.com/#auto/auto/",
+        "transUrl"
+      );
+      this.random = parse(28, false, "random");
+      this.defaultWaveSurfer = parse(29, true, "defaultWaveSurfer");
+      this.dubbingMode = parse(30, false, "dubbingMode");
+      this.autoCloseCheck = parse(31, true, "autoCloseCheck");
+      this.ignoreC = parse(32, true, "ignoreC");
+      this.showTempSpeed = parse(33, false, "showTempSpeed");
+      this.tempSpeed = Number(parse(34, 0.5, "tempSpeed"));
+      this.showRetracePlay = parse(35, false, "showRetracePlay");
+      this.retraceTime = Number(parse(36, 2, "retraceTime"));
+      this.showArrow = parse(37, false, "showArrow");
+      this.transcribeUrl = parse(38, "defaultkey1,eastasia", "transcribeUrl");
+      this.targetLanguage = parse(39, "aa", "targetLanguage");
+      this.translatorUrl = parse(40, "ali-translator:default", "translatorUrl");
+      this.isCustomFont = parse(41, false, "isCustomFont");
+      this.customCss1 = parse(42, "", "customCss1");
+      this.customCss2 = parse(43, "", "customCss2");
+      this.isUtterTransLine = parse(7, true, "isUtterTransLine");
       if (!this.isAutoDetectLang) {
-        this.langInTransLine = JSON.parse(PDJcontent.split("::")[11]);
-        this.lineNumOfTrans = Number(JSON.parse(PDJcontent.split("::")[12]));
+        this.langInTransLine = parse(
+          11,
+          navigator.language || navigator.userLanguage,
+          "langInTransLine"
+        );
+        this.lineNumOfTrans = Number(parse(12, 2, "lineNumOfTrans"));
+        this.langInOriginLine = parse(44, "en-US", "langInOriginLine");
+        this.lineNumOfOrigin = Number(parse(45, 1, "lineNumOfOrigin"));
       }
-      if (!this.isAutoDetectLang && PDJcontent.split("::")[45]) {
-        this.langInOriginLine = JSON.parse(PDJcontent.split("::")[44]);
-        this.lineNumOfOrigin = Number(JSON.parse(PDJcontent.split("::")[45]));
+      this.TTSurlO = parse(
+        46,
+        "azure-tts:defaultkey1,eastasia,en-US-GuyNeural",
+        "TTSurlO"
+      );
+      if (!this.fakeAudio) {
+        this.readOriginByTTS = parse(47, false, "readOriginByTTS");
       }
-      if (PDJcontent.split("::")[46])
-        this.TTSurlO = JSON.parse(PDJcontent.split("::")[46]);
-      if (PDJcontent.split("::")[47] && !this.fakeAudio)
-        this.readOriginByTTS = JSON.parse(PDJcontent.split("::")[47]);
-      if (PDJcontent.split("::")[48])
-        this.autoRealCheck = JSON.parse(PDJcontent.split("::")[48]);
-      if (PDJcontent.split("::")[49])
-        this.allowLoadDiction = JSON.parse(PDJcontent.split("::")[49]);
-      if (PDJcontent.split("::")[50])
-        this.typingSound = JSON.parse(PDJcontent.split("::")[50]);
-      if (PDJcontent.split("::")[51])
-        this.isFromLocal = Number(JSON.parse(PDJcontent.split("::")[51]));
-      if (PDJcontent.split("::")[52])
-        this.requireLevel = JSON.parse(PDJcontent.split("::")[52]);
+      this.autoRealCheck = parse(48, true, "autoRealCheck");
+      this.allowLoadDiction = parse(49, false, "allowLoadDiction");
+      this.typingSound = parse(50, true, "typingSound");
+      this.isFromLocal = Number(parse(51, 1, "isFromLocal"));
+      this.requireLevel = parse(52, "0", "requireLevel");
     },
 
     autoSet() {
@@ -9606,8 +9919,9 @@ export default {
           this.srtSubtitles[i].timeStamp,
           startTimeFormat + " --> " + endTimeFormat
         );
-        formatContent = formatContent.replace(textSubtitles[i], newContent);
+        textSubtitles[i] = newContent;
       }
+      formatContent = textSubtitles.join("\n\n");
 
       formatContent = formatContent.replaceAll("\n\n\n\n", "\n\n");
       formatContent = formatContent.replaceAll(/^\s*\r?\n|\r?\n\s*$/g, "");
@@ -9623,8 +9937,8 @@ export default {
         this.sentenceIndex = this.sentenceIndex - 1;
       }, 10);
       window.localStorage.setItem(this.mediaName, formatContent);
-      if (this.timeOutId3) clearTimeout(this.timeOutId3);
-      this.timeOutId3 = setTimeout(() => {
+      if (this.saveSubTimer) clearTimeout(this.saveSubTimer);
+      this.saveSubTimer = setTimeout(() => {
         this.saveSubFinal();
       }, 1000);
     },
@@ -9674,7 +9988,7 @@ export default {
                 localforage
                   .getItem(keyName)
                   .then(function (value) {
-                    vmm.raw = URL.createObjectURL(value);
+                    vmm.raw = vmm.createAndTrackObjectURL(value);
                     vmm.playFromCache = true;
                     vmm.mediaCached = true;
                   })
@@ -9682,6 +9996,9 @@ export default {
               }, 200);
 
               setTimeout(() => {
+                if (keyName !== vmm.mediaName) {
+                  return; // may multiple run at the same time, so need to limit up to 2.
+                }
                 vmm.mediaCached = false;
                 if (window.localStorage.getItem("onFullPlaying")) {
                   vmm.regularPlay();
@@ -9912,7 +10229,31 @@ export default {
       };
     },
 
+    // 不依赖 fakeAudio 的真实媒体类型探测：1=mp3, 2=mp4, 0=无同名媒体, -1=未就绪
+    // 用于在切换文件时判断是否可以退出 fakeAudio 降级模式
+    realMediaType() {
+      if (this.onRevision) return this.reviseType;
+      if (this.listing && this.reqF && this.reqF.name) {
+        const mp4Name = this.reqF.name.replace(".srt", ".mp4");
+        const mp3Name = this.reqF.name.replace(".srt", ".mp3");
+        for (let i = 0; i < this.listing.length; ++i) {
+          if (this.listing[i].name === mp4Name) return 2;
+          if (this.listing[i].name === mp3Name) return 1;
+        }
+        return 0;
+      }
+      return -1;
+    },
+
     calcRaw() {
+      // 处于 fakeAudio 降级模式时，若当前文件其实存在真实媒体，则退出降级：
+      // 切换到有媒体的字幕文件后可恢复真实播放，不再被 blank2h.mp3 永久占用
+      if (this.fakeAudio && !(this.isFavOnPlay && this.isPlayFullFavList)) {
+        const real = this.realMediaType();
+        if (real === 1 || real === 2) {
+          this.fakeAudio = false;
+        }
+      }
       if (this.fakeAudio) {
         this.raw = this.fakeAudioUrl;
         return;
@@ -9961,7 +10302,7 @@ export default {
               vm.cacheMedia();
               return;
             }
-            vm.raw = URL.createObjectURL(value);
+            vm.raw = vm.createAndTrackObjectURL(value);
             vm.playFromCache = true;
           })
           .catch(function () {
@@ -10007,9 +10348,9 @@ export default {
         this.originTargetLanguage = "bb";
         const response = await fetch(
           "https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=auto&tl=" +
-            targetLang +
+            encodeURIComponent(targetLang) +
             "&q=" +
-            this.newWord
+            encodeURIComponent(this.newWord)
         );
 
         if (!response.ok) {
@@ -10076,7 +10417,7 @@ export default {
       this.onEdit = true;
       this.saveSub();
       this.showEditNew = false;
-      if (x != 1) this.saveToWordList();
+      if (x != 1 && this.autoSaveWordToWordList) this.saveToWordList();
     },
 
     async saveToWordList() {
@@ -10206,7 +10547,7 @@ export default {
             item.exampleSentence != "" ? item.exampleSentence : "-",
             item.exampleTranslation != "" ? item.exampleTranslation : "-",
             item.level || "0",
-            item.wordNote != "" ? item.wordNote : "-",
+            this.encodeWordNote(item.wordNote),
             item.familiarity || 0,
             item.date || 0,
             item.require || 0,
@@ -10217,17 +10558,18 @@ export default {
           return parts.join("||");
         });
 
-        const textContent = lines.join("\n");
-        await api.post(
-          "/files/!PDJ/user-" + this.user.username + "/PDJ-WordList.txt",
-          textContent,
-          true
+        // 元信息行（顺序表、设置）写回最前面，保持与 Wordreciter 的约定格式
+        const headerLines = (this.wordListHeaderLines || []).filter((line) =>
+          line.trim().startsWith("##WORD_")
         );
+        const textContent =
+          headerLines.length === 0
+            ? lines.join("\n")
+            : headerLines.join("\n") + "\n" + lines.join("\n");
+        await api.post(this.wordListPath(), textContent, true);
       } catch (error) {
         alert(
-          "failed to save newWord to /!PDJ/user-" +
-            this.user.username +
-            "/PDJ-WordList.txt",
+          "failed to save newWord to /" + this.pdjPath("PDJ-WordList.txt"),
           error
         );
       }
@@ -10281,7 +10623,7 @@ export default {
           this.cleanUp2();
           this.cleanUp1();
           if (this.utterThis) {
-            window.speechSynthesis.stop();
+            // SpeechSynthesis 没有 stop()，只有 cancel()，调用 stop() 会抛 TypeError 并跳过后续恢复逻辑
             window.speechSynthesis.cancel();
           }
 
@@ -10339,24 +10681,44 @@ export default {
       }
     },
 
+    switchSubtitleListMode() {
+      this.subtitleListMode = (this.subtitleListMode % 3) + 1;
+      this.subtitleRevealMap = {};
+    },
+
+    isSubtitleRevealed(subtitle) {
+      return !!this.subtitleRevealMap[subtitle.sn];
+    },
+
+    onSubtitleListClick(subtitle, index) {
+      if (this.subtitleListMode === 1) {
+        this.chooseSentence(subtitle.sn, index, 1);
+        return;
+      }
+      if (!this.subtitleRevealMap[subtitle.sn])
+        this.subtitleRevealMap = { [subtitle.sn]: true };
+      this.forceRefreshSentence(subtitle.sn);
+      this.cIndex = index + 1;
+      this.cleanUp1();
+      this.cleanUp2();
+      if (this.isSystemTTS == "Yes") this.testTTSVoiceO(2);
+      else this.testTTSurlO(2);
+    },
+
     chooseSentence(index, indexWordList, type) {
       if (type == 1 && !this.isFavOnPlay) {
-        this.sentenceIndex = index + 1;
-        this.sentenceIndex = index;
+        this.forceRefreshSentence(index);
       } else if (type == 1 && this.isFavOnPlay && this.rOldWord !== "") {
         let targetSn = this.srtSubtitlesSearch[indexWordList].sn;
         let fIndex = this.srtSubtitles.findIndex(
           (item) => item.sn === targetSn
         );
 
-        this.sentenceIndex = fIndex;
-        this.sentenceIndex = fIndex + 1;
+        this.forceRefreshSentence(fIndex + 1);
       } else if (type == 1 && this.isFavOnPlay) {
-        this.sentenceIndex = indexWordList;
-        this.sentenceIndex = indexWordList + 1;
+        this.forceRefreshSentence(indexWordList + 1);
       } else {
-        this.sentenceIndex = index;
-        this.sentenceIndex = index + 1;
+        this.forceRefreshSentence(index + 1);
       }
       if (this.showNewWordList && !this.withTrans) {
         if (this.newWordList.length > 0)
@@ -10438,54 +10800,45 @@ export default {
       ) {
         setTimeout(() => {
           document
-            .getElementById(this.sentenceIndex)
+            .getElementById("subtitle-" + this.sentenceIndex)
             .scrollIntoView({ block: "center", behavior: "smooth" });
         }, 100);
       }
     },
 
     testTTSurl(x) {
-      let transLineContent =
-        this.srtSubtitles[this.sentenceIndex - 1].content.split("\r\n")[
-          this.lineNumOfTrans - 1
-        ];
-      let text =
-        transLineContent !== undefined && transLineContent !== " "
-          ? transLineContent
-          : "no content";
-      if (x == 1) text = this.newWord;
-      if (this.TTSurl.includes("zure-tts:")) {
-        this.azureTTS(text, 2);
-      } else {
-        let ttsFullUrl = this.TTSurl + text;
-        this.audio.src = ttsFullUrl;
-        this.audio.playbackRate = this.speedOfUtter;
-        this.audio.play().catch(() => {
-          this.openAlert(1, this.$t("repeater.alert008"));
-        });
-      }
+      this.speakSentenceLine(x, false);
     },
 
     testTTSurlO(x) {
-      let originLineContent =
+      this.speakSentenceLine(x, true);
+    },
+
+    // 译文/原文两路试听只有行来源、语速与结束回调不同
+    speakSentenceLine(x, isOrigin) {
+      const url = isOrigin ? this.TTSurlO : this.TTSurl;
+      const lineContent =
         this.srtSubtitles[this.sentenceIndex - 1].content.split("\r\n")[
-          this.lineNumOfOrigin - 1
+          (isOrigin ? this.lineNumOfOrigin : this.lineNumOfTrans) - 1
         ];
       let text =
-        originLineContent !== undefined && originLineContent !== " "
-          ? originLineContent
+        lineContent !== undefined && lineContent !== " "
+          ? lineContent
           : "no content";
       if (x == 1) text = this.newWord;
-      if (this.TTSurlO.includes("zure-tts:")) {
-        this.azureTTSO(text, 2);
+      if (url.includes("zure-tts:")) {
+        if (isOrigin) this.azureTTSO(text, 2);
+        else this.azureTTS(text, 2);
       } else {
-        let ttsFullUrlO = this.TTSurlO + text;
-        this.audio.src = ttsFullUrlO;
-        this.audio.playbackRate = this.curSpeed();
+        this.audio.src = url + encodeURIComponent(text);
+        this.audio.playbackRate = isOrigin
+          ? this.curSpeed()
+          : this.speedOfUtter;
         this.audio.play().catch(() => {
           this.openAlert(1, this.$t("repeater.alert008"));
         });
-        this.audio.addEventListener("ended", this.endUtterO, false);
+        if (isOrigin)
+          this.audio.addEventListener("ended", this.endUtterO, false);
       }
     },
 
@@ -10519,70 +10872,64 @@ export default {
     },
 
     azureTTS(text, type) {
-      this.ttsName = this.TTSurl + text;
+      this.speakAzureTTS(text, type, false);
+    },
+
+    azureTTSO(text, type) {
+      this.speakAzureTTS(text, type, true);
+    },
+
+    // 译文/原文两路 Azure TTS 只有配置字段、请求序号与结束回调不同
+    speakAzureTTS(text, type, isOrigin) {
+      const url = isOrigin ? this.TTSurlO : this.TTSurl;
+      // 缓存 key 必须与本次请求的文本绑定，不能在异步返回时再读共享状态
+      const ttsName = url + text;
+      const reqId = isOrigin ? ++this.ttsOReqId : ++this.ttsReqId;
       let vmm = this;
       localforage
-        .getItem(this.ttsName)
+        .getItem(ttsName)
         .then(function (value) {
-          if (!this.utterInProcess && type == 1) return;
-          vmm.audio.src = URL.createObjectURL(value);
+          // 旧格式缓存无法保证内容与文本对应，视为未命中重新生成
+          const blob = value && value.ttsBlob;
+          if (!(blob instanceof Blob)) {
+            vmm.requestAzureTTS(text, type, ttsName, reqId, isOrigin);
+            return;
+          }
+          // 迟到的缓存命中不再抢占当前播放
+          if (vmm.isStaleTTSRequest(reqId, isOrigin)) return;
+          if (!isOrigin && !vmm.utterInProcess && type == 1) return;
+          vmm.audio.src = vmm.createAndTrackObjectURL(blob);
           vmm.audio.playbackRate = vmm.curSpeed();
-          vmm.audio.play();
           if (type == 1) {
             if (!vmm.isSingle && vmm.dubbingMode) {
               vmm.utterInProcess = false;
+              vmm.audio.play();
               return;
             }
             if (vmm.isDictation && !vmm.isEditSubandNotes && vmm.dRead == 1) {
               vmm.utterInProcess = false;
+              vmm.audio.play();
               return;
             }
             vmm.audio.addEventListener("ended", vmm.endUtter, false);
+          } else if (isOrigin) {
+            vmm.audio.addEventListener("ended", vmm.endUtterO, false);
           }
+          vmm.audio.play();
         })
         .catch(function () {
-          vmm.azureTTS1(text, type);
+          vmm.requestAzureTTS(text, type, ttsName, reqId, isOrigin);
         });
     },
 
-    azureTTS1(text, type) {
-      let r = "";
-      let v = "";
-      let s = "";
-      let x;
-      if (this.TTSurl.startsWith("azure-tts:defaultkey1")) {
-        x = this.getKeyFromServer(1);
-        s = x[0];
-        r = x[1];
-        if (this.TTSurl.split(",")[2]) v = this.TTSurl.split(",")[2].trim();
-        else v = "";
-      } else if (this.TTSurl.startsWith("azure-tts:defaultkey2")) {
-        x = this.getKeyFromServer(2);
-        s = x[0];
-        r = x[1];
-        if (this.TTSurl.split(",")[2]) v = this.TTSurl.split(",")[2].trim();
-        else v = "";
-      } else if (this.TTSurl.startsWith("azure-tts:defaultkey3")) {
-        x = this.getKeyFromServer(3);
-        s = x[0];
-        r = x[1];
-        if (this.TTSurl.split(",")[2]) v = this.TTSurl.split(",")[2].trim();
-        else v = "";
-      } else if (this.TTSurl.startsWith("Azure-tts:defaultkey")) {
-        x = this.getKeyFromServer(6);
-        s = x[0];
-        r = x[1];
-        if (this.TTSurl.split(",")[2]) v = this.TTSurl.split(",")[2].trim();
-        else v = "";
-      } else {
-        s = this.TTSurl.split("azure-tts:")[1].split(",")[0].trim();
+    isStaleTTSRequest(reqId, isOrigin) {
+      return isOrigin ? reqId !== this.ttsOReqId : reqId !== this.ttsReqId;
+    },
 
-        if (this.TTSurl.split(",")[1]) r = this.TTSurl.split(",")[1].trim();
-        else r = "";
-
-        if (this.TTSurl.split(",")[2]) v = this.TTSurl.split(",")[2].trim();
-        else v = "";
-      }
+    requestAzureTTS(text, type, ttsName, reqId, isOrigin) {
+      const { s, r, v } = this.parseAzureTTSConfig(
+        isOrigin ? this.TTSurlO : this.TTSurl
+      );
 
       const endpoint = `https://${r}.tts.speech.microsoft.com/cognitiveservices/v1`;
       const accessToken = this.gT(s, r);
@@ -10599,7 +10946,7 @@ export default {
           const body = `
           <speak version='1.0' xml:lang='${v.replace(/-[^-]*$/, "")}'>
             <voice name='${v}'>
-              ${text}
+              ${this.escapeXml(text)}
             </voice>
           </speak>
         `;
@@ -10612,6 +10959,7 @@ export default {
             .then((response) => response.blob())
             .then((blob) => {
               if (blob.size == 0) {
+                if (this.isStaleTTSRequest(reqId, isOrigin)) return;
                 if (type == 1) {
                   this.endUtter();
                   this.ttsWrong = true;
@@ -10626,17 +10974,21 @@ export default {
                 }
               }
 
+              // 迟到的响应仍按自身 key 入缓存，只是不再干扰当前播放
               localforage
-                .setItem(this.ttsName, blob)
+                .setItem(ttsName, { ttsBlob: blob })
                 .then(() => {})
                 .catch(() => {});
-              if (!this.utterInProcess && type == 1) return;
-              this.audio.src = URL.createObjectURL(blob);
-              this.audio.playbackRate = this.speedOfUtter;
-              this.audio.play();
+              if (this.isStaleTTSRequest(reqId, isOrigin)) return;
+              if (!isOrigin && !this.utterInProcess && type == 1) return;
+              this.audio.src = this.createAndTrackObjectURL(blob);
+              this.audio.playbackRate = isOrigin
+                ? this.curSpeed()
+                : this.speedOfUtter;
               if (type == 1) {
                 if (!this.isSingle && this.dubbingMode) {
                   this.utterInProcess = false;
+                  this.audio.play();
                   return;
                 }
                 if (
@@ -10645,12 +10997,17 @@ export default {
                   this.dRead == 1
                 ) {
                   this.utterInProcess = false;
+                  this.audio.play();
                   return;
                 }
                 this.audio.addEventListener("ended", this.endUtter, false);
+              } else if (isOrigin) {
+                this.audio.addEventListener("ended", this.endUtterO, false);
               }
+              this.audio.play();
             })
             .catch((error) => {
+              if (this.isStaleTTSRequest(reqId, isOrigin)) return;
               if (type == 1) {
                 this.endUtter();
                 this.ttsWrong = true;
@@ -10670,6 +11027,7 @@ export default {
             });
         })
         .catch(() => {
+          if (this.isStaleTTSRequest(reqId, isOrigin)) return;
           if (type == 1) {
             this.endUtter();
             this.ttsWrong = true;
@@ -10685,120 +11043,30 @@ export default {
         });
     },
 
-    azureTTSO(text, type) {
-      this.ttsName = this.TTSurlO + text;
-      let vmm = this;
-      localforage
-        .getItem(this.ttsName)
-        .then(function (value) {
-          vmm.audio.src = URL.createObjectURL(value);
-          vmm.audio.playbackRate = vmm.curSpeed();
-          vmm.audio.play();
-          if (type == 2) {
-            vmm.audio.addEventListener("ended", vmm.endUtterO, false);
-          }
-        })
-        .catch(function () {
-          vmm.azureTTSO1(text, type);
-        });
-    },
-
-    azureTTSO1(text, type) {
-      let r = "";
-      let v = "";
+    // 从 TTSurl 中解析出 key、区域和 voice
+    parseAzureTTSConfig(url) {
+      const parts = url.split(",");
+      const v = parts[2] ? parts[2].trim() : "";
       let s = "";
-      let x;
-      if (this.TTSurlO.startsWith("azure-tts:defaultkey1")) {
-        x = this.getKeyFromServer(1);
+      let r = "";
+      const defaultKeys = {
+        "azure-tts:defaultkey1": 1,
+        "azure-tts:defaultkey2": 2,
+        "azure-tts:defaultkey3": 3,
+        "Azure-tts:defaultkey": 6,
+      };
+      const matched = Object.keys(defaultKeys).find((prefix) =>
+        url.startsWith(prefix)
+      );
+      if (matched) {
+        const x = this.getKeyFromServer(defaultKeys[matched]);
         s = x[0];
         r = x[1];
-        if (this.TTSurlO.split(",")[2]) v = this.TTSurlO.split(",")[2].trim();
-        else v = "";
-      } else if (this.TTSurlO.startsWith("azure-tts:defaultkey2")) {
-        x = this.getKeyFromServer(2);
-        s = x[0];
-        r = x[1];
-        if (this.TTSurlO.split(",")[2]) v = this.TTSurlO.split(",")[2].trim();
-        else v = "";
-      } else if (this.TTSurlO.startsWith("azure-tts:defaultkey3")) {
-        x = this.getKeyFromServer(3);
-        s = x[0];
-        r = x[1];
-        if (this.TTSurlO.split(",")[2]) v = this.TTSurlO.split(",")[2].trim();
-        else v = "";
-      } else if (this.TTSurlO.startsWith("Azure-tts:defaultkey")) {
-        x = this.getKeyFromServer(6);
-        s = x[0];
-        r = x[1];
-        if (this.TTSurlO.split(",")[2]) v = this.TTSurlO.split(",")[2].trim();
-        else v = "";
       } else {
-        s = this.TTSurlO.split("azure-tts:")[1].split(",")[0].trim();
-
-        if (this.TTSurlO.split(",")[1]) r = this.TTSurlO.split(",")[1].trim();
-        else r = "";
-
-        if (this.TTSurlO.split(",")[2]) v = this.TTSurlO.split(",")[2].trim();
-        else v = "";
+        s = url.split("azure-tts:")[1].split(",")[0].trim();
+        if (parts[1]) r = parts[1].trim();
       }
-
-      const endpoint = `https://${r}.tts.speech.microsoft.com/cognitiveservices/v1`;
-      const accessToken = this.gT(s, r);
-
-      accessToken
-        .then((token) => {
-          const headers = {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/ssml+xml",
-            "X-Microsoft-OutputFormat": "audio-16khz-128kbitrate-mono-mp3",
-            "User-Agent": "YourAppName",
-          };
-
-          const body = `
-          <speak version='1.0' xml:lang='${v.replace(/-[^-]*$/, "")}'>
-            <voice name='${v}'>
-              ${text}
-            </voice>
-          </speak>
-        `;
-
-          fetch(endpoint, {
-            method: "POST",
-            headers: headers,
-            body: body,
-          })
-            .then((response) => response.blob())
-            .then((blob) => {
-              if (blob.size == 0) {
-                console.log("too many requests to azure TTS");
-                return;
-              }
-
-              localforage
-                .setItem(this.ttsName, blob)
-                .then(() => {})
-                .catch(() => {});
-
-              this.audio.src = URL.createObjectURL(blob);
-              this.audio.playbackRate = this.curSpeed();
-              this.audio.play();
-              if (type == 2) {
-                this.audio.addEventListener("ended", this.endUtterO, false);
-              }
-            })
-            .catch((error) => {
-              this.openAlert(
-                1,
-                "Wrong Azure TTS settings, or network error!",
-                error
-              );
-              return;
-            });
-        })
-        .catch(() => {
-          this.openAlert(1, this.$t("repeater.alert010"));
-          return;
-        });
+      return { s, r, v };
     },
 
     async gT(s, r) {
@@ -10837,87 +11105,67 @@ export default {
     },
 
     testTTSVoice(x) {
-      if (this.isSystemTTS == "Yes") {
-        this.cleanUp1();
-        this.cleanUp2();
-        let transLineContent =
-          this.srtSubtitles[this.sentenceIndex - 1].content.split("\r\n")[
-            this.lineNumOfTrans - 1
-          ];
-
-        const regex =
-          /^[-!@#$%^&*(),.?":{}|<>；，。！？、`~·_+=\\/[\]{}'’"“”]+/;
-        transLineContent = transLineContent.replace(regex, "");
-
-        this.utterThis.text =
-          transLineContent !== undefined &&
-          transLineContent !== " " &&
-          transLineContent !== ""
-            ? transLineContent
-            : "no content";
-        if (x == 1) this.utterThis.text = this.newWord;
-        if (this.langInTransLine == "") {
-          this.langInTransLine = navigator.language || navigator.userLanguage;
-        }
-        this.utterThis.lang = this.langInTransLine;
-        this.utterThis.rate = this.speedOfUtter;
-        let voices = window.speechSynthesis.getVoices();
-        let formattedLang =
-          this.utterThis.lang.substring(0, 3) +
-          this.utterThis.lang.substring(3).toUpperCase();
-        this.utterThis.voice = voices.filter(function (voice) {
-          return voice.lang.includes(formattedLang);
-        })[this.reader - 1];
-        window.speechSynthesis.speak(this.utterThis);
-        this.utterThis.onend = () => {
-          this.cleanUp2();
-          this.cleanUp1();
-        };
-      }
+      this.speakSystemVoice(x, false);
     },
 
     testTTSVoiceO(x) {
-      if (this.isSystemTTS == "Yes") {
-        if (x != 2) {
-          this.cleanUp1();
-          this.cleanUp2();
-        }
-        let originLineContent =
-          this.srtSubtitles[this.sentenceIndex - 1].content.split("\r\n")[
-            this.lineNumOfOrigin - 1
-          ];
+      this.speakSystemVoice(x, true);
+    },
 
-        const regex =
-          /^[-!@#$%^&*(),.?":{}|<>；，。！？、`~·_+=\\/[\]{}'’"“”]+/;
-        originLineContent = originLineContent.replace(regex, "");
+    // 译文/原文两路系统语音只有行来源、语言、语速与收尾清理不同
+    speakSystemVoice(x, isOrigin) {
+      if (this.isSystemTTS != "Yes") return;
+      if (!isOrigin || x != 2) {
+        this.cleanUp1();
+        this.cleanUp2();
+      }
+      const content =
+        this.srtSubtitles[this.sentenceIndex - 1].content.split("\r\n")[
+          (isOrigin ? this.lineNumOfOrigin : this.lineNumOfTrans) - 1
+        ];
 
-        this.utterThis.text =
-          originLineContent !== undefined &&
-          originLineContent !== " " &&
-          originLineContent !== ""
-            ? originLineContent
-            : "no content";
-        if (x == 1) this.utterThis.text = this.newWord;
+      const regex = /^[-!@#$%^&*(),.?":{}|<>；，。！？、`~·_+=\\/[\]{}'’"“”]+/;
+      const cleaned = content.replace(regex, "");
+
+      this.utterThis.text =
+        cleaned !== undefined && cleaned !== " " && cleaned !== ""
+          ? cleaned
+          : "no content";
+      if (x == 1) this.utterThis.text = this.newWord;
+      let lang;
+      if (isOrigin) {
         if (this.langInOriginLine == "") {
           this.langInOriginLine = "en-US";
         }
-        this.utterThis.lang = this.langInOriginLine;
-        this.utterThis.rate = this.curSpeed();
-        let voices = window.speechSynthesis.getVoices();
-        let formattedLang =
-          this.utterThis.lang.substring(0, 3) +
-          this.utterThis.lang.substring(3).toUpperCase();
-        this.utterThis.voice = voices.filter(function (voice) {
-          return voice.lang.includes(formattedLang);
-        })[this.readerO - 1];
-        window.speechSynthesis.speak(this.utterThis);
-        this.utterThis.onend = () => {
-          if (x != 2) {
-            this.cleanUp1();
-            this.cleanUp2();
-          } else this.audioEnded = true;
-        };
+        lang = this.langInOriginLine;
+      } else {
+        if (this.langInTransLine == "") {
+          this.langInTransLine = navigator.language || navigator.userLanguage;
+        }
+        lang = this.langInTransLine;
       }
+      this.utterThis.lang = lang;
+      this.utterThis.rate = isOrigin ? this.curSpeed() : this.speedOfUtter;
+      const voices = window.speechSynthesis.getVoices();
+      const formattedLang =
+        lang.substring(0, 3) + lang.substring(3).toUpperCase();
+      this.utterThis.voice = voices.filter(function (voice) {
+        return voice.lang.includes(formattedLang);
+      })[isOrigin ? this.readerO - 1 : this.reader - 1];
+      window.speechSynthesis.speak(this.utterThis);
+      this.utterThis.onend = () => {
+        if (isOrigin && x == 2) {
+          this.audioEnded = true;
+          return;
+        }
+        if (isOrigin) {
+          this.cleanUp1();
+          this.cleanUp2();
+        } else {
+          this.cleanUp2();
+          this.cleanUp1();
+        }
+      };
     },
 
     utterTransLine() {
@@ -10986,7 +11234,7 @@ export default {
       if (this.TTSurl.includes("zure-tts:")) {
         this.azureTTS(text, 1);
       } else {
-        let ttsFullUrl = this.TTSurl + text;
+        let ttsFullUrl = this.TTSurl + encodeURIComponent(text);
         this.audio.src = ttsFullUrl;
         this.audio.playbackRate = this.speedOfUtter;
         this.audio.play().catch(() => {
@@ -11221,13 +11469,16 @@ export default {
       x = x.replaceAll(/^\s*\r?\n|\r?\n\s*$/g, "");
       x = x.replace(/^\n+|\n+$/g, "");
 
-      for (var i = 0; i < x.split("\n\n").length; ++i) {
+      const blocks = x.split("\n\n");
+      for (var i = 0; i < blocks.length; ++i) {
         var ni = i + 1;
-        let nCont = x
-          .split("\n\n")
-          [i].replace(x.split("\n\n")[i].split("\n")[0] + "\n", ni + "\n");
-        x = x.replace(x.split("\n\n")[i], nCont);
+        // 用函数返回替换串，避免 $&/$'/`$` 等被解释；按索引改本块，避免重复句首匹配污染
+        blocks[i] = blocks[i].replace(
+          blocks[i].split("\n")[0] + "\n",
+          () => ni + "\n"
+        );
       }
+      x = blocks.join("\n\n");
 
       return x;
     },
@@ -11356,12 +11607,7 @@ export default {
       this.dictationArray = [];
       this.dictationContent = "";
       this.canDownload = false;
-      let path =
-        "/files/!PDJ/user-" +
-        this.user.username +
-        "/Repeater-backup/" +
-        this.mediaName.slice(0, -4) +
-        "-dictation.txt";
+      let path = this.dictationPath();
       try {
         api.remove(path);
       } catch (e) {
@@ -11387,12 +11633,7 @@ export default {
     },
 
     async deleteAudioRec() {
-      let path =
-        "/files/!PDJ/user-" +
-        this.user.username +
-        "/Repeater-backup/Rec-" +
-        this.mediaName.slice(0, -4) +
-        "/";
+      let path = this.backupRecPath();
       try {
         let promises = [];
         promises.push(api.remove(path));
@@ -11506,6 +11747,11 @@ export default {
       } else {
         if (this.touches == 2) {
           //double click
+          if (this.wordSpeakTimer) {
+            clearTimeout(this.wordSpeakTimer);
+            this.wordSpeakTimer = null;
+          }
+          this.subClickWord = "";
           this.cleanUp1();
           this.touches = 0;
           if (this.timeOutId2) clearTimeout(this.timeOutId2);
@@ -11513,6 +11759,10 @@ export default {
           return;
         }
         this.timeOutId3 = setTimeout(() => {
+          if (this.speakSubClickWord(0)) {
+            this.touches = 0;
+            return;
+          }
           if (
             this.newWord !== "" &&
             !(this.showNewWordList && this.withTrans)
@@ -11553,6 +11803,10 @@ export default {
         this.clickTimer = setTimeout(() => {
           this.clickTimer = null;
         }, 300);
+        if (this.speakSubClickWord(300)) {
+          this.touches = 0;
+          return;
+        }
         if (this.newWord !== "") {
           return;
         }
@@ -11584,6 +11838,11 @@ export default {
       } else {
         clearTimeout(this.clickTimer);
         this.clickTimer = null;
+        if (this.wordSpeakTimer) {
+          clearTimeout(this.wordSpeakTimer);
+          this.wordSpeakTimer = null;
+        }
+        this.subClickWord = "";
         //double click
         this.cleanUp1();
         this.touches = 0;
@@ -11595,9 +11854,121 @@ export default {
 
     dblClick(event) {
       event.preventDefault();
-      this.cleanUp1();
+      if (this.wordSpeakTimer) {
+        clearTimeout(this.wordSpeakTimer);
+        this.wordSpeakTimer = null;
+      }
+      this.subClickWord = "";
+      // 双击选中单词会弹出生词框，并由 newWord 侦听器自动朗读。
+      // 此时若调用 cleanUp1 会 cancel 掉刚触发的语音，导致只弹框不朗读。
+      if (!(this.showEditNew && this.newWord.trim() !== "")) this.cleanUp1();
       this.touches = 0;
       return;
+    },
+
+    // 获取字幕上被点击位置处的单词（用于单击朗读）
+    getWordAtPoint(clientX, clientY) {
+      if (
+        this.isEditSubandNotes ||
+        this.isDictation ||
+        this.showSubtitleList ||
+        this.showNewWordList
+      ) {
+        return "";
+      }
+      let node = null;
+      let offset = 0;
+      if (document.caretRangeFromPoint) {
+        const range = document.caretRangeFromPoint(clientX, clientY);
+        if (range) {
+          node = range.startContainer;
+          offset = range.startOffset;
+        }
+      } else if (document.caretPositionFromPoint) {
+        const pos = document.caretPositionFromPoint(clientX, clientY);
+        if (pos) {
+          node = pos.offsetNode;
+          offset = pos.offset;
+        }
+      }
+      if (!node || node.nodeType !== 3) return "";
+      const host =
+        node.parentElement && node.parentElement.closest
+          ? node.parentElement.closest("#subArea, .videoFullScreen")
+          : null;
+      if (!host) return "";
+      const text = node.data || "";
+      if (!text.trim()) return "";
+      // 点击点必须落在文字行盒内，点在文字附近的空白处不朗读
+      const textRange = document.createRange();
+      textRange.selectNodeContents(node);
+      const textRects = textRange.getClientRects();
+      if (textRects && textRects.length) {
+        let onText = false;
+        for (const r of textRects) {
+          if (
+            clientX >= r.left - 2 &&
+            clientX <= r.right + 2 &&
+            clientY >= r.top - 2 &&
+            clientY <= r.bottom + 2
+          ) {
+            onText = true;
+            break;
+          }
+        }
+        if (!onText) return "";
+      }
+      if (offset >= text.length) offset = text.length - 1;
+      const cleanWord = (word) =>
+        (word || "").replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, "").trim();
+      // 有 Intl.Segmenter 时用标准分词（可正确处理中英文）
+      if (typeof Intl !== "undefined" && Intl.Segmenter) {
+        const segmenter = new Intl.Segmenter(undefined, {
+          granularity: "word",
+        });
+        for (const seg of segmenter.segment(text)) {
+          if (offset >= seg.index && offset < seg.index + seg.segment.length) {
+            if (!seg.isWordLike) return "";
+            return cleanWord(seg.segment);
+          }
+        }
+        return "";
+      }
+      // 回退：拉丁单词按词边界扩展，中日韩字符取单字
+      const isWordChar = (ch) => /[A-Za-z0-9\u00C0-\u024F'’-]/.test(ch);
+      const isCJK = (ch) => /[\u3400-\u9FFF\uF900-\uFAFF]/.test(ch);
+      if (!isWordChar(text[offset]) && !isCJK(text[offset])) {
+        if (
+          offset > 0 &&
+          (isWordChar(text[offset - 1]) || isCJK(text[offset - 1]))
+        )
+          offset -= 1;
+        else return "";
+      }
+      if (isCJK(text[offset])) return text[offset];
+      let start = offset;
+      let end = offset + 1;
+      while (start > 0 && isWordChar(text[start - 1])) start--;
+      while (end < text.length && isWordChar(text[end])) end++;
+      return cleanWord(text.slice(start, end));
+    },
+
+    speakSubClickWord(delay = 0) {
+      const word = this.subClickWord;
+      this.subClickWord = "";
+      if (!word) return false;
+      const isCJKWord = /[\u3400-\u9FFF\uF900-\uFAFF]/.test(word);
+      const speak = () => {
+        this.wordSpeakTimer = null;
+        this.readSenWord(word, isCJKWord ? 1 : 2);
+      };
+      if (this.wordSpeakTimer) {
+        clearTimeout(this.wordSpeakTimer);
+        this.wordSpeakTimer = null;
+      }
+      if (delay > 0) this.wordSpeakTimer = setTimeout(speak, delay);
+      else speak();
+      return true;
     },
 
     startDrag(event) {
@@ -11700,8 +12071,10 @@ export default {
           window.getSelection().removeAllRanges();
         this.fixbug1();
         this.showEditNew = false;
-        if (Math.abs(this.distanceX) < 5 && Math.abs(this.distanceY) < 5)
+        if (Math.abs(this.distanceX) < 5 && Math.abs(this.distanceY) < 5) {
+          this.subClickWord = this.getWordAtPoint(event.clientX, event.clientY);
           this.click();
+        }
       }
     },
 
@@ -11885,8 +12258,13 @@ export default {
           window.getSelection().removeAllRanges();
         this.fixbug1();
         this.showEditNew = false;
-        if (Math.abs(this.distanceX) < 5 && Math.abs(this.distanceY) < 5)
+        if (Math.abs(this.distanceX) < 5 && Math.abs(this.distanceY) < 5) {
+          const touch = event.changedTouches && event.changedTouches[0];
+          this.subClickWord = touch
+            ? this.getWordAtPoint(touch.clientX, touch.clientY)
+            : "";
           this.click();
+        }
       }
     },
 
@@ -12174,7 +12552,12 @@ export default {
     syncSub() {
       const media = this.currentMedia;
       const currentTime = media.currentTime;
-      const endFinal = Math.min(this.loopEnd, this.srtSubtitles.length);
+      if (!this.srtSubtitles.length) return;
+      const endFinal = Math.max(
+        1,
+        Math.min(this.loopEnd, this.srtSubtitles.length)
+      );
+      const startFinal = Math.max(1, Math.min(this.loopStart, endFinal));
 
       if (
         this.nextLoopPlay &&
@@ -12183,9 +12566,9 @@ export default {
             this.srtSubtitles[endFinal - 1].endTime,
             media.duration - 0.05
           ) ||
-          currentTime < this.srtSubtitles[this.loopStart - 1].startTime)
+          currentTime < this.srtSubtitles[startFinal - 1].startTime)
       ) {
-        media.currentTime = this.srtSubtitles[this.loopStart - 1].startTime;
+        media.currentTime = this.srtSubtitles[startFinal - 1].startTime;
         return;
       }
 
@@ -12648,7 +13031,49 @@ export default {
       );
     },
 
-    save() {
+    // 设置项 watcher 可能在短时间内连续触发，合并成一次全量保存，避免反复 POST 整个配置
+    saveDebounced() {
+      if (this.saveTimer) clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => {
+        this.saveTimer = null;
+        this.save();
+      }, 500);
+    },
+
+    // 立即执行尚未触发的防抖保存。清空定时器后再保存，避免与定时器回调重复提交。
+    flushPendingSave() {
+      let ok = true;
+      if (this.saveTimer) {
+        clearTimeout(this.saveTimer);
+        this.saveTimer = null;
+        try {
+          this.save(true);
+        } catch (e) {
+          console.warn("Repeater: failed to flush pending config save", e);
+          ok = false;
+        }
+      }
+      if (this.saveSubTimer) {
+        clearTimeout(this.saveSubTimer);
+        this.saveSubTimer = null;
+        try {
+          this.saveSubFinal();
+        } catch (e) {
+          console.warn("Repeater: failed to flush pending subtitle save", e);
+          ok = false;
+        }
+      }
+      return ok;
+    },
+
+    handleBeforeUnload(e) {
+      if (!this.saveTimer && !this.saveSubTimer) return;
+      this.flushPendingSave();
+      e.preventDefault();
+      e.returnValue = "";
+    },
+
+    save(force = false) {
       if (
         !this.isReadyToPlay &&
         !(this.isFavOnPlay && this.isPlayFullFavList)
@@ -12673,11 +13098,11 @@ export default {
       favContent =
         presetConfig + allConfig + "\n\n\n\n" + JSON.stringify(this.reviseData);
       this.tempFavContent = favContent;
-      this.saveNow();
+      return this.saveNow(force);
     },
 
-    async saveNow() {
-      if (this.notSaveFav) {
+    async saveNow(force = false) {
+      if (this.notSaveFav && !force) {
         setTimeout(() => {
           this.notSaveFav = false;
         }, 400);
@@ -12765,7 +13190,9 @@ export default {
         if (this.note !== "") newContent = newContent + "\n" + this.note;
       }
 
-      this.reqF.content = this.reqF.content.replace(oldContent, newContent);
+      const subBlocks = this.reqF.content.split("\n\n");
+      subBlocks[this.sentenceIndex - 1] = newContent;
+      this.reqF.content = subBlocks.join("\n\n");
       this.saveSubNow();
     },
 
@@ -12796,12 +13223,6 @@ export default {
       }
       if (this.sentenceIndex == 1 && this.startTimeTemp < 0)
         this.startTimeTemp = 0;
-      if (
-        !this.isDragging &&
-        this.startTimeTemp >= this.srtSubtitles[this.sentenceIndex - 1].endTime
-      )
-        this.startTimeTemp =
-          this.srtSubtitles[this.sentenceIndex - 1].endTime - 0.001;
 
       this.startTimeTemp = parseFloat(this.startTimeTemp.toFixed(3));
       var tempContent = this.reqF.content;
@@ -13131,9 +13552,9 @@ export default {
           }
         }
 
-        if (x !== 1)
-          formatContent = formatContent.replace(textSubtitles[i], newContent);
+        if (x !== 1) textSubtitles[i] = newContent;
       }
+      formatContent = textSubtitles.join("\n\n");
 
       formatContent = formatContent.replaceAll(/^\s*\r?\n|\r?\n\s*$/g, "");
       if (x > 1 && x < 6) {
@@ -13157,8 +13578,8 @@ export default {
           } else this.lineNumOfTrans = 1;
         }
         this.showsubTools = false;
-        if (this.timeOutId3) clearTimeout(this.timeOutId3);
-        this.timeOutId3 = setTimeout(() => {
+        if (this.saveSubTimer) clearTimeout(this.saveSubTimer);
+        this.saveSubTimer = setTimeout(() => {
           this.saveSubFinal();
         }, 1000);
       } else {
@@ -13171,7 +13592,7 @@ export default {
         else if (x == 7) pdjBackUp = "text-serial-" + today + "-" + id + ".txt";
         else if (x == 8) {
           pdjBackUp =
-            this.mediaName.slice(0, -4) +
+            this.stripExtension(this.mediaName) +
             "-newWord-" +
             today +
             "-" +
@@ -13221,16 +13642,13 @@ export default {
           pdjBackUp = "fav-sentences-" + today + "-" + id + ".txt";
           formatContent = "";
 
-          if (this.currentFileFavList.length < 1) {
+          if (this.favList.length < 1) {
             this.openAlert(1, this.$t("repeater.noNewFav"));
             this.inSubProcess = false;
             return;
           }
-          for (let i = 1; i <= this.currentFileFavList.length; i++) {
-            let newFav = this.currentFileFavList[i - 1].content.replaceAll(
-              "\r\n",
-              "\n"
-            );
+          for (let i = 1; i <= this.favList.length; i++) {
+            let newFav = this.favList[i - 1].content.replaceAll("\r\n", "\n");
             formatContent = formatContent + i + "\n" + newFav + "\n\n";
           }
         } else if (x == 10) {
@@ -13257,20 +13675,8 @@ export default {
 
         try {
           let path = "";
-          if (x == 10)
-            path =
-              "/files/!PDJ/user-" +
-              this.user.username +
-              "/Repeater-backup/" +
-              pdjBackUp;
-          else
-            path =
-              "/files/!PDJ/user-" +
-              this.user.username +
-              "/Repeater-backup/" +
-              this.reqF.name +
-              "-" +
-              pdjBackUp;
+          if (x == 10) path = this.backupPath(pdjBackUp);
+          else path = this.backupPath(this.reqF.name + "-" + pdjBackUp);
           await api.post(path, formatContent, true);
           this.showsubTools = false;
         } catch (error) {
@@ -13292,10 +13698,8 @@ export default {
       this.changeOld[this.historyIndex] = formatContent;
 
       var textSubtitles = formatContent.split("\n\n");
-      formatContent = formatContent.replace(
-        textSubtitles[this.sentenceIndex - 1],
-        ""
-      );
+      textSubtitles.splice(this.sentenceIndex - 1, 1);
+      formatContent = textSubtitles.join("\n\n");
       formatContent = formatContent.replaceAll("\n\n\n\n", "\n\n");
       formatContent = formatContent.replaceAll(/^\s*\r?\n|\r?\n\s*$/g, "");
       this.changeNew[this.historyIndex] = formatContent;
@@ -13306,7 +13710,7 @@ export default {
       window.localStorage.setItem(this.mediaName, formatContent);
       this.cleanUp1();
       this.cleanUp2();
-      this.refresh();
+      this.forceRefreshSentence(this.sentenceIndex);
       this.saveSubFinal();
     },
 
@@ -13348,16 +13752,9 @@ export default {
             );
         }
       }
-      if (this.isFavOnPlay && x == 1)
-        formatContent = formatContent.replace(
-          textSubtitles[oldIndex - 1],
-          newContent
-        );
-      else
-        formatContent = formatContent.replace(
-          textSubtitles[this.sentenceIndex - 1],
-          newContent
-        );
+      if (this.isFavOnPlay && x == 1) textSubtitles[oldIndex - 1] = newContent;
+      else textSubtitles[this.sentenceIndex - 1] = newContent;
+      formatContent = textSubtitles.join("\n\n");
       formatContent = formatContent.replaceAll("\n\n\n\n", "\n\n");
       formatContent = formatContent.replaceAll(/^\s*\r?\n|\r?\n\s*$/g, "");
       formatContent = formatContent.replaceAll(";;", ";");
@@ -13386,6 +13783,11 @@ export default {
       formatContent = this.formatAll(formatContent);
       this.changeOld[this.historyIndex] = formatContent;
       var textSubtitles = formatContent.split("\n\n");
+      // 记录合并前当前句首行/次行内容，用于合并后把光标停到两句衔接处
+      var oldFirstLine = textSubtitles[this.sentenceIndex - 1].split("\n")[2];
+      var oldSecondLine = textSubtitles[this.sentenceIndex - 1].split("\n")[3];
+      var firstJoinPos = oldFirstLine ? oldFirstLine.length + 1 : 0;
+      var secondJoinPos = oldSecondLine ? oldSecondLine.length + 1 : 0;
       var line1 = textSubtitles[this.sentenceIndex].split("\n")[0];
       var line2 =
         textSubtitles[this.sentenceIndex - 1].split("\n")[1].split(" --> ")[0] +
@@ -13429,15 +13831,9 @@ export default {
         "\n" +
         line5.replace("undefined", "");
 
-      formatContent = formatContent.replace(
-        textSubtitles[this.sentenceIndex - 1],
-        ""
-      );
-
-      formatContent = formatContent.replace(
-        textSubtitles[this.sentenceIndex],
-        newOne
-      );
+      textSubtitles[this.sentenceIndex - 1] = newOne;
+      textSubtitles.splice(this.sentenceIndex, 1);
+      formatContent = textSubtitles.join("\n\n");
 
       formatContent = formatContent.replaceAll("\n\n\n\n", "\n\n");
       formatContent = formatContent.replaceAll(/^\s*\r?\n|\r?\n\s*$/g, "");
@@ -13449,15 +13845,23 @@ export default {
       this.reqF.content = formatContent;
       this.cleanUp1();
       this.cleanUp2();
-      let tempI = this.sentenceIndex;
+      this.forceRefreshSentence(this.sentenceIndex);
 
-      if (this.sentenceIndex == 1) {
-        this.sentenceIndex = 2;
-      } else this.sentenceIndex = 1;
-
-      setTimeout(() => {
-        this.sentenceIndex = tempI;
-      }, 10);
+      // 合并后焦点回到编辑区，光标停在两句衔接处，方便继续编辑
+      this.$nextTick(() => {
+        var candidates = [
+          { id: "editArea1", pos: firstJoinPos },
+          { id: "editArea2", pos: secondJoinPos },
+        ];
+        for (var i = 0; i < candidates.length; ++i) {
+          var editArea = document.getElementById(candidates[i].id);
+          if (!editArea || editArea.value.trim() === "") continue;
+          editArea.focus();
+          var caret = Math.min(candidates[i].pos, editArea.value.length);
+          editArea.setSelectionRange(caret, caret);
+          return;
+        }
+      });
 
       window.localStorage.setItem(this.mediaName, formatContent);
       this.saveSubFinal();
@@ -13588,14 +13992,12 @@ export default {
       var line3 = " ";
       var line4 = " ";
       let newLine = line1 + "\n" + line2 + "\n" + line3 + "\n" + line4;
-      let newContent = textSubtitles[this.sentenceIndex - 1] + "\n\n" + newLine;
       if (start < this.srtSubtitles[0].startTime)
         formatContent = newLine + "\n\n" + formatContent;
-      else
-        formatContent = formatContent.replace(
-          textSubtitles[this.sentenceIndex - 1],
-          newContent
-        );
+      else {
+        textSubtitles.splice(this.sentenceIndex, 0, newLine);
+        formatContent = textSubtitles.join("\n\n");
+      }
 
       formatContent = formatContent.replaceAll("\n\n\n\n", "\n\n");
       formatContent = formatContent.replaceAll(/^\s*\r?\n|\r?\n\s*$/g, "");
@@ -13636,10 +14038,13 @@ export default {
           secondPart = textSubtitles[ni - 1].replace(firstPart, "");
 
           if (this.isCaseSensitive) {
-            secondPart = secondPart.replaceAll(this.rOldWord, this.rNewWord);
+            secondPart = secondPart.replaceAll(
+              this.rOldWord,
+              () => this.rNewWord
+            );
           } else {
             let regex = new RegExp(this.rOldWord, "gi");
-            secondPart = secondPart.replace(regex, this.rNewWord);
+            secondPart = secondPart.replace(regex, () => this.rNewWord);
           }
 
           newContent = firstPart + secondPart;
@@ -13653,17 +14058,17 @@ export default {
           if (this.isCaseSensitive) {
             chgContent = textSubtitles[ni - 1]
               .split("\n")[2]
-              .replaceAll(this.rOldWord, this.rNewWord);
+              .replaceAll(this.rOldWord, () => this.rNewWord);
           } else {
             let regex = new RegExp(this.rOldWord, "gi");
             chgContent = textSubtitles[ni - 1]
               .split("\n")[2]
-              .replace(regex, this.rNewWord);
+              .replace(regex, () => this.rNewWord);
           }
 
           newContent = textSubtitles[ni - 1].replace(
             firstPart + textSubtitles[ni - 1].split("\n")[2],
-            firstPart + chgContent
+            () => firstPart + chgContent
           );
         } else if (this.selectedReplaceLine.includes("2")) {
           firstPart =
@@ -13677,27 +14082,25 @@ export default {
             if (this.isCaseSensitive) {
               chgContent = textSubtitles[ni - 1]
                 .split("\n")[3]
-                .replaceAll(this.rOldWord, this.rNewWord);
+                .replaceAll(this.rOldWord, () => this.rNewWord);
             } else {
               let regex = new RegExp(this.rOldWord, "gi");
               chgContent = textSubtitles[ni - 1]
                 .split("\n")[3]
-                .replace(regex, this.rNewWord);
+                .replace(regex, () => this.rNewWord);
             }
 
             newContent = textSubtitles[ni - 1].replace(
               firstPart + textSubtitles[ni - 1].split("\n")[3],
-              firstPart + chgContent
+              () => firstPart + chgContent
             );
           } else newContent = textSubtitles[ni - 1];
         }
 
-        formatContent = formatContent.replace(
-          textSubtitles[ni - 1],
-          newContent
-        );
+        textSubtitles[ni - 1] = newContent;
         if (this.sentenceIndex == ni) this.searchIndex = i;
       }
+      formatContent = textSubtitles.join("\n\n");
       if (type == 1) {
         var hasMore = false;
         if (this.selectedReplaceLine.includes("1,2,3")) {
@@ -13719,11 +14122,11 @@ export default {
             return;
           }
           if (this.isCaseSensitive) {
-            secondPart = secondPart.replace(this.rOldWord, this.rNewWord);
+            secondPart = secondPart.replace(this.rOldWord, () => this.rNewWord);
             if (secondPart.includes(this.rOldWord)) hasMore = true;
           } else {
             let regex = new RegExp(this.rOldWord, "i");
-            secondPart = secondPart.replace(regex, this.rNewWord);
+            secondPart = secondPart.replace(regex, () => this.rNewWord);
             if (secondPart.toLowerCase().includes(this.rOldWord.toLowerCase()))
               hasMore = true;
           }
@@ -13752,20 +14155,20 @@ export default {
           if (this.isCaseSensitive) {
             chgContent = textSubtitles[this.sentenceIndex - 1]
               .split("\n")[2]
-              .replace(this.rOldWord, this.rNewWord);
+              .replace(this.rOldWord, () => this.rNewWord);
             if (chgContent.includes(this.rOldWord)) hasMore = true;
           } else {
             let regex = new RegExp(this.rOldWord, "i");
             chgContent = textSubtitles[this.sentenceIndex - 1]
               .split("\n")[2]
-              .replace(regex, this.rNewWord);
+              .replace(regex, () => this.rNewWord);
             if (chgContent.toLowerCase().includes(this.rOldWord.toLowerCase()))
               hasMore = true;
           }
 
           newContent = textSubtitles[this.sentenceIndex - 1].replace(
             firstPart + textSubtitles[this.sentenceIndex - 1].split("\n")[2],
-            firstPart + chgContent
+            () => firstPart + chgContent
           );
         } else if (this.selectedReplaceLine.includes("2")) {
           firstPart =
@@ -13794,13 +14197,13 @@ export default {
             if (this.isCaseSensitive) {
               chgContent = textSubtitles[this.sentenceIndex - 1]
                 .split("\n")[3]
-                .replace(this.rOldWord, this.rNewWord);
+                .replace(this.rOldWord, () => this.rNewWord);
               if (chgContent.includes(this.rOldWord)) hasMore = true;
             } else {
               let regex = new RegExp(this.rOldWord, "i");
               chgContent = textSubtitles[this.sentenceIndex - 1]
                 .split("\n")[3]
-                .replace(regex, this.rNewWord);
+                .replace(regex, () => this.rNewWord);
               if (
                 chgContent.toLowerCase().includes(this.rOldWord.toLowerCase())
               )
@@ -13809,14 +14212,13 @@ export default {
 
             newContent = textSubtitles[this.sentenceIndex - 1].replace(
               firstPart + textSubtitles[this.sentenceIndex - 1].split("\n")[3],
-              firstPart + chgContent
+              () => firstPart + chgContent
             );
           } else newContent = textSubtitles[this.sentenceIndex - 1];
         }
-        formatContent = formatContent2.replace(
-          textSubtitles[this.sentenceIndex - 1],
-          newContent
-        );
+        const blocks2 = formatContent2.split("\n\n");
+        blocks2[this.sentenceIndex - 1] = newContent;
+        formatContent = blocks2.join("\n\n");
         if (!hasMore) {
           if (this.srtSubtitlesSearch[this.searchIndex + 1])
             this.sentenceIndex =
@@ -13903,11 +14305,9 @@ export default {
       var line3 = " ";
       var line4 = " ";
       let newLine = line1 + "\n" + line2 + "\n" + line3 + "\n" + line4;
-      let newContent = newContent1 + "\n\n" + newLine;
-      formatContent = formatContent.replace(
-        textSubtitles[this.sentenceIndex - 1],
-        newContent
-      );
+      textSubtitles[this.sentenceIndex - 1] = newContent1;
+      textSubtitles.splice(this.sentenceIndex, 0, newLine);
+      formatContent = textSubtitles.join("\n\n");
 
       formatContent = formatContent.replaceAll("\n\n\n\n", "\n\n");
       formatContent = formatContent.replaceAll(/^\s*\r?\n|\r?\n\s*$/g, "");
@@ -13936,22 +14336,18 @@ export default {
         this.changeNew[this.historyIndex] = this.reqF.content;
         this.historyIndex = this.historyIndex + 1;
       } else this.onRUdo = false;
-      for (var i = 0; i < this.reqF.content.split("\n\n").length; ++i) {
+      var blocks = this.reqF.content.split("\n\n");
+      for (var i = 0; i < blocks.length; ++i) {
         var ni = i + 1;
-        let nCont = this.reqF.content
-          .split("\n\n")
-          [i].replace(
-            this.reqF.content.split("\n\n")[i].split("\n")[0] + "\n",
-            ni + "\n"
-          );
-        this.reqF.content = this.reqF.content.replace(
-          this.reqF.content.split("\n\n")[i],
-          nCont
+        blocks[i] = blocks[i].replace(
+          blocks[i].split("\n")[0] + "\n",
+          ni + "\n"
         );
       }
+      this.reqF.content = blocks.join("\n\n");
       window.localStorage.setItem(this.mediaName, this.reqF.content);
-      if (this.timeOutId3) clearTimeout(this.timeOutId3);
-      this.timeOutId3 = setTimeout(() => {
+      if (this.saveSubTimer) clearTimeout(this.saveSubTimer);
+      this.saveSubTimer = setTimeout(() => {
         this.saveSubFinal();
       }, 1000);
     },
@@ -13976,13 +14372,8 @@ export default {
           let today = currentTime.toLocaleDateString("af").replaceAll("/", "-");
           let pdjBackUp = "BackUp-" + today + "-" + id + ".srt";
           await api.post(
-            "/files/!PDJ/user-" +
-              this.user.username +
-              "/Repeater-backup/" +
-              this.reqF.name +
-              "-" +
-              pdjBackUp,
-            this.req.content,
+            this.backupPath(this.reqF.name + "-" + pdjBackUp),
+            this.reqF.content,
             true
           );
         }
@@ -14006,7 +14397,7 @@ export default {
       this.reqF.content = this.changeOld[this.historyIndex];
       this.cleanUp1();
       this.cleanUp2();
-      this.refresh();
+      this.forceRefreshSentence(this.sentenceIndex);
       if (!this.undoAlert) {
         this.undoAlert = true;
         setTimeout(() => {
@@ -14017,8 +14408,8 @@ export default {
       if (this.wavesurfer && this.regions) {
         this.updateRgns();
       }
-      if (this.timeOutId3) clearTimeout(this.timeOutId3);
-      this.timeOutId3 = setTimeout(() => {
+      if (this.saveSubTimer) clearTimeout(this.saveSubTimer);
+      this.saveSubTimer = setTimeout(() => {
         this.saveSubFinal();
       }, 1000);
     },
@@ -14032,7 +14423,7 @@ export default {
       this.historyIndex = this.historyIndex + 1;
       this.cleanUp1();
       this.cleanUp2();
-      this.refresh();
+      this.forceRefreshSentence(this.sentenceIndex);
       if (!this.redoAlert) {
         this.redoAlert = true;
         setTimeout(() => {
@@ -14043,29 +14434,36 @@ export default {
       if (this.wavesurfer && this.regions) {
         this.updateRgns();
       }
-      if (this.timeOutId3) clearTimeout(this.timeOutId3);
-      this.timeOutId3 = setTimeout(() => {
+      if (this.saveSubTimer) clearTimeout(this.saveSubTimer);
+      this.saveSubTimer = setTimeout(() => {
         this.saveSubFinal();
       }, 1000);
     },
 
-    refresh() {
-      if (this.sentenceIndex == 1) {
-        this.sentenceIndex = this.sentenceIndex + 1;
-        setTimeout(() => {
-          this.sentenceIndex = this.sentenceIndex - 1;
-        }, 1);
-      } else if (this.sentenceIndex == this.srtSubtitles.length + 1) {
-        this.sentenceIndex = this.sentenceIndex - 2;
-        setTimeout(() => {
-          this.sentenceIndex = this.sentenceIndex + 1;
-        }, 1);
-      } else {
-        this.sentenceIndex = this.sentenceIndex - 1;
-        setTimeout(() => {
-          this.sentenceIndex = this.sentenceIndex + 1;
-        }, 1);
-      }
+    // 删除/合并/撤销/重做只改了 reqF.content 与 sentenceIndex，
+    // 编辑区显示的是 subFirstLine/subSecLine/note 等副本，必须重新同步。
+    // 旧实现是把 sentenceIndex 切到相邻句再切回，但两次赋值在同一 tick 内，
+    // Vue 的异步 watcher 队列会合并它们，最终值与旧值相同，watcher 根本不会触发，
+    // 编辑区就一直停留在旧内容。这里直接按最新字幕同步，不依赖 watcher 时序。
+    forceRefreshSentence(index) {
+      var length = this.srtSubtitles.length;
+      if (length < 1) return;
+      // 删除最后一句等场景下 index 可能越界，收敛到有效范围
+      var target = Math.min(Math.max(1, index), length);
+      this.sentenceIndex = target;
+      if (!this.isEditSubandNotes) return;
+      var subtitle = this.srtSubtitles[target - 1];
+      if (!subtitle) return;
+      var lines = subtitle.content.split("\r\n");
+      this.startTimeTemp = subtitle.startTime;
+      this.endTimeTemp = subtitle.endTime;
+      this.subFirstLine = lines[0];
+      this.subSecLine = lines[1];
+      this.note = lines[2];
+      // 同步副本，避免内容与旧值相同时 watcher 不触发而残留未提交的输入
+      this.subFirstLineTemp = lines[0];
+      this.subSecLineTemp = lines[1];
+      this.noteTemp = lines[2];
     },
 
     switchRevisePlan() {
@@ -14143,6 +14541,18 @@ export default {
           this.$showError(e);
         }
       }
+    },
+
+    isFocusInEditableField() {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = (el.tagName || "").toUpperCase();
+      return (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        !!el.isContentEditable
+      );
     },
 
     key(event) {
@@ -14228,31 +14638,14 @@ export default {
           this.downArrow = true;
         }
         if (
-          (document.getElementById("editArea0") &&
-            document
-              .getElementById("editArea0")
-              .contains(document.activeElement)) ||
-          (document.getElementById("editArea00") &&
-            document
-              .getElementById("editArea00")
-              .contains(document.activeElement)) ||
-          (document.getElementById("editArea1") &&
-            document
-              .getElementById("editArea1")
-              .contains(document.activeElement)) ||
-          (document.getElementById("editArea2") &&
-            document
-              .getElementById("editArea2")
-              .contains(document.activeElement)) ||
-          (document.getElementById("editArea3") &&
+          this.isFocusInEditableField() &&
+          !(
+            this.downArrow &&
+            document.getElementById("editArea3") &&
             document
               .getElementById("editArea3")
-              .contains(document.activeElement) &&
-            !this.downArrow) ||
-          (document.getElementById("showEditNew") &&
-            document
-              .getElementById("showEditNew")
-              .contains(document.activeElement))
+              .contains(document.activeElement)
+          )
         )
           return;
         this.cleanUp2();
@@ -14285,31 +14678,14 @@ export default {
           this.downArrow = true;
         }
         if (
-          (document.getElementById("editArea0") &&
-            document
-              .getElementById("editArea0")
-              .contains(document.activeElement)) ||
-          (document.getElementById("editArea00") &&
-            document
-              .getElementById("editArea00")
-              .contains(document.activeElement)) ||
-          (document.getElementById("editArea1") &&
-            document
-              .getElementById("editArea1")
-              .contains(document.activeElement)) ||
-          (document.getElementById("editArea2") &&
-            document
-              .getElementById("editArea2")
-              .contains(document.activeElement)) ||
-          (document.getElementById("editArea3") &&
+          this.isFocusInEditableField() &&
+          !(
+            this.downArrow &&
+            document.getElementById("editArea3") &&
             document
               .getElementById("editArea3")
-              .contains(document.activeElement) &&
-            !this.downArrow) ||
-          (document.getElementById("showEditNew") &&
-            document
-              .getElementById("showEditNew")
-              .contains(document.activeElement))
+              .contains(document.activeElement)
+          )
         )
           return;
         this.cleanUp2();
@@ -14497,25 +14873,9 @@ export default {
   background: #2980b9;
 }
 
-.badge {
-  display: inline-block;
-  background-color: #e1f5fe;
-  color: #0288d1;
-  padding: 5px 10px;
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: 500;
-}
-
 .cloze-section {
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.section-title {
-  color: #2c3e50;
-  margin-top: 0;
-  margin-bottom: 20px;
 }
 .cloze-sentence {
   color: wheat;
@@ -14726,32 +15086,6 @@ export default {
   transform: translateY(0);
   box-shadow: 0 2px 4px rgba(52, 152, 219, 0.1);
 }
-.control-buttons {
-  display: flex;
-  gap: 15px;
-  justify-content: center;
-}
-
-.undo-btn {
-  padding: 10px 20px;
-  border: none;
-  border-radius: 6px;
-  background-color: #9b59b6;
-  color: white;
-  font-size: 16px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.3s ease;
-}
-.undo-btn:disabled {
-  background-color: #bb8fce;
-  cursor: not-allowed;
-}
-.undo-btn:not(:disabled):hover {
-  background-color: #8e44ad;
-}
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -14763,13 +15097,8 @@ export default {
   }
 }
 
-.option-checkbox {
-  width: 16px;
-  height: 16px;
-  accent-color: #3498db;
-}
-.spelled-letter[title="空格"]::after,
-.letter-btn[title="空格"]::after {
+.spelled-letter[title]:not([title=""])::after,
+.letter-btn[title]:not([title=""])::after {
   content: attr(title);
   position: absolute;
   bottom: 100%;
@@ -14785,8 +15114,8 @@ export default {
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
-.spelled-letter[title="空格"]:hover::after,
-.letter-btn[title="空格"]:hover::after {
+.spelled-letter[title]:not([title=""]):hover::after,
+.letter-btn[title]:not([title=""]):hover::after {
   opacity: 1;
 }
 #repeater {
@@ -15155,27 +15484,6 @@ input:disabled {
   padding-top: 2em;
 }
 
-.sw-title {
-  color: #e0e0e0; /* 标题颜色改为浅灰色 */
-  margin: 0;
-  font-weight: 700;
-  font-size: 2rem;
-  position: relative;
-  padding-bottom: 0.5rem;
-}
-
-.sw-title::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 60px;
-  height: 4px;
-  background-color: #64b5f6; /* 调整强调色为亮蓝色 */
-  border-radius: 2px;
-}
-
 .sw-toggle-btn {
   background-color: aqua;
   color: black;
@@ -15307,24 +15615,11 @@ input:disabled {
   visibility: visible;
 }
 
-.sw-instructions {
-  color: #bbbbbb;
-  font-size: 0.9rem;
-  margin: 0;
-  padding: 0.5rem 1rem;
-  background-color: rgba(100, 181, 246, 0.1);
-  border-radius: 6px;
-}
-
 /* 响应式设计 */
 @media (max-width: 768px) {
   .sw-header {
     text-align: center;
     padding: 0.5em;
-  }
-
-  .sw-title {
-    font-size: 1.5rem;
   }
 
   .sw-word {
@@ -15361,11 +15656,6 @@ input:disabled {
 h1 {
   font-size: 2.2rem;
   margin-bottom: 10px;
-}
-
-.prSubtitle {
-  font-size: 1.1rem;
-  opacity: 0.9;
 }
 
 .prContent {
@@ -15494,6 +15784,14 @@ input[type="text"] {
   color: #2c3e50;
 }
 
+.prPrintNoteOption {
+  margin-left: 12px;
+  font-size: 0.9rem;
+  font-weight: normal;
+  cursor: pointer;
+  user-select: none;
+}
+
 .prPreviewContent {
   background-color: white;
   padding: 20px;
@@ -15514,6 +15812,15 @@ input[type="text"] {
   padding: 8px;
   text-align: center;
   height: 46px;
+}
+
+.prPreviewNoteLine {
+  margin-top: 2px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-size: 0.85em;
+  color: #555;
+  background-color: #eeeeee;
 }
 
 .prCheckboxCell {
@@ -15606,52 +15913,6 @@ input[type="text"] {
   .prStats {
     flex-direction: column;
     align-items: center;
-  }
-}
-
-.prArticlePreview .article-preview-page {
-  font-family: "SimSun", serif; /* 适合打印的字体 */
-  line-height: 1.8;
-  text-align: justify;
-  padding: 20px;
-  background: white;
-  border: 1px solid #ccc;
-}
-.article-word {
-  position: relative;
-  display: inline-block;
-  margin: 0 2px;
-  vertical-align: baseline;
-}
-.word-phonetic {
-  position: absolute;
-  font-size: 0.7em;
-  top: -1em; /* 上标音标 */
-  left: 0;
-  right: 0;
-  text-align: center;
-  color: #666;
-}
-.word-translation {
-  position: absolute;
-  font-size: 0.7em;
-  bottom: -1.2em; /* 下标翻译 */
-  left: 0;
-  right: 0;
-  text-align: center;
-  color: #333;
-}
-/* 打印专用样式 (使用 @media print) */
-@media print {
-  .article-preview-page {
-    width: 210mm;
-    height: 297mm;
-    padding: 20mm;
-    margin: 0;
-  }
-  /* 隐藏非打印元素 */
-  .no-print {
-    display: none !important;
   }
 }
 </style>

@@ -2906,6 +2906,12 @@ export default {
   },
 
   async mounted() {
+    // 登录过期时直接访问本页：路由未配置 requiresAuth，且下面会直接读取
+    // this.user.username，user 为空会抛 TypeError 导致初始化中断、页面空数据无提示。
+    if (!this.user) {
+      this.notifyLoginExpired();
+      return;
+    }
     window.addEventListener("resize", this.handleResize);
     window.addEventListener("keydown", this.key);
     window.localStorage.setItem("cachedOther", 1);
@@ -2934,6 +2940,11 @@ export default {
   },
 
   methods: {
+    // 登录状态过期提示：提示后清除登录态并跳转登录页
+    notifyLoginExpired() {
+      alert("登陆状态已过期，请重新登陆");
+      auth.logout();
+    },
     logout: auth.logout,
     openAlert(a, x, c) {
       this.cleanUp();

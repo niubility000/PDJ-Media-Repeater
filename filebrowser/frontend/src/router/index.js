@@ -5,6 +5,8 @@ import Layout from "@/views/Layout.vue";
 import Wordreciter from "@/views/files/Wordreciter.vue";
 import MistakeBook from "@/views/files/Mistakebook.vue";
 import Reminder from "@/views/files/Reminder.vue";
+import Reading from "@/views/files/Reading.vue";
+import Mindmap from "@/views/files/Mindmap.vue";
 import Files from "@/views/Files.vue";
 import Share from "@/views/Share.vue";
 import Users from "@/views/settings/Users.vue";
@@ -64,6 +66,16 @@ const router = new Router({
       path: "/files-MistakeBook",
       name: "mistakeBook",
       component: MistakeBook,
+    },
+    {
+      path: "/files-Reading",
+      name: "reading",
+      component: Reading,
+    },
+    {
+      path: "/files-Mindmap",
+      name: "mindmap",
+      component: Mindmap,
     },
     {
       path: "/*",

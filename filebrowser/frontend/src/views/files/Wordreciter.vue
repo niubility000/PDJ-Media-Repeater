@@ -1,5 +1,95 @@
 <template>
   <div id="repeater" class="no-select" @touchmove.prevent>
+    <!-- 全屏遮罩：批量添加中拦截所有点击，避免重复操作或页面跳转 -->
+    <div
+      v-if="batchSaving"
+      style="
+        position: fixed;
+        z-index: 5999;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.25);
+      "
+    ></div>
+    <div
+      v-if="batchSaving"
+      style="
+        position: fixed;
+        z-index: 6000;
+        top: 7.5em;
+        left: 50%;
+        transform: translateX(-50%);
+        background-color: #333;
+        color: white;
+        padding: 0.4em 1.2em;
+        border-radius: 0.4em;
+        font-size: 2.5em;
+        pointer-events: none;
+      "
+    >
+      正在添加...
+    </div>
+    <!-- 批量添加后的非阻塞提示 Modal：替换原生 alert，
+         保证"正在添加..."在提示出现前已经从屏幕上真正消失 -->
+    <div
+      v-if="batchAlertMsg"
+      style="
+        position: fixed;
+        z-index: 6100;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      "
+      @click.self="batchAlertMsg = ''"
+    >
+      <div
+        style="
+          background: white;
+          color: black;
+          padding: 1.5em 2em;
+          border-radius: 0.5em;
+          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+          min-width: 240px;
+          max-width: 80vw;
+          text-align: center;
+          z-index: 6101;
+        "
+      >
+        <p style="margin: 0 0 1em 0; font-size: 1.1em">{{ batchAlertMsg }}</p>
+        <button class="action" name="buttons" @click.stop="batchAlertMsg = ''">
+          确定
+        </button>
+      </div>
+    </div>
+    <div v-if="alertVisible" class="custom-alert" @click.self="closeAlert">
+      <div
+        class="custom-alert-content"
+        :style="{ width: isMobile ? '90%' : '50%' }"
+      >
+        <div class="allow-select" style="overflow-y: auto; flex: 1">
+          <p
+            style="
+              word-wrap: break-word;
+              word-break: break-all;
+              text-align: justify;
+              margin-bottom: 10px;
+            "
+          >
+            {{ alertMessage }}
+          </p>
+        </div>
+        <div>
+          <button @click="closeAlert">{{ $t("buttons.ok") }}</button>
+        </div>
+      </div>
+    </div>
     <div
       v-if="
         isStudying &&
@@ -72,6 +162,7 @@
             !insertWord &&
             !isUser2
           "
+          class="head-word-info"
         >
           &nbsp;
           {{ studyWordList[wordIndex - 1].user1.split(",")[0] }}
@@ -88,6 +179,7 @@
             !insertWord &&
             isUser2
           "
+          class="head-word-info"
         >
           &nbsp;
           {{ studyWordList[wordIndex - 1].user2.split(",")[0] }}
@@ -95,11 +187,23 @@
             studyWordList[wordIndex - 1].level.split(" ")[0]
           }}&nbsp;&nbsp;{{ studyWordList[wordIndex - 1].require }}]
         </span>
-
-        <span v-if="initReciter && wordList.length > 0">
-          &nbsp;升级测验：{{ initTList.length }} &nbsp;&nbsp;单词学习：{{
-            initSList.length
-          }}
+        <span
+          style="
+            display: inline-block;
+            max-width: 58vw;
+            overflow-x: auto;
+            white-space: nowrap;
+            vertical-align: middle;
+          "
+        >
+          <span v-if="initReciter && wordList.length > 0 && !disableAwareness">
+            &nbsp;今日需学习：{{ dailyNewWordCount - awarenessTodayCount }}/{{
+              dailyNewWordCount
+            }}&nbsp;({{ remainNewWordCount }}) &nbsp;&nbsp;
+          </span>
+          <span v-if="initReciter && wordList.length > 0">
+            需复习：{{ initTList.length }}
+          </span>
         </span>
       </span>
 
@@ -173,7 +277,7 @@
             :style="{
               color: isSetting ? 'grey' : 'blue',
             }"
-            >{{ wordList.length }}</span
+            >共{{ initSList.length }}词</span
           >
         </span>
         <button
@@ -225,101 +329,13 @@
 
         <div class="prContent">
           <div class="prSection">
-            <h2 class="prSectionTitle"><i>📚📚📚📚</i> 单词列表</h2>
+            <h2 class="prSectionTitle"><i>📚</i> 单词列表</h2>
             <div class="prSelectAll1">
-              <p style="margin-bottom: 0">
-                分级选择：留空代表选择全部，多值用空格分隔
-              </p>
-              <p style="margin-top: 0">
-                <input
-                  class="input input--repeater"
-                  style="width: 100%"
-                  type="text"
-                  :placeholder="availableLevel"
-                  v-model.lazy="prFilterLevel"
-                />
-              </p>
-              <p style="margin: 0">
-                自建分类选择：留空代表选择全部，多值用空格分隔
-              </p>
-              <p style="margin: 0">
-                <input
-                  class="input input--repeater"
-                  style="width: 100%"
-                  type="text"
-                  v-model.lazy="prRequireLevel"
-                />
-              </p>
-              <p
-                style="
-                  margin-top: 0em;
-                  display: flex;
-                  flex-wrap: wrap;
-                  align-items: center;
-                  gap: 0.5em;
-                "
-              >
-                <span style="margin: 0 0 0 1em; color: blue">可选分类：</span>
-                <span
-                  v-for="(option, idx) in availableRequireOptions"
-                  :key="idx"
-                  @click="addRequireOption(option, 1)"
-                  style="
-                    cursor: pointer;
-                    background-color: #4a5568;
-                    color: white;
-                    padding: 0.25em 0.75em;
-                    border-radius: 1em;
-                    font-size: 0.9em;
-                    white-space: nowrap;
-                  "
-                  :style="{
-                    backgroundColor: prRequireLevel.split(' ').includes(option)
-                      ? 'green'
-                      : '#4a5568',
-                  }"
-                >
-                  {{ option }}
-                </span>
-              </p>
-              <span>
-                掌握程度：
-                <input
-                  class="input input--repeater"
-                  style="width: 4em"
-                  type="number"
-                  min="0"
-                  max="1000"
-                  v-model.number.lazy="prFilterFam1"
-                />
-                to
-                <input
-                  class="input input--repeater"
-                  style="width: 4em"
-                  type="number"
-                  min="0"
-                  max="1000"
-                  v-model.number.lazy="prFilterFam2"
-                />
-              </span>
-              <p>
-                单词添加日期范围：在
-                <input type="date" v-model="prEarlyDate1" /> 到<input
-                  type="date"
-                  v-model="prEarlyDate2"
-                />
-                之间添加的单词&nbsp;&nbsp;
-                <button
-                  class="action"
-                  style="color: red"
-                  name="buttons"
-                  @click.stop="
-                    prEarlyDate1 = '';
-                    prEarlyDate2 = '';
-                  "
-                >
-                  重置
-                </button>
+              <p style="margin-bottom: 0; color: #888">
+                当前在词表设置中已选词表共<span
+                  style="color: blue; font-weight: bold"
+                  >{{ prWordList.length }}</span
+                >词。
               </p>
             </div>
             <div
@@ -382,7 +398,7 @@
           </div>
 
           <div class="prSection">
-            <h2 class="prSectionTitle"><i>📊📊📊📊</i> 表格设置</h2>
+            <h2 class="prSectionTitle"><i>📊</i> 表格设置</h2>
 
             <div class="prExcelOptions">
               <div class="prOptionGroup">
@@ -553,6 +569,7 @@
         position: fixed;
         z-index: 1010;
       "
+      @click="switchShowList()"
     >
       <div
         style="
@@ -570,6 +587,7 @@
         :style="{
           width: mobileScreen ? '100%' : '65%',
         }"
+        @click.stop
       >
         <p
           style="
@@ -631,8 +649,12 @@
           <template v-for="(newWord, index) in studyWordList">
             <li
               v-if="
-                newWord.word.includes(keyWord) ||
-                newWord.partOfSpeech.includes(keyWord)
+                (newWord.word || '')
+                  .toLowerCase()
+                  .includes((keyWord || '').toLowerCase()) ||
+                (newWord.partOfSpeech || '')
+                  .toLowerCase()
+                  .includes((keyWord || '').toLowerCase())
               "
               :key="index"
               :id="index + 1"
@@ -759,6 +781,11 @@
         </ul>
       </div>
     </div>
+    <div
+      v-if="showReadAll && studyWordList.length > 0"
+      class="setting-box-backdrop"
+      @click="closeReadSetting()"
+    ></div>
     <div
       class="settingBoxContainer"
       v-if="showReadAll && studyWordList.length > 0"
@@ -947,7 +974,7 @@
         <div
           style="
             width: 100%;
-            height: 20vh;
+            height: 10vh;
             color: whitesmoke;
             font-size: 3em;
             text-align: center;
@@ -955,6 +982,16 @@
         >
           <p style="margin-top: 18vh">PDJ一生词表</p>
         </div>
+        <p style="text-align: center; margin: 0; height: 10vh">
+          <button
+            class="action"
+            name="buttons"
+            style="font-size: 1.2em; color: chartreuse"
+            @click="showUsage = true"
+          >
+            使用说明
+          </button>
+        </p>
         <p
           style="
             display: flex;
@@ -962,6 +999,18 @@
             padding: 24px 0 58px 0;
           "
         >
+          <button
+            class="action"
+            name="buttons"
+            :disabled="awarenessDone"
+            @click="toAwareness()"
+            style="font-size: 2em"
+            :style="{
+              color: awarenessDone ? 'gray' : '#3498db',
+            }"
+          >
+            新词学习
+          </button>
           <button
             :disabled="loadT"
             class="action"
@@ -972,24 +1021,7 @@
               color: loadT ? 'gray' : '#3498db',
             }"
           >
-            升级测验
-          </button>
-          <button
-            class="action"
-            name="buttons"
-            :disabled="initSList.length == 0"
-            @click="
-              switchShow();
-              tested = [];
-              testDone = [];
-              toStudy();
-            "
-            style="font-size: 2em"
-            :style="{
-              color: initSList.length == 0 ? 'gray' : '#3498db',
-            }"
-          >
-            单词学习
+            旧词复习
           </button>
         </p>
         <p style="display: flex; justify-content: space-around">
@@ -1003,7 +1035,7 @@
             "
             style="font-size: 1.5em; color: springgreen"
           >
-            设置
+            词表设置
           </button>
           <button
             class="action"
@@ -1015,7 +1047,26 @@
             "
             style="font-size: 1.5em; color: springgreen"
           >
-            添加生词
+            添加新词
+          </button>
+        </p>
+        <p style="display: flex; justify-content: space-around">
+          <button
+            class="action"
+            name="buttons"
+            :disabled="initSList.length == 0"
+            @click="
+              switchShow();
+              tested = [];
+              testDone = [];
+              toStudy();
+            "
+            style="font-size: 1.5em"
+            :style="{
+              color: initSList.length == 0 ? 'gray' : 'springgreen',
+            }"
+          >
+            单词演练
           </button>
           <button
             class="action"
@@ -1026,8 +1077,22 @@
             "
             style="font-size: 1.5em; color: springgreen"
           >
-            打印
+            词表打印
           </button>
+        </p>
+        <p
+          style="
+            position: fixed;
+            bottom: 2em;
+            right: 2em;
+            margin: 0;
+            color: aqua;
+            z-index: 100;
+            margin-left: 2em;
+          "
+        >
+          <input type="checkbox" v-model="isUser2" />
+          使用第二用户(与主用户单词表一致，但学习进度不同)
         </p>
       </div>
       <div
@@ -1058,7 +1123,7 @@
               color: springgreen;
             "
             @click="toAddBatchWord"
-            >词表末尾添加一个生词</span
+            >词表末尾添加一个新词</span
           >
           <span
             v-if="addBatchWord"
@@ -1068,17 +1133,15 @@
               font-size: 1.5em;
               color: springgreen;
             "
-            >词表末尾批量添加生词</span
+            >词表末尾批量添加新词</span
           >
           <button class="action" name="buttons" @click.stop="toAddBatchWord">
-            <i
-              style="font-size: 1.2em; color: yellow; margin-right: 0.5em"
-              class="material-icons"
-              >ac_unit</i
+            <i style="font-size: 0.9em; color: yellow; margin-right: 0.5em"
+              >切换</i
             >
           </button>
         </p>
-        <p v-if="insertWord">在当前单词后添加生词(按正序位置)</p>
+        <p v-if="insertWord">在当前单词后添加新词(按正序位置)</p>
 
         <div v-if="addBatchWord" style="text-align: left">
           <p style="display: flex; justify-content: space-evenly">
@@ -1111,21 +1174,59 @@
               >
             </button>
           </p>
+          <p style="text-align: left">
+            <input type="checkbox" v-model="batchKeepOrder" />
+            不改变指定分类中已有单词的排列顺序
+          </p>
           <div v-if="fromBuildIn">
-            <p style="display: flex; align-items: center; margin-top: 3em">
-              <span>选择分级：</span>
+            <p style="display: flex; align-items: center; margin-top: 1em">
+              <span>选择内置分类：</span>
               <input
                 class="input input--repeater"
                 style="flex-grow: 1"
                 type="text"
-                :placeholder="availableLevel"
+                :placeholder="availableDictLevel"
                 v-model="prFilterLevel"
               />
             </p>
+            <p
+              class="category-chips"
+              @touchmove.stop
+              style="
+                margin-top: 0.5em;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.5em;
+              "
+            >
+              <span style="margin-right: 0.5em; color: wheat">可选分类：</span>
+              <span
+                v-for="(option, idx) in availableDictLevelOptions"
+                :key="idx"
+                @click="addBatchLevelOption(option)"
+                style="
+                  cursor: pointer;
+                  background-color: #4a5568;
+                  color: white;
+                  padding: 0.25em 0.75em;
+                  border-radius: 1em;
+                  font-size: 0.9em;
+                  white-space: nowrap;
+                "
+                :style="{
+                  backgroundColor: prFilterLevel.split(/\s+/).includes(option)
+                    ? 'green'
+                    : '#4a5568',
+                }"
+              >
+                {{ option }}
+              </span>
+            </p>
             <p>
-              已选择{{
-                this.batchNewList.length
-              }}个单词（不包含已在单词本中的单词）
+              将新添加{{ this.batchNewList.length }}个单词；另有{{
+                this.batchExistingCount
+              }}个已在单词本中（不改变其学习进度）
             </p>
             <p>添加前建议先备份单词本。</p>
           </div>
@@ -1153,11 +1254,13 @@
                 style="flex-grow: 1; text-align: left"
                 class="input input--repeater addNew"
                 type="text"
-                placeholder="请填入数字。如0代表'未分类'；1代表'快乐英语'；2代表'剑桥英语'等。多个分类值请用空格分隔。"
+                placeholder="多个分类值请用空格分隔。"
                 v-model.lazy="batchRequire"
               />
             </p>
             <p
+              class="category-chips"
+              @touchmove.stop
               style="
                 margin-top: 0.5em;
                 display: flex;
@@ -1192,7 +1295,10 @@
           </div>
         </div>
 
-        <div v-if="!addBatchWord">
+        <div
+          v-if="!addBatchWord"
+          style="height: 76vh; overflow-y: auto; margin-bottom: 0; padding: 0"
+        >
           <p class="cl2">
             <span class="cl1">单词：</span>
             <input
@@ -1239,13 +1345,19 @@
             />
           </p>
           <p class="cl2">
-            <span class="cl1">助记法：</span>
-            <input
-              style="flex-grow: 1; text-align: left"
+            <span class="cl1">助记&笔记：</span>
+            <textarea
+              style="
+                flex-grow: 1;
+                text-align: left;
+                resize: vertical;
+                min-height: 2.6em;
+                border-color: white;
+              "
               class="input input--repeater addNew"
-              type="text"
+              rows="2"
               v-model.lazy="addNewWord.wordNote"
-            />
+            ></textarea>
           </p>
           <p class="cl2">
             <span class="cl1">词根词缀：</span>
@@ -1293,7 +1405,7 @@
             />
           </p>
           <p class="cl2">
-            <span class="cl1">词汇等级：</span>
+            <span class="cl1">内置分类：</span>
             <input
               style="flex-grow: 1; text-align: left"
               class="input input--repeater addNew"
@@ -1307,11 +1419,13 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater addNew"
               type="text"
-              placeholder="请填入数字。如0代表'未分类'；1代表'快乐英语'；2代表'剑桥英语'等。多个分类值请用空格分隔。"
+              placeholder="多个分类值请用空格分隔。"
               v-model.lazy="addNewWord.require"
             />
           </p>
           <p
+            class="category-chips"
+            @touchmove.stop
             style="
               margin-top: 0.5em;
               display: flex;
@@ -1345,16 +1459,18 @@
             </span>
           </p>
         </div>
-        <p>
+        <p style="margin: 0">
           <button
             class="action"
-            :disabled="!allSet"
+            :disabled="!allSet || batchSaving"
             name="buttons"
             @click.stop="saveToWordList()"
           >
             <i
               style="font-size: 1.5em"
-              :style="{ color: allSet ? 'springgreen' : 'gray' }"
+              :style="{
+                color: allSet && !batchSaving ? 'springgreen' : 'gray',
+              }"
               class="material-icons"
               >保存</i
             >
@@ -1362,13 +1478,15 @@
           &nbsp;&nbsp;&nbsp;&nbsp;
           <button
             class="action"
-            :disabled="!allSet"
+            :disabled="!allSet || batchSaving"
             name="buttons"
             @click.stop="close()"
           >
             <i
               style="font-size: 1.5em"
-              :style="{ color: allSet ? 'springgreen' : 'gray' }"
+              :style="{
+                color: allSet && !batchSaving ? 'springgreen' : 'gray',
+              }"
               class="material-icons"
               >退出</i
             >
@@ -1394,7 +1512,7 @@
         <div style="flex-grow: 1"></div>
         <div style="height: 80%">
           <div
-            v-if="showSelectT && !showSelfTestT"
+            v-if="showSelectT && !showSelfTestT && !showCombineT"
             class="clz-vocabulary-test"
             style="height: auto; overflow-y: hidden; flex-direction: column"
           >
@@ -1441,6 +1559,7 @@
                         text-align: left;
                         cursor: help;
                         padding: 1em 0 1em 0.5em;
+                        max-width: 70%;
                       "
                       @click.stop="readOption(1, option.partOfSpeech)"
                     >
@@ -1514,6 +1633,7 @@
                         text-align: left;
                         cursor: help;
                         padding: 1em 0 1em 0.5em;
+                        max-width: 70%;
                       "
                       @click.stop="readOption(0, option.word)"
                     >
@@ -1657,10 +1777,170 @@
             </div>
           </div>
 
+          <!-- 题型八：字母排序 + 选择题(选择释义) 组合 -->
+          <div
+            v-if="showCombineT"
+            class="clz-vocabulary-test"
+            style="height: auto; overflow-y: hidden; flex-direction: column"
+          >
+            <!-- 上半部分：字母排序（不含中文释义和提交按钮） -->
+            <div
+              style="
+                display: flex;
+                flex-direction: column;
+                justify-content: flex-end;
+                height: 24vh;
+              "
+            >
+              <div v-if="inputByLetters" class="game-container">
+                <div v-if="showGame" class="spelling-area">
+                  <div class="current-spelling">
+                    <div
+                      v-for="(letter, index) in currentSpelling"
+                      :key="index"
+                      class="spelled-letter"
+                      :style="{
+                        backgroundColor: isAnswered
+                          ? combineLetterCorrect
+                            ? 'springgreen'
+                            : 'red'
+                          : 'white',
+                      }"
+                      :title="letter === ' ' ? '空格' : ''"
+                      @click.stop="removeFromSpelling(index)"
+                    >
+                      {{ letter === " " ? "␣" : letter }}
+                    </div>
+                  </div>
+                  <div class="shuffled-items" style="margin-bottom: 0px">
+                    <button
+                      v-for="(item, index) in shuffledItems"
+                      :disabled="isAnswered"
+                      :key="index"
+                      @click.stop="addToSpelling(item)"
+                      class="letter-btn"
+                      :title="item === ' ' ? '空格' : ''"
+                    >
+                      {{ item === " " ? "␣" : item }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <!-- 回答后显示单词和释义 -->
+              <p
+                v-if="isAnswered && studyWordList.length > 0"
+                style="text-align: center; font-size: 1.2em; margin: 0"
+              >
+                <span style="color: yellow; font-size: 1.5em">{{
+                  studyWordList[wordIndex - 1].word
+                }}</span>
+                &nbsp;&nbsp;
+                <span style="color: yellowgreen">{{
+                  studyWordList[wordIndex - 1].partOfSpeech
+                }}</span>
+              </p>
+              <!-- 音标（不含中文释义） -->
+              <p
+                v-if="studyWordList.length > 0"
+                style="text-align: center; font-size: 1em; margin: 0.5em"
+              >
+                <span style="color: yellow">
+                  英{{
+                    studyWordList[wordIndex - 1].pronunciation.split(" ")[0]
+                  }}
+                </span>
+                <span
+                  v-if="
+                    studyWordList[wordIndex - 1].pronunciation.split(' ')[1]
+                  "
+                  style="color: yellow"
+                >
+                  &nbsp;&nbsp;&nbsp;美{{
+                    studyWordList[wordIndex - 1].pronunciation.split(" ")[1]
+                  }}
+                </span>
+              </p>
+            </div>
+
+            <!-- 下半部分：题型二选择题（不显示最上方的单词） -->
+            <div class="clz-test-container allow-select" @click.stop>
+              <div v-if="!showCToET">
+                <div class="clz-options">
+                  <div
+                    v-for="(option, index) in clzOptions"
+                    :key="index"
+                    class="clz-option"
+                    :class="{
+                      'clz-correct':
+                        clzIsAnswered &&
+                        option.partOfSpeech === clzCorrectAnswer,
+                      'clz-incorrect':
+                        clzIsAnswered &&
+                        clzSelectedOption === option.partOfSpeech &&
+                        option.partOfSpeech !== clzCorrectAnswer,
+                      'clz-disabled': clzIsAnswered,
+                    }"
+                    style="padding: 0; display: flex; height: 2.5em"
+                  >
+                    <span
+                      style="
+                        color: blue;
+                        text-align: left;
+                        cursor: help;
+                        padding: 1em 0 1em 0.5em;
+                        max-width: 70%;
+                      "
+                      @click.stop="readOption(1, option.partOfSpeech)"
+                    >
+                      {{
+                        index == 0
+                          ? "A."
+                          : index == 1
+                          ? "B."
+                          : index == 2
+                          ? "C."
+                          : index == 3
+                          ? "D."
+                          : "E."
+                      }}&nbsp;{{ option.partOfSpeech }}
+                    </span>
+                    <span
+                      @click.stop="clzHandleSelect(option.partOfSpeech)"
+                      style="flex-grow: 1; color: #f8f9fa; padding: 1em 0"
+                    >
+                      .</span
+                    >
+                    <span
+                      @click.stop="readOption(0, option.word)"
+                      class="clz-original-word"
+                      style="cursor: help; padding: 0.7em 0.5em 0.7em 0"
+                      v-if="clzIsAnswered && option.word"
+                    >
+                      {{ option.word }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p
+              v-if="!clzIsAnswered"
+              @click.stop="clzHandleSelect('888888')"
+              style="
+                color: white;
+                background: red;
+                padding: 0.2em;
+                cursor: pointer;
+                font-weight: 500;
+              "
+            >
+              不会
+            </p>
+          </div>
+
           <div v-if="!showSelectT">
             <div
               style="
-                height: 33vh;
+                height: 38vh;
                 display: flex;
                 flex-direction: column;
                 justify-content: flex-end;
@@ -1686,7 +1966,7 @@
                       {{ letter === " " ? "␣" : letter }}
                     </div>
                   </div>
-                  <div class="shuffled-items" style="margin-bottom: 12px">
+                  <div class="shuffled-items" style="margin-bottom: 0px">
                     <button
                       v-for="(item, index) in shuffledItems"
                       :disabled="isAnswered"
@@ -1749,15 +2029,20 @@
                 </span>
               </p>
               <p style="text-align: center; font-size: 1em">
-                <span>
+                <span
+                  :style="{
+                    color: inputByLetters || isAnswered ? 'yellow' : 'black',
+                  }"
+                >
                   英{{
                     studyWordList[wordIndex - 1].pronunciation.split(" ")[0]
                   }}
                 </span>
                 <span
                   v-if="
-                    isAnswered &&
-                    studyWordList[wordIndex - 1].pronunciation.split(' ')[1]
+                    inputByLetters ||
+                    (isAnswered &&
+                      studyWordList[wordIndex - 1].pronunciation.split(' ')[1])
                   "
                   style="color: yellow"
                 >
@@ -1769,7 +2054,12 @@
             </div>
           </div>
           <p
-            style="text-align: center; overflow-x: auto; white-space: nowrap"
+            style="
+              text-align: center;
+              overflow-x: auto;
+              white-space: nowrap;
+              margin: 0;
+            "
             @touchmove.stop
           >
             <button
@@ -1850,19 +2140,31 @@
                 >star_outline</i
               >
             </button>
-            <span
-              v-if="
-                isAnswered &&
-                studyWordList[wordIndex - 1].wordNote.replace(/\\s|-/g, '')
-              "
-              style="color: aqua"
-              >&nbsp;助记：{{ studyWordList[wordIndex - 1].wordNote }}</span
-            >
           </p>
+          <span
+            v-if="
+              isAnswered &&
+              studyWordList[wordIndex - 1].wordNote.replace(/\\s|-/g, '')
+            "
+            @touchmove.stop
+            style="
+              color: aqua;
+              white-space: pre-wrap;
+              max-height: 5em;
+              overflow-y: auto;
+              display: block;
+              margin-bottom: 0.5em;
+              touch-action: pan-y;
+              overscroll-behavior: contain;
+              -webkit-overflow-scrolling: touch;
+            "
+            >{{ studyWordList[wordIndex - 1].wordNote }}</span
+          >
+
           <p v-if="!isAnswered" style="color: black">-</p>
           <p
             v-if="isCorrect && isAnswered && !isUser2 && !isReview"
-            style="color: green"
+            style="color: green; margin: 0"
           >
             正确，此单词已升级至{{
               studyWordList[wordIndex - 1].user1.split(",")[0]
@@ -1870,19 +2172,25 @@
           </p>
           <p
             v-if="isCorrect && isAnswered && isUser2 && !isReview"
-            style="color: green"
+            style="color: green; margin: 0"
           >
             正确，此单词已升级至{{
               studyWordList[wordIndex - 1].user2.split(",")[0]
             }}级！
           </p>
-          <p v-if="!isCorrect && isAnswered && !isReview" style="color: red">
+          <p
+            v-if="!isCorrect && isAnswered && !isReview"
+            style="color: red; margin: 0"
+          >
             错误，此单词已降至0级！
           </p>
-          <p v-if="isAnswered && isReview" style="color: red">
+          <p
+            v-if="isAnswered && isReview"
+            style="color: wheat; margin: 0; font-size: 0.8em"
+          >
             错题复习，掌握程度不变。
           </p>
-          <p style="text-align: center">
+          <p style="text-align: center; margin: 0">
             <button
               v-if="!isAnswered && !showSelectT"
               class="action"
@@ -1917,13 +2225,24 @@
               v-if="isAnswered && wordIndex <= studyWordList.length - 1"
               :disabled="wordIndex > studyWordList.length - 1"
               class="action"
-              style="
-                border-radius: 5px;
-                cursor: pointer;
-                padding: 5px;
-                line-height: normal;
-                background: blue;
-                color: white;
+              :style="
+                answerLocked
+                  ? {
+                      borderRadius: '5px',
+                      cursor: 'not-allowed',
+                      padding: '5px',
+                      lineHeight: 'normal',
+                      background: 'gray',
+                      color: '#dddddd',
+                    }
+                  : {
+                      borderRadius: '5px',
+                      cursor: 'pointer',
+                      padding: '5px',
+                      lineHeight: 'normal',
+                      background: 'blue',
+                      color: 'white',
+                    }
               "
               @click.stop="toNextWord"
             >
@@ -1934,17 +2253,44 @@
                 wordIndex > studyWordList.length - 1 && isAnswered && !roundDone
               "
               class="action"
-              style="
-                border-radius: 5px;
-                cursor: pointer;
-                padding: 5px;
-                background: green;
-                color: white;
-                line-height: normal;
+              :style="
+                answerLocked
+                  ? {
+                      borderRadius: '5px',
+                      cursor: 'not-allowed',
+                      padding: '5px',
+                      lineHeight: 'normal',
+                      background: 'gray',
+                      color: '#dddddd',
+                    }
+                  : {
+                      borderRadius: '5px',
+                      cursor: 'pointer',
+                      padding: '5px',
+                      lineHeight: 'normal',
+                      background: 'green',
+                      color: 'white',
+                    }
               "
               @click.stop="getWrong"
             >
               本组错题复习
+            </button>
+            <span v-if="isAnswered"> &nbsp;&nbsp; </span>
+            <button
+              v-if="isAnswered"
+              class="action"
+              name="buttons"
+              @click.stop="practicePhonics"
+            >
+              <i
+                style="font-size: 1.5em"
+                :style="{
+                  color: !editWord ? 'springgreen' : 'red',
+                }"
+                class="material-icons"
+                >audiotrack</i
+              >
             </button>
           </p>
         </div>
@@ -2023,6 +2369,7 @@
                   align-items: center;
                   display: flex;
                   justify-content: space-between;
+                  min-height: 2.7em;
                 "
                 :style="{
                   background: !testDone[index]
@@ -2110,11 +2457,24 @@
                       display: inline-block;
                       width: 45%;
                       margin-right: 0.5em;
-                      font-size: 1.2em;
-                      color: greenyellow;
+                      font-size: 1.5em;
+                      color: yellow;
                       cursor: pointer;
                     "
-                    >{{ newWord.word }}</span
+                    >{{ newWord.word
+                    }}<span
+                      v-if="
+                        tested[index] &&
+                        tested[index] !== 0 &&
+                        getUkPhonetic(newWord)
+                      "
+                      style="
+                        margin-left: 0.5em;
+                        font-size: 0.8em;
+                        color: greenyellow;
+                      "
+                      >{{ getUkPhonetic(newWord) }}</span
+                    ></span
                   >
                   <span
                     v-if="isTrans && (!tested[index] || tested[index] == 0)"
@@ -2122,8 +2482,8 @@
                       display: inline-block;
                       width: 45%;
                       margin-right: 0.5em;
-                      font-size: 1.2em;
-                      color: greenyellow;
+                      font-size: 1.5em;
+                      color: yellow;
                       cursor: pointer;
                     "
                   ></span>
@@ -2148,6 +2508,45 @@
                   ></span>
                 </div>
                 <div>
+                  <button
+                    v-if="!testDone[index]"
+                    class="action"
+                    name="buttons"
+                    title="编辑"
+                    @click.stop="
+                      tested[wordIndex - 1] = 0;
+                      wordIndex = index + 1;
+                      editWord = true;
+                    "
+                  >
+                    <i
+                      style="font-size: 1.5em"
+                      :style="{
+                        color: !editWord ? 'springgreen' : 'red',
+                      }"
+                      class="material-icons"
+                      >drive_file_rename_outline</i
+                    >
+                  </button>
+                  <button
+                    v-if="!testDone[index]"
+                    class="action"
+                    name="buttons"
+                    title="拼读练习"
+                    @click.stop="
+                      wordIndex = index + 1;
+                      practicePhonics();
+                    "
+                  >
+                    <i
+                      style="font-size: 1.5em"
+                      :style="{
+                        color: !editWord ? 'springgreen' : 'red',
+                      }"
+                      class="material-icons"
+                      >audiotrack</i
+                    >
+                  </button>
                   <button
                     v-if="!testDone[index]"
                     style="border-radius: 5px; background: white; color: red"
@@ -2244,7 +2643,23 @@
               margin: 5px;
             "
           >
-            {{ studyWordList[wordIndex - 1].word }}
+            <input
+              style="
+                width: 90%;
+                text-align: center;
+                font-size: inherit;
+                font-weight: inherit;
+                color: inherit;
+                background: transparent;
+                border: none;
+                border-bottom: 1px dashed wheat;
+                outline: none;
+              "
+              type="text"
+              v-model.lazy="editWordDraft.word"
+              @blur="lookupEditWord"
+              @keyup.enter="$event.target.blur()"
+            />
           </p>
           <p class="cl2">
             <span class="cl1">释义：</span>
@@ -2252,7 +2667,7 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="text"
-              v-model.lazy="studyWordList[wordIndex - 1].partOfSpeech"
+              v-model.lazy="editWordDraft.partOfSpeech"
             />
           </p>
           <p class="cl2">
@@ -2261,7 +2676,7 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="text"
-              v-model.lazy="studyWordList[wordIndex - 1].pronunciation"
+              v-model.lazy="editWordDraft.pronunciation"
             />
           </p>
           <p class="cl2">
@@ -2270,7 +2685,7 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="text"
-              v-model.lazy="studyWordList[wordIndex - 1].syllable"
+              v-model.lazy="editWordDraft.syllable"
             />
           </p>
           <p class="cl2">
@@ -2279,17 +2694,23 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="text"
-              v-model.lazy="studyWordList[wordIndex - 1].phoneticSplit"
+              v-model.lazy="editWordDraft.phoneticSplit"
             />
           </p>
           <p class="cl2">
-            <span class="cl1">助记法：</span>
-            <input
-              style="flex-grow: 1; text-align: left"
+            <span class="cl1">助记&笔记：</span>
+            <textarea
+              style="
+                flex-grow: 1;
+                text-align: left;
+                resize: vertical;
+                min-height: 2.6em;
+                border-color: white;
+              "
               class="input input--repeater"
-              type="text"
-              v-model.lazy="studyWordList[wordIndex - 1].wordNote"
-            />
+              rows="2"
+              v-model.lazy="editWordDraft.wordNote"
+            ></textarea>
           </p>
           <p class="cl2">
             <span class="cl1">词根词缀：</span>
@@ -2297,7 +2718,7 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="text"
-              v-model.lazy="studyWordList[wordIndex - 1].roots"
+              v-model.lazy="editWordDraft.roots"
             />
           </p>
           <p class="cl2">
@@ -2306,7 +2727,7 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="text"
-              v-model.lazy="studyWordList[wordIndex - 1].collocation"
+              v-model.lazy="editWordDraft.collocation"
             />
           </p>
           <p class="cl2">
@@ -2315,7 +2736,7 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="text"
-              v-model.lazy="studyWordList[wordIndex - 1].exampleSentence"
+              v-model.lazy="editWordDraft.exampleSentence"
             />
           </p>
           <p class="cl2">
@@ -2324,7 +2745,7 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="text"
-              v-model.lazy="studyWordList[wordIndex - 1].exampleTranslation"
+              v-model.lazy="editWordDraft.exampleTranslation"
             />
           </p>
           <p class="cl2">
@@ -2333,16 +2754,16 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="number"
-              v-model.lazy="studyWordList[wordIndex - 1].number"
+              v-model.lazy="editWordDraft.number"
             />
           </p>
           <p class="cl2">
-            <span class="cl1">词汇等级</span>
+            <span class="cl1">内置分类</span>
             <input
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="text"
-              v-model.lazy="studyWordList[wordIndex - 1].level"
+              v-model.lazy="editWordDraft.level"
             />
           </p>
           <p class="cl2">
@@ -2351,8 +2772,8 @@
               style="flex-grow: 1; text-align: left"
               class="input input--repeater"
               type="text"
-              placeholder="请填入数字。如0代表'未分类'；1代表'快乐英语'；2代表'剑桥英语'等。"
-              v-model.lazy="studyWordList[wordIndex - 1].require"
+              placeholder="多个分类值请用空格分隔。"
+              v-model.lazy="editWordDraft.require"
             />
           </p>
           <div style="display: flex; justify-content: space-around">
@@ -2367,15 +2788,20 @@
             >
               &#8249;
             </span>
-            <button
-              class="action"
-              name="buttons"
-              @click.stop="editWord = false"
-            >
+            <button class="action" name="buttons" @click.stop="saveEditWord()">
               <i
                 style="font-size: 1.25em; color: springgreen"
                 class="material-icons"
-                >关闭（已自动存盘）</i
+                >保存</i
+              >
+            </button>
+            <button
+              class="action"
+              name="buttons"
+              @click.stop="cancelEditWord()"
+            >
+              <i style="font-size: 1.25em; color: red" class="material-icons"
+                >取消</i
               >
             </button>
             <span
@@ -2722,18 +3148,22 @@
                     >{{ studyWordList[wordIndex - 1].partOfSpeech }}</span
                   >
                 </div>
-                <p class="pHeight">
-                  <span
-                    v-if="
-                      studyWordList[wordIndex - 1].wordNote.replace(
-                        /\\s|-/g,
-                        ''
-                      )
-                    "
-                  >
-                    助记法：{{ studyWordList[wordIndex - 1].wordNote }}
-                  </span>
-                </p>
+                <span
+                  @touchmove.stop
+                  style="
+                    white-space: pre-wrap;
+                    color: green;
+                    max-height: 6em;
+                    overflow-y: auto;
+                    touch-action: pan-y;
+                    overscroll-behavior: contain;
+                    -webkit-overflow-scrolling: touch;
+                  "
+                  v-if="
+                    studyWordList[wordIndex - 1].wordNote.replace(/\\s|-/g, '')
+                  "
+                  >{{ studyWordList[wordIndex - 1].wordNote }}
+                </span>
                 <p
                   class="pHeight"
                   style="
@@ -2881,7 +3311,10 @@
                     :key="'letter' + index"
                     class="letter-item"
                     :class="{ highlighted: highlightedIndex === index }"
-                    @click.stop="handleItemClick(index, phonics.groupIndex)"
+                    @click.stop="
+                      handleItemClick(index, phonics.groupIndex);
+                      showMemoForLetters(phonics.letters);
+                    "
                   >
                     {{ phonics.letters }}
                   </span>
@@ -2909,7 +3342,7 @@
                 padding: 0px 0px 8px;
               "
               :style="{
-                color: !realCheck ? 'white' : isRight ? 'green' : 'red',
+                color: !isDictationReady ? 'white' : isRight ? 'green' : 'red',
                 margin: showDic && !isMobile ? '0px 0px 58px' : '0px 0px 18px',
               }"
             />
@@ -2962,6 +3395,23 @@
             </div>
 
             <div v-if="showSpell" class="game-container">
+              <div
+                v-if="isAwareness"
+                style="
+                  text-align: center;
+                  cursor: pointer;
+                  color: gold;
+                  font-size: 1.5em;
+                  min-height: 1.5em;
+                  margin: 0.2em 0;
+                "
+                title="点击隐藏/显示音标"
+                @click.stop="awarenessShowPhonetic = !awarenessShowPhonetic"
+              >
+                <span v-show="awarenessShowPhonetic">{{
+                  studyWordList[wordIndex - 1].pronunciation
+                }}</span>
+              </div>
               <div v-if="showGame" class="spelling-area">
                 <div
                   class="current-spelling"
@@ -3152,6 +3602,7 @@
                           text-align: left;
                           cursor: help;
                           padding: 1em 0 1em 0.5em;
+                          max-width: 70%;
                         "
                         @click.stop="readOption(1, option.partOfSpeech)"
                       >
@@ -3227,6 +3678,7 @@
                           text-align: left;
                           cursor: help;
                           padding: 1em 0 1em 0.5em;
+                          max-width: 70%;
                         "
                         @click.stop="readOption(0, option.word)"
                       >
@@ -3261,7 +3713,64 @@
               </div>
             </div>
           </div>
+          <div
+            v-if="isAwareness"
+            @click="click"
+            style="
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              gap: 0.4em;
+              padding: 0.4em 0;
+            "
+          >
+            <div style="color: #f8f9fa; font-size: 1.1rem">
+              进度：{{ awarenessStep }}/4 ｜ 今日已完成
+              {{ awarenessTodayCount }}/{{ dailyNewWordCount }} ｜ 剩余
+              {{ studyWordList.length }} 个
+            </div>
+            <button
+              class="action"
+              name="buttons"
+              @click.stop="editWord = true"
+              style="font-size: 1rem; color: springgreen; padding: 0.5em"
+            >
+              编辑
+            </button>
+            <template v-if="awarenessResultMsg">
+              <div
+                :style="{
+                  color: awarenessResultCorrect ? 'springgreen' : 'red',
+                  fontSize: '0.9rem',
+                }"
+              >
+                {{ awarenessResultMsg }}
+              </div>
+              <button
+                class="action"
+                name="buttons"
+                @click.stop="awarenessResultNext()"
+                :style="
+                  answerLocked
+                    ? 'font-size: 1.4rem; color: gray; cursor: not-allowed'
+                    : 'font-size: 1.4rem; color: springgreen'
+                "
+              >
+                下一词
+              </button>
+            </template>
+            <button
+              v-if="awarenessStep < 4"
+              class="action"
+              name="buttons"
+              @click.stop="awarenessNextStep()"
+              style="font-size: 1.4rem; color: springgreen"
+            >
+              下一步
+            </button>
+          </div>
           <p
+            v-if="!isAwareness"
             style="
               display: flex;
               justify-content: space-around;
@@ -3466,6 +3975,7 @@
           </div>
 
           <p
+            v-if="!isAwareness"
             @touchmove.stop.passive
             style="display: flex; overflow-x: auto; justify-content: center"
           >
@@ -3583,6 +4093,11 @@
         </div>
       </div>
     </div>
+    <div
+      v-if="isSetting"
+      class="setting-box-backdrop"
+      @click="onSetting()"
+    ></div>
     <div class="settingBoxContainer" v-if="isSetting" style="top: 4.2em">
       <div class="settingBox" @touchmove.stop.passive>
         <p style="text-align: justify; text-align-last: left; color: white">
@@ -3915,7 +4430,6 @@
               &nbsp;&nbsp;&nbsp;
 
               <button
-                :disabled="isSystemTTS == 'Yes'"
                 class="action"
                 @click="showTTSSetting"
                 :title="$t('repeater.help')"
@@ -4060,7 +4574,7 @@
         </span>
         <hr style="border: none; border-top: 1px solid black; height: 0" />
 
-        <p>单词表备份和还原</p>
+        <p>PDJ一生词表备份和还原</p>
         <!-- 保存单词表 -->
         <div class="setting-item">
           <label>备份单词表到本地：</label>
@@ -4069,7 +4583,7 @@
           </button>
         </div>
         <div class="setting-item">
-          <label>从本地读取单词表备份：</label>
+          <label>从本地备份文件恢复单词表：</label>
           <div class="upload-wrap" style="text-align: center">
             <input
               type="file"
@@ -4103,6 +4617,42 @@
               user.username
             }}/PDJ-WordList.txt文件，请谨慎操作。如必要，请提前备份。
           </p>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid black; height: 0" />
+
+        <div style="color: white">
+          <p style="color: blue; font-weight: bold">导出当前词表单词</p>
+          <p style="margin: 0 0 0.6em 0">
+            当前词表共
+            <span style="color: springgreen; font-weight: bold">{{
+              exportCurrentList.length
+            }}</span>
+            词。勾选需要导出的项目，导出为 TXT 文件，各项之间用 ||
+            分隔，每行一个单词。
+          </p>
+          <div
+            style="
+              display: flex;
+              flex-wrap: wrap;
+              gap: 0.5em 1.2em;
+              margin: 0.4em 0 0.8em 0;
+            "
+          >
+            <label
+              v-for="f in exportWordFields"
+              :key="f.key"
+              style="display: inline-flex; align-items: center; gap: 0.35em"
+            >
+              <input type="checkbox" v-model="f.checked" />
+              <span>{{ f.label }}</span>
+            </label>
+          </div>
+          <div style="margin: 0.4em 0 0.6em 0">
+            <button class="data-btn save-btn" @click="exportCurrentWordList">
+              确定并下载
+            </button>
+          </div>
         </div>
 
         <hr style="border: none; border-top: 1px solid black; height: 0" />
@@ -4144,6 +4694,80 @@
         </div>
       </div>
     </div>
+    <div
+      v-if="showUsage"
+      class="setting-box-backdrop"
+      @click="showUsage = false"
+    ></div>
+    <div class="settingBoxContainer" v-if="showUsage" style="top: 4.2em">
+      <div class="settingBox" @touchmove.stop.passive>
+        <p style="text-align: right; margin-top: 0; font-size: 1.25em">
+          <button
+            class="action"
+            name="buttons"
+            style="color: yellow"
+            @click.stop="showUsage = false"
+          >
+            关闭
+          </button>
+        </p>
+        <p style="text-align: justify; text-align-last: left; color: white">
+          "PDJ一生词表"的设计目的是将用户学过的所有单词放到同一单词本中(PDJ-wordlist.txt)，以便不断复习。每个单词的释义、助记&笔记(用于填写助记法和各类笔记)、固定搭配、图片、音视频等属性都可由用户修改，以方便使用。
+        </p>
+        <p style="text-align: justify; text-align-last: left; color: white">
+          1.
+          此单词本初始值为空。请先使用添加新词功能添加单词（逐词或批量添加。批量添加可从内置词表中添加，也可自定义添加）。添加的新词掌握程度为0。
+        </p>
+        <p style="text-align: justify; text-align-last: left; color: white">
+          2. 请在 词表设置
+          中通过指定分类来选择要学习的词表范围，并设置每日新词学习个数等。
+        </p>
+        <p style="text-align: justify; text-align-last: left; color: white">
+          3.
+          每日任务：可先进行新词学习，再进行旧词复习。(也可关闭新词学习功能，直接在旧词复习板块通过以练带学来掌握新词，巩固旧词。)
+        </p>
+        <p
+          style="
+            text-align: justify;
+            text-align-last: left;
+            color: white;
+            padding-left: 1.2em;
+          "
+        >
+          在新词学习中，将对新词(掌握程度为0)进行自然拼读练习(由ai生成。若不准，可自行编辑)和词意记忆(主要是通过构词法或自己编写的助记法)。在旧词复习时，答错的词将自动朗读单词和释义，并会在之后重测。同时，当日答错的词会在第二日再次重测，这样可以大量反复记忆不会的单词，以达到最佳记忆效果。
+        </p>
+        <p
+          style="
+            text-align: justify;
+            text-align-last: left;
+            color: white;
+            padding-left: 1.2em;
+          "
+        >
+          在旧词复习中，将对旧词(掌握程度大于0)按照自定义的记忆曲线进行复习测验(测验通过后掌握程度将提升一级，测验失败时掌握程度将降为1级(若选中了"停用新词学习"则降为0级新词))。旧词复习功能提供了多种复习题型，以进行拼写、发音和翻译练习。每次答错的词将自动加入收藏，并朗读单词和释义，并会在之后重测。同时，当日答错的词会在第二日再次重测，以期达到最佳记忆效果。同时，可定期在单词演练的收藏列表中练习所有错过的单词。
+        </p>
+        <hr style="border: none; border-top: 1px solid black; height: 0" />
+        <p style="text-align: justify; text-align-last: left; color: white">
+          关于助记&笔记：好的助记法可以有效减少复习次数，并增强长久记忆效果。助记方法可以使用1.
+          '谐音法'，比如yank，可以谐音成"淹客：酒店发大水把客人淹了，就要'猛拽'他们救出来"；2.
+          可以和熟词进行比较记忆，比如yank可以和yankee(洋基)一起记忆，'美国佬'的意思。也可和bank一起记，bank是银行，河岸。河岸边的纤夫'猛拽'着船往前走。还可和pull一起记，pull是轻拉，yank是猛拽；3.
+          可以用词根词缀法来记忆。然后是精简释义，每层意思只保留一个就行，比如yank的'猛拉，猛拽；美国佬'。'猛拉','猛拽'是一个意思，只记
+          '猛拽；美国佬'就行了。当然，对于最常用的单词，直接死记硬背更好，重复次数多了，就记住了。
+        </p>
+        <p style="text-align: justify; text-align-last: left; color: white">
+          注：助记方法如果自己想不出来，可以参考“墨墨背单词”app里的助记法部分，每个词都有网友提供的大量助记法。也可参考刘一男、王易、'老牛速记单词'、刘晓燕(千万别跟她学发音)等老师的助记法讲解，或着'超图解秒记7000英语单词'等图书。当然，也可以问豆包等AI。
+        </p>
+        <hr style="border: none; border-top: 1px solid black; height: 0" />
+        <p style="text-align: justify; text-align-last: left; color: white">
+          另一种旧词复习方案：若感觉按照记忆曲线复习太过复杂，后期任务过重，推荐将'掌握程度最高等级'设为2，每日旧词复习至少20个。若所选词表有200词，则10日内可完成一轮复习。然后可'清空当前用户当前词表的掌握程度'，重新再来一轮(可提高每日旧词复习量)。
+        </p>
+      </div>
+    </div>
+    <div
+      v-if="isInstruction"
+      class="setting-box-backdrop"
+      @click="closeInstruction()"
+    ></div>
     <div class="settingBoxContainer" v-if="isInstruction" style="top: 4.2em">
       <div class="settingBox" @touchmove.stop.passive>
         <p style="text-align: right; margin-top: 0; font-size: 1.25em">
@@ -4156,60 +4780,6 @@
             关闭
           </button>
         </p>
-        <p style="text-align: justify; text-align-last: left; color: white">
-          PDJ一生词表将背单词设计为掌握程度的升级游戏：掌握程度0级为生词，8级为最高级(可自定义)。并按照自定义间隔天数进行升级测验。测验通过后掌握程度将提升一级，测验失败时掌握程度将降为0级(生词)。当单词掌握程度到达最高级后将不再进行测验(但仍可使用单词学习功能进行学习)。
-        </p>
-        <p style="text-align: justify; text-align-last: left; color: white">
-          升级测验的词表为已到测验日期但未完成测验的所有单词。单词学习的词表默认只包括所有今日升级测验中错误的单词（也可通过下方选项或"关闭'升级测验'功能"来自定义单词学习中的词表）。
-        </p>
-        <p style="text-align: justify; text-align-last: left; color: white">
-          注：一生词表也可以用来背句子，只要将单词项填写为句子即可。音标等不适用项留空即可。背诵和翻译常用句子比单纯背单词更为实用。
-        </p>
-        <p>
-          <input type="checkbox" v-model="isUser2" />
-          使用第二用户(与主用户单词表一致，但学习进度不同)。
-        </p>
-
-        <hr style="border: none; border-top: 1px solid black; height: 0" />
-        <p
-          style="
-            padding: 0em;
-            color: yellow;
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            justify-content: space-between;
-          "
-        >
-          <span>设置：</span>
-        </p>
-        <p>
-          掌握程度最高等级：
-          <input
-            class="input input--repeater"
-            type="number"
-            min="0"
-            style="width: 4em"
-            v-model.number.lazy="maxLevel"
-          />
-        </p>
-        <p style="display: flex; align-items: center">
-          升级测验每级间隔天数：
-          <input
-            class="input input--repeater"
-            type="text"
-            style="flex-grow: 1"
-            v-model.lazy="testInterval"
-          />
-        </p>
-        <p>
-          <input type="checkbox" v-model="sequence2" />
-          词表逆序 &nbsp;&nbsp;
-          <input type="checkbox" v-model="sequence1" />
-          词表乱序
-        </p>
-        <hr style="border: none; border-top: 1px solid black; height: 0" />
-
         <p
           style="
             padding: 0em;
@@ -4221,23 +4791,59 @@
           "
         >
           <span
-            >选择词表：(总词表共{{ wordList.length }}词，已选择<span
+            >选择词表：(总词表共{{ wordList.length }}词，当前选定词表共<span
               style="color: blue; font-size: 1.5em"
-              >{{ totalSelected.length }}</span
+              >{{ selectedWordCountBeforeRange }}</span
+            >词，已选择<span style="color: blue; font-size: 1.5em">{{
+              initSList.length
+            }}</span
             >词)</span
           >
         </p>
         <p style="margin-bottom: 0em">
-          分级选择：留空代表选择全部，多值用空格分隔
+          内置分类选择：留空代表选择全部，多值用空格分隔
         </p>
         <p style="margin-top: 0em">
           <input
             class="input input--repeater"
             type="text"
             style="width: 100%"
-            :placeholder="availableLevel"
             v-model.lazy="filterLevel"
           />
+        </p>
+        <p
+          class="category-chips"
+          @touchmove.stop
+          style="
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5em;
+            margin: 0.5em 0;
+          "
+        >
+          <span style="margin: 0 0 0 1em; color: wheat">可选分类：</span>
+          <span
+            v-for="(option, idx) in availableLevelOptions"
+            :key="idx"
+            @click="addFilterOption(option, 2)"
+            style="
+              cursor: pointer;
+              background-color: #4a5568;
+              color: white;
+              padding: 0.25em 0.75em;
+              border-radius: 1em;
+              font-size: 0.9em;
+              white-space: nowrap;
+            "
+            :style="{
+              backgroundColor: filterLevel.split(' ').includes(option)
+                ? 'green'
+                : '#4a5568',
+            }"
+          >
+            {{ option }}
+          </span>
         </p>
         <p style="margin-bottom: 0em">
           自建分类选择：留空代表选择全部，多值用空格分隔
@@ -4251,6 +4857,8 @@
           />
         </p>
         <p
+          class="category-chips"
+          @touchmove.stop
           style="
             display: flex;
             flex-wrap: wrap;
@@ -4259,7 +4867,11 @@
             margin: 0.5em 0;
           "
         >
-          <span style="margin: 0 0 0 1em; color: wheat">可选分类：</span>
+          <span
+            style="margin: 0 0 0 1em; color: wheat; cursor: pointer"
+            @click.stop="openRenameCategoryModal"
+            >可选分类：</span
+          >
           <span
             v-for="(option, idx) in availableRequireOptions"
             :key="idx"
@@ -4282,24 +4894,52 @@
             {{ option }}
           </span>
         </p>
-
-        <p
-          style="
-            display: flex;
-            align-items: center;
-            padding-left: 1em;
-            margin-top: 0em;
-            color: wheat;
-          "
-        >
-          自建分类备忘：
+        <p style="margin-bottom: 0em">
+          排除分类选择：留空代表不排除任何单词；命中任一字段（内置分类或自建分类）的单词将被整体排除；多值用空格分隔
+        </p>
+        <p style="margin: 0em">
           <input
             class="input input--repeater"
-            style="flex-grow: 1"
+            style="width: 100%"
             type="text"
-            placeholder="自建分类推荐使用数字表示，此处可填写各数字所代表的分类名称。如：10：课本同步；11：新东方词书；12：考纲词汇"
-            v-model.lazy="levelMemo"
+            v-model.lazy="excludeLevel"
           />
+        </p>
+        <p
+          class="category-chips"
+          @touchmove.stop
+          style="
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5em;
+            margin: 0.5em 0;
+          "
+        >
+          <span style="margin: 0 0 0 1em; color: wheat"
+            >可选分类（含内置+自建）：</span
+          >
+          <span
+            v-for="(option, idx) in availableExcludeOptions"
+            :key="idx"
+            @click="addExcludeOption(option)"
+            style="
+              cursor: pointer;
+              background-color: #4a5568;
+              color: white;
+              padding: 0.25em 0.75em;
+              border-radius: 1em;
+              font-size: 0.9em;
+              white-space: nowrap;
+            "
+            :style="{
+              backgroundColor: excludeLevel.split(' ').includes(option)
+                ? 'green'
+                : '#4a5568',
+            }"
+          >
+            {{ option }}
+          </span>
         </p>
         <p>
           掌握程度：
@@ -4338,14 +4978,109 @@
             重置
           </button>
         </p>
-        <hr style="border: none; border-top: 1px solid black; height: 0" />
         <p>
-          <input type="checkbox" v-model="autoRead" />
-          切换单词后自动朗读
+          <input type="checkbox" v-model="sequence2" />
+          词表逆序 &nbsp;&nbsp;
+          <input type="checkbox" v-model="sequence1" />
+          词表乱序
+        </p>
+        <p>
+          <input type="checkbox" v-model="wordRangeEnabled" />
+          词表分段：从
+          <input
+            class="input input--repeater"
+            type="number"
+            min="1"
+            style="width: 5em"
+            v-model.number.lazy="wordRangeStart"
+          />
+          到
+          <input
+            class="input input--repeater"
+            type="number"
+            min="2"
+            style="width: 5em"
+            v-model.number.lazy="wordRangeEnd"
+          />
+          词（若当前选定词表单词量过大，可用此功能逐段学习。）
+          <span v-if="wordRangeEnabled && wordRangeInvalid" style="color: red"
+            >范围无效</span
+          >&nbsp;&nbsp;
+          <button
+            class="action"
+            style="color: red"
+            name="buttons"
+            @click.stop="
+              wordRangeStart = 1;
+              wordRangeEnd = 99999;
+            "
+          >
+            重置
+          </button>
+        </p>
+        <p style="color: blue; margin: 0.5em 0 0.3em">学习日志：</p>
+        <textarea
+          v-model="studyLog"
+          rows="5"
+          placeholder="在此记录学习历史"
+          style="
+            width: 100%;
+            max-width: 100%;
+            box-sizing: border-box;
+            display: block;
+            resize: vertical;
+            min-height: 3em;
+            padding: 0.4em;
+            text-align: left;
+            line-height: 1.4;
+            background: white;
+            color: black;
+            border: 1px solid #888;
+            border-radius: 3px;
+          "
+        ></textarea>
+        <hr style="border: none; border-top: 1px solid black; height: 0" />
+        <p
+          style="
+            padding: 0em;
+            color: yellow;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+          "
+        >
+          <span>新词学习：</span>
+        </p>
+        <p>
+          每日新词学习个数：
+          <input
+            class="input input--repeater"
+            type="number"
+            min="0"
+            style="width: 4em"
+            v-model.number.lazy="dailyNewWordCount"
+          />
+        </p>
+        <p>
+          <input type="checkbox" v-model="disableAwareness" />
+          停用新词学习(新词将直接在旧词复习功能中进行学习、巩固。)
         </p>
         <hr style="border: none; border-top: 1px solid black; height: 0" />
+        <p
+          style="
+            padding: 0em;
+            color: yellow;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+          "
+        >
+          <span>旧词复习：</span>
+        </p>
         <p>
-          升级测验分组单词数：(测验时组内单词将乱序显示)
+          旧词复习分组单词数：(组内随机打乱出题)
           <input
             class="input input--repeater"
             type="number"
@@ -4355,7 +5090,43 @@
           />
         </p>
         <p>
-          升级测验和错题复习中，单词答错
+          掌握程度最高等级：
+          <input
+            class="input input--repeater"
+            type="number"
+            min="0"
+            style="width: 4em"
+            v-model.number.lazy="maxLevel"
+          />
+        </p>
+        <p style="display: flex; align-items: center">
+          旧词复习每级间隔天数(第0级须为0)：
+          <input
+            class="input input--repeater"
+            type="text"
+            style="flex-grow: 1"
+            v-model.lazy="testInterval"
+          />
+          <button
+            class="action"
+            style="color: red; margin-left: 0.5em"
+            name="buttons"
+            title="恢复默认间隔天数"
+            @click.stop="testInterval = generateReviewIntervals(maxLevel)"
+          >
+            重置
+          </button>
+        </p>
+        <p>
+          <input type="checkbox" v-model="readAfterRight" />
+          旧词复习中，答对题后朗读单词和释义。
+        </p>
+        <p>
+          <input type="checkbox" v-model="readAfterWrong" />
+          旧词复习中，答错题后朗读单词和释义。
+        </p>
+        <p>
+          旧词复习中，单词答错
           <input
             class="input input--repeater"
             type="number"
@@ -4364,7 +5135,6 @@
             v-model.number.lazy="wrongAddToFav"
           />次后自动加入收藏列表。
         </p>
-
         <hr style="border: none; border-top: 1px solid black; height: 0" />
         <p
           style="
@@ -4376,31 +5146,7 @@
             justify-content: space-between;
           "
         >
-          <span>'单词学习'词表范围选择：</span>
-        </p>
-
-        <select v-model="sRange" class="select-field">
-          <option
-            v-for="option in sList"
-            :key="option.value"
-            :value="option.value"
-          >
-            {{ option.label }}
-          </option>
-        </select>
-
-        <hr style="border: none; border-top: 1px solid black; height: 0" />
-        <p
-          style="
-            padding: 0em;
-            color: yellow;
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            justify-content: space-between;
-          "
-        >
-          <span>'升级测验'题型设置(由易到难)：</span>
+          <span>'旧词复习'题型设置(由易到难)：</span>
         </p>
         <p>纯键盘操作：可使用回车键'提交'和切换到'下一题'。</p>
         <div style="color: white">
@@ -4411,16 +5157,30 @@
           >
             <div style="color: white; display: flex; flex-direction: column">
               <span class="radio-item">
+                <input type="radio" v-model="selectedValue" :value="2" />
+                题型一：字母排序，看释义拼单词。干扰字符比例：(0为无干扰字符)
+                <input
+                  class="input input--repeater"
+                  :disabled="selectedValue != 2 && selectedValue != 8"
+                  type="number"
+                  min="0"
+                  max="2"
+                  step="0.1"
+                  style="width: 4em; margin: 0; padding: 0"
+                  v-model.lazy.number="moreLetters"
+                />
+              </span>
+              <span class="radio-item">
                 <input type="radio" v-model="selectedValue" :value="3" />
-                题型一：选择题(根据单词选释义)
+                题型二：选择题(根据单词选释义)
               </span>
               <span class="radio-item">
                 <input type="radio" v-model="selectedValue" :value="4" />
-                题型二：选择题(根据释义选单词)
+                题型三：选择题(根据释义选单词)
               </span>
               <span class="radio-item">
                 <input type="radio" v-model="selectedValue" :value="7" />
-                题型三：单词自测。选择"会"或"不会"进行自测。
+                题型四：单词自测。选择"会"或"不会"进行自测。
                 <input
                   type="checkbox"
                   :disabled="selectedValue != 7"
@@ -4430,14 +5190,14 @@
               </span>
               <span class="radio-item">
                 <input type="radio" v-model="selectedValue" :value="6" />
-                题型四：快刷列表自测
+                题型五：快刷列表自测
               </span>
               <span class="radio-item">
-                <input type="radio" v-model="selectedValue" :value="2" />
-                题型五：字母排序，看释义拼单词。干扰字符比例：(0为无干扰字符)
+                <input type="radio" v-model="selectedValue" :value="8" />
+                题型六：字母排序+选择题(选择释义)。干扰字符比例：(0为无干扰字符)
                 <input
                   class="input input--repeater"
-                  :disabled="selectedValue != 2"
+                  :disabled="selectedValue != 2 && selectedValue != 8"
                   type="number"
                   min="0"
                   max="2"
@@ -4448,48 +5208,484 @@
               </span>
               <span class="radio-item">
                 <input type="radio" v-model="selectedValue" :value="5" />
-                题型六：听单词默写单词(可同时自行说释义)，可使用键盘，或系统输入法的语音输入、手写输入来进行单词输入。
+                题型七：听单词默写单词(可同时自行说释义)，可使用键盘，或系统输入法的语音输入、手写输入来进行单词输入。
               </span>
               <span class="radio-item">
                 <input type="radio" v-model="selectedValue" :value="1" />
-                题型七：看释义默写单词，可使用键盘，或系统输入法的语音输入、手写输入来进行单词输入。
+                题型八：看释义默写单词，可使用键盘，或系统输入法的语音输入、手写输入来进行单词输入。
               </span>
             </div>
           </div>
         </div>
         <hr style="border: none; border-top: 1px solid black; height: 0" />
+        <p
+          style="
+            padding: 0em;
+            color: yellow;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+          "
+        >
+          <span>'单词演练'词表范围：</span>
+        </p>
+        <p>已选分类中的所有单词。</p>
+        <p>* 若需练习所有错过的单词，可在'单词演练'中选择收藏夹。</p>
+        <hr style="border: none; border-top: 1px solid black; height: 0" />
         <p>
-          清空当前用户所有学习记录(请谨慎操作，可提前备份)：
+          <input type="checkbox" v-model="autoRead" />
+          切换单词后自动朗读
+        </p>
+        <hr style="border: none; border-top: 1px solid black; height: 0" />
+        <p>
+          重置<span style="color: blue; font-weight: bold">当前用户</span
+          >当前词表的掌握程度和收藏状态，以重新学习(请谨慎操作，可提前备份)：
+        </p>
+        <p style="margin-left: 1em; color: beige">
+          掌握程度重置为
+          <input
+            id="resetMasteryTargetInput"
+            class="input input--repeater"
+            type="number"
+            min="0"
+            :max="resetTargetMax"
+            step="1"
+            style="width: 4em; margin-left: 0.5em"
+            v-model.number.lazy="resetMasteryTarget"
+          />&nbsp;&nbsp;
           <button
             class="action"
-            style="color: red; font-size: 1.1em"
+            style="color: red; font-size: 1.1em; margin-left: 1em"
             name="buttons"
             @click.stop="resetAll"
           >
-            确定
+            重置
           </button>
-        </p>
-        <hr style="border: none; border-top: 1px solid black; height: 0" />
-        <p
-          style="text-align: justify; text-align-last: left; color: springgreen"
-        >
-          '一生词表'推荐使用方法
-        </p>
-        <p style="text-align: justify; text-align-last: left; color: white">
-          使用前请先批量添加单词。对于新添加的单词，可先在'单词学习'或'升级测验'中进行学习，主要是编辑单词的助记法和精简单词的释义。好的助记法可以有效减少复习次数，并增强长久记忆效果。助记法可以使用1.
-          '谐音法'，比如yank，可以谐音成"淹客：酒店发大水把客人淹了，就要'猛拽'他们救出来"；2.
-          可以和熟词进行比较记忆，比如yank可以和yankee(洋基)一起记忆，'美国佬'的意思。也可和bank一起记，bank是银行，河岸。河岸边的纤夫'猛拽'着船往前走。还可和pull一起记，pull是轻拉，yank是猛拽；3.
-          可以用词根词缀法来记忆。然后是精简释义，每层意思只保留一个就行，比如yank的'猛拉，猛拽；美国佬'。'猛拉','猛拽'是一个意思，只记
-          '猛拽；美国佬'就行了。当然，对于最常用的单词，直接死记硬背更好，重复次数多了，就记住了。
-        </p>
-        <p style="text-align: justify; text-align-last: left; color: white">
-          注：助记法如果自己想不出来，可以参考“墨墨背单词”app里的助记法部分，每个词都有网友提供的大量助记法。也可参考刘一男、王易、'老牛速记单词'、刘晓燕等老师的助记法讲解，或着'超图解秒记7000英语单词'等图书。也可以问豆包等AI，提示词：'请告诉我一些yank的助记法'。助记法中填写一个最易记的即可。
-        </p>
-        <p style="text-align: justify; text-align-last: left; color: white">
-          在助记法和词义搞定后，就可以定期测试单词了，不停的回想助记法，回忆单词含义，加深记忆。推荐将'掌握程度最高等级'设为1。若升级测试表中有200个单词，可以每日升级测验至少20个，每日升级测验剩余数达到180、160、140...即可，10日内可完成任务。期间每日不会的单词会在升级测验中不断出现，直到答对为止，并且第二天测试时还会先出现这些不会的单词。这样可以大量反复记忆不会的单词，效果非常好。当所有单词都升级到一级后，可以'清空当前用户所有学习记录'，重新再来一轮。请着重复习'收藏列表'中的单词(单词在测试时默认连续答错两次将自动加入收藏列表)。
         </p>
       </div>
     </div>
+
+    <!-- 自建分类更名弹窗 -->
+    <div
+      v-if="showRenameCategoryModal"
+      class="rename-category-modal-overlay"
+      @click.self="closeRenameCategoryModal"
+    >
+      <div class="rename-category-modal">
+        <h3 style="margin-top: 0; color: springgreen; text-align: center">
+          自建分类管理
+        </h3>
+        <div class="rename-category-tabs">
+          <button
+            class="rename-category-tab"
+            :class="{ active: renameCategoryTab === 1 }"
+            @click="renameCategoryTab = 1"
+          >
+            自建分类更名
+          </button>
+          <button
+            class="rename-category-tab"
+            :class="{ active: renameCategoryTab === 2 }"
+            @click="renameCategoryTab = 2"
+          >
+            删除自建分类
+          </button>
+        </div>
+        <template v-if="renameCategoryTab === 1">
+          <p style="display: flex; align-items: center">
+            <label
+              style="
+                width: 7em;
+                text-align: right;
+                margin-right: 0.5em;
+                color: white;
+              "
+              >原自建分类名：</label
+            >
+            <input
+              class="input input--repeater"
+              style="flex-grow: 1"
+              type="text"
+              v-model.lazy="renameOldCategory"
+            />
+          </p>
+          <p style="display: flex; align-items: center">
+            <label
+              style="
+                width: 7em;
+                text-align: right;
+                margin-right: 0.5em;
+                color: white;
+              "
+              >新自建分类名：</label
+            >
+            <input
+              class="input input--repeater"
+              style="flex-grow: 1"
+              type="text"
+              v-model.lazy="renameNewCategory"
+            />
+          </p>
+          <p style="text-align: right; margin-bottom: 0">
+            <button
+              class="action"
+              name="buttons"
+              style="color: springgreen"
+              @click="confirmRenameCategory"
+            >
+              确定
+            </button>
+            &nbsp;&nbsp;
+            <button
+              class="action"
+              name="buttons"
+              style="color: red"
+              @click="closeRenameCategoryModal"
+            >
+              取消
+            </button>
+          </p>
+        </template>
+        <template v-else>
+          <p style="display: flex; align-items: center">
+            <label
+              style="
+                width: 7em;
+                text-align: right;
+                margin-right: 0.5em;
+                color: white;
+              "
+              >要删除的分类名：</label
+            >
+            <input
+              class="input input--repeater"
+              style="flex-grow: 1"
+              type="text"
+              v-model.lazy="deleteCategoryName"
+            />
+          </p>
+          <p style="text-align: right; margin-bottom: 0">
+            <button
+              class="action"
+              name="buttons"
+              style="color: springgreen"
+              @click="confirmDeleteCategory"
+            >
+              确认
+            </button>
+            &nbsp;&nbsp;
+            <button
+              class="action"
+              name="buttons"
+              style="color: red"
+              @click="closeRenameCategoryModal"
+            >
+              取消
+            </button>
+          </p>
+        </template>
+      </div>
+    </div>
+
+    <!-- 自然拼读规则(levelMemo)提醒框：固定在左侧，需同时覆盖新词学习与旧词复习 -->
+    <div
+      v-if="
+        showLevelMemoBox && (showPhonics || showTestPhonics || showPhonicsModal)
+      "
+      class="levelMemoBox"
+      :style="{ zIndex: showPhonicsModal ? 3500 : 1008 }"
+      @click.stop
+      @mousedown.stop
+      @mouseup.stop
+      @touchstart.stop
+      @touchend.stop
+    >
+      <div class="levelMemoContent">
+        <template v-if="levelMemoMatches.length > 0">
+          <div
+            v-for="(part, idx) in levelMemoMatches"
+            :key="idx"
+            class="levelMemoPart"
+          >
+            <span
+              v-for="(seg, sIdx) in part.segments"
+              :key="sIdx"
+              :class="{ levelMemoKey: seg.key }"
+              >{{ seg.text }}</span
+            >
+          </div>
+        </template>
+        <div v-else style="color: gray">无相关拼读规则</div>
+      </div>
+      <p style="text-align: right; margin: 0.3em 0 0">
+        <button
+          class="action"
+          name="buttons"
+          style="color: springgreen; font-size: 1rem"
+          @click.stop="openLevelMemoEditor"
+        >
+          编辑
+        </button>
+      </p>
+    </div>
+
+    <!-- 自然拼读规则(levelMemo)编辑弹窗 -->
+    <div
+      v-if="showLevelMemoEditor"
+      class="phonics-modal-overlay"
+      style="background: rgba(0, 0, 0, 0.85); z-index: 4000"
+      @touchmove.stop
+    >
+      <div
+        class="word-card"
+        :style="{ width: isMobile ? '95%' : '60%' }"
+        style="
+          padding: 1em;
+          max-height: 85vh;
+          display: flex;
+          flex-direction: column;
+        "
+        @click.stop
+      >
+        <p style="margin: 0 0 0.5em; color: #2d3748; text-align: left">
+          编辑自然拼读规则：以空行分段，每段首行用 #字母或字母组合# 标记关键词
+        </p>
+        <textarea
+          v-model="levelMemoDraft"
+          rows="14"
+          style="
+            width: 100%;
+            box-sizing: border-box;
+            color: blue;
+            font-size: 1.1em;
+            padding: 0.5em;
+            border: none;
+            resize: none;
+            text-align: left;
+            flex-grow: 1;
+          "
+        ></textarea>
+        <p style="text-align: right; margin: 0.5em 0 0">
+          <button
+            class="action"
+            name="buttons"
+            style="color: blue"
+            @click.stop="openLevelMemoResetConfirm"
+          >
+            恢复默认
+          </button>
+          &nbsp;&nbsp;
+          <button
+            class="action"
+            name="buttons"
+            :disabled="levelMemoDraft === levelMemo"
+            :style="{
+              color: levelMemoDraft !== levelMemo ? 'blue' : 'gray',
+            }"
+            @click.stop="saveLevelMemo"
+          >
+            保存
+          </button>
+          &nbsp;&nbsp;
+          <button
+            class="action"
+            name="buttons"
+            style="color: blue"
+            @click.stop="closeLevelMemoEditor"
+          >
+            退出
+          </button>
+        </p>
+      </div>
+    </div>
+
+    <!-- 自然拼读规则(levelMemo)编辑弹窗退出确认 -->
+    <div
+      v-if="showLevelMemoExitConfirm"
+      class="rename-category-modal-overlay"
+      style="z-index: 4100"
+    >
+      <div class="rename-category-modal">
+        <p style="color: white; text-align: center; margin-top: 0">
+          有未保存的内容，关闭前是否保存？
+        </p>
+        <p style="text-align: right; margin-bottom: 0">
+          <button
+            class="action"
+            name="buttons"
+            style="color: springgreen"
+            @click="saveLevelMemoAndClose"
+          >
+            保存并退出
+          </button>
+          &nbsp;&nbsp;
+          <button
+            class="action"
+            name="buttons"
+            style="color: red"
+            @click="discardLevelMemoAndClose"
+          >
+            放弃修改
+          </button>
+          &nbsp;&nbsp;
+          <button
+            class="action"
+            name="buttons"
+            style="color: wheat"
+            @click="cancelLevelMemoExit"
+          >
+            取消
+          </button>
+        </p>
+      </div>
+    </div>
+
+    <!-- 自然拼读规则(levelMemo)恢复默认确认 -->
+    <div
+      v-if="showLevelMemoResetConfirm"
+      class="rename-category-modal-overlay"
+      style="z-index: 4100"
+    >
+      <div class="rename-category-modal">
+        <p style="color: white; text-align: center; margin-top: 0">
+          是否将内容恢复为默认自然拼读规则？请提前做好备份。
+        </p>
+        <p style="text-align: right; margin-bottom: 0">
+          <button
+            class="action"
+            name="buttons"
+            style="color: springgreen"
+            @click="confirmResetLevelMemo"
+          >
+            确认
+          </button>
+          &nbsp;&nbsp;
+          <button
+            class="action"
+            name="buttons"
+            style="color: red"
+            @click="cancelResetLevelMemo"
+          >
+            取消
+          </button>
+        </p>
+      </div>
+    </div>
+
+    <!-- 旧词复习中拼读练习弹窗 -->
+    <div
+      v-if="showPhonicsModal"
+      class="phonics-modal-overlay"
+      @click.self="closePhonicsModal"
+      @touchmove.stop.prevent
+    >
+      <i
+        class="material-icons phonics-modal-close"
+        @click.stop="closePhonicsModal"
+        >close</i
+      >
+      <div
+        v-if="!canGenerate"
+        class="word-card phonics-modal-card"
+        style="padding: 58px; height: 58%"
+        :style="{ width: isMobile ? '100%' : '60%' }"
+      >
+        <div class="word-title">
+          <h2 style="font-size: 3em">
+            {{ wordData.word }}
+          </h2>
+        </div>
+        <p style="text-align: center; margin: 0">
+          {{ wordData.partOfSpeech }}
+        </p>
+        <p style="text-align: center; margin: 0">
+          无相应自然拼读信息，请重新编辑...
+        </p>
+      </div>
+      <div
+        v-else
+        class="word-card phonics-modal-card"
+        style="padding: 58px; height: 58%"
+        :style="{ width: isMobile ? '100%' : '60%' }"
+        @click.stop="readWord"
+      >
+        <div class="word-title">
+          <h2 style="font-size: 3em">
+            {{ wordData.word }}
+          </h2>
+        </div>
+        <div class="section phonetics-section">
+          <div class="phonetics-content">
+            <span class="phonetic-item" v-if="wordData.phonetics.uk"
+              >英 [{{ wordData.phonetics.uk }}]</span
+            >
+            <span class="phonetic-item" v-if="wordData.phonetics.us"
+              >美 [{{ wordData.phonetics.us }}]</span
+            >
+          </div>
+        </div>
+        <p style="text-align: center; margin: 0">
+          {{ wordData.partOfSpeech }}
+        </p>
+        <div class="section syllables-section">
+          <div class="syllables-content">
+            <span
+              v-for="(syllable, sIndex) in wordData.syllables"
+              :key="sIndex"
+              class="syllable-item"
+              @click.stop="readsyllable(syllable.sIndex)"
+              :class="{
+                highlighted:
+                  highlightedIndex !== null && syllable.sIndex == groupI,
+              }"
+              style="cursor: pointer"
+            >
+              {{ syllable.text }}
+            </span>
+            <span
+              v-for="(separator, sIndex) in wordData.syllables.length - 1"
+              :key="'sep' + sIndex"
+              class="syllable-separator"
+            >
+              <i class="fa fa-minus"></i>
+            </span>
+          </div>
+        </div>
+        <div class="section phonemes-section">
+          <div class="phonemes-content" style="align-items: center">
+            <span
+              v-for="(phonics, index) in wordData.phonics"
+              :key="'phoneme' + index"
+              class="phoneme-item"
+              style="background-color: springgreen"
+              :class="{ highlighted: highlightedIndex === index }"
+              @click.stop="handleItemClick(index, phonics.groupIndex)"
+            >
+              {{ phonics.phoneme }}
+            </span>
+          </div>
+        </div>
+        <div class="section letters-section">
+          <div class="letters-content">
+            <span
+              v-for="(phonics, index) in wordData.phonics"
+              :key="'letter' + index"
+              class="letter-item"
+              :class="{ highlighted: highlightedIndex === index }"
+              @click.stop="
+                handleItemClick(index, phonics.groupIndex);
+                showMemoForLetters(phonics.letters);
+              "
+            >
+              {{ phonics.letters }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- 答题朗读期间锁定全屏点击 -->
+    <div v-if="answerLocked" class="answer-lock-overlay"></div>
   </div>
 </template>
 
@@ -4525,18 +5721,23 @@ export default {
       earlyDate1: "",
       prEarlyDate2: "",
       earlyDate2: "",
+      wordRangeStart: 1,
+      wordRangeEnd: 99999,
+      wordRangeEnabled: false,
       allSet: true,
       selectedMedia: 1,
       showMedia: false,
       toMedia: false,
       totalSelectedList: [],
       wrongAddToFav: 1,
+      readAfterRight: false,
+      readAfterWrong: true,
       wrongNum: 1,
       groupI: 0,
       roundDone: false,
       testAllList: [],
       testRound: 1,
-      sRange: "option1",
+      sRange: "option5",
       isReview: false,
       groupNumber: 10,
       keyWord: "",
@@ -4544,8 +5745,71 @@ export default {
       wordDataResolver: null,
       wordDataTimeoutTimer: null,
       batchSaveTimer: null,
+      settingsSaveTimer: null,
+      initQueueTimer: null,
       batchAddSelf: "",
       batchRequire: "",
+      batchKeepOrder: true,
+      batchSaving: false,
+      batchAlertMsg: "",
+      // 导出当前词表单词：可选项目（顺序即导出列顺序）
+      exportWordFields: [
+        { key: "word", label: "单词", field: "word", checked: true },
+        {
+          key: "partOfSpeech",
+          label: "释义",
+          field: "partOfSpeech",
+          checked: true,
+        },
+        {
+          key: "pronunciation",
+          label: "音标",
+          field: "pronunciation",
+          checked: true,
+        },
+        {
+          key: "syllable",
+          label: "拼读拆分",
+          field: "syllable",
+          checked: true,
+        },
+        {
+          key: "phoneticSplit",
+          label: "自然拼读",
+          field: "phoneticSplit",
+          checked: true,
+        },
+        {
+          key: "wordNote",
+          label: "助记&笔记",
+          field: "wordNote",
+          checked: true,
+        },
+        { key: "roots", label: "词根词缀", field: "roots", checked: true },
+        {
+          key: "collocation",
+          label: "固定搭配",
+          field: "collocation",
+          checked: true,
+        },
+        {
+          key: "exampleSentence",
+          label: "例句",
+          field: "exampleSentence",
+          checked: true,
+        },
+        {
+          key: "exampleTranslation",
+          label: "例句译文",
+          field: "exampleTranslation",
+          checked: true,
+        },
+        { key: "level", label: "内置分类", field: "level", checked: true },
+        { key: "require", label: "自建分类", field: "require", checked: true },
+      ],
+      // 通用提示弹窗（TTS/翻译引擎的设置说明等）
+      alertVisible: false,
+      alertMessage: "",
       fromBuildIn: true,
       sequence1: false,
       sequence2: true,
@@ -4554,12 +5818,31 @@ export default {
       testDone: [],
       showQuickTest1: false,
       isUser2: false,
-      levelMemo: "",
+      levelMemo: this.getDefaultLevelMemo(),
+      showLevelMemoBox: false,
+      levelMemoKey: "",
+      showLevelMemoEditor: false,
+      showLevelMemoExitConfirm: false,
+      showLevelMemoResetConfirm: false,
+      levelMemoDraft: "",
       toEditWord: false,
       showAll: false,
       printWithPron: false,
       activeInput: false,
       addBatchWord: false,
+      isAwareness: false,
+      showUsage: false,
+      awarenessStep: 1,
+      awarenessTodayCount: 0,
+      awarenessDate: 0,
+      awarenessTimerId: null,
+      awarenessResultMsg: "",
+      awarenessResultCorrect: null,
+      awarenessAnswerCommit: false,
+      awarenessShowPhonetic: true,
+      resetMasteryTarget: 0,
+      dailyNewWordCount: 15,
+      disableAwareness: false,
       showLToET: false,
       selectedValue: 0,
       isDicTest: false,
@@ -4572,9 +5855,12 @@ export default {
       prSelectedIndexes: {},
       prOutput: false,
       showPhonics: false,
+      showPhonicsModal: false,
       showSelect: false,
       showSelectT: false,
       showSelfTestT: false,
+      showCombineT: false,
+      combineLetterCorrect: false,
       clzShowWord: true,
       clzShowExampleTrans: false,
       urla: "",
@@ -4591,7 +5877,13 @@ export default {
       prRequireLevel: "",
       maxLevel: 8,
       isInstruction: false,
+      showRenameCategoryModal: false,
+      renameCategoryTab: 1,
+      renameOldCategory: "",
+      renameNewCategory: "",
+      deleteCategoryName: "",
       filterLevel: "",
+      excludeLevel: "",
       filterFam1: 0,
       filterFam2: 8,
       prFilterLevel: "",
@@ -4607,22 +5899,11 @@ export default {
         { value: "option2", label: "字母拼写" },
         { value: "option9", label: "自然拼读" },
         { value: "option3", label: "释义" },
-        { value: "option4", label: "助记法" },
+        { value: "option4", label: "助记&笔记" },
         { value: "option5", label: "词根词缀" },
         { value: "option6", label: "固定搭配" },
         { value: "option7", label: "例句原文" },
         { value: "option8", label: "例句译文" },
-      ],
-      sList: [
-        { value: "option1", label: "仅包含在今日升级测验中错误的单词" },
-        {
-          value: "option2",
-          label: "仅包含所有未到测试时间的最后一次升级测验中错误的单词",
-        },
-        { value: "option3", label: "仅包含新添加的未经过升级测验的单词" },
-        { value: "option4", label: "仅包含所有未到测试时间的单词" },
-        { value: "option6", label: "仅包含所有收藏的单词" },
-        { value: "option5", label: "包含所有单词" },
       ],
       selectList: [
         { value: "option1", isRemoving: false },
@@ -4630,7 +5911,6 @@ export default {
         { value: "option3", isRemoving: false },
       ],
       showReadAll: false,
-      ttsName: " ",
       readContent: "No content",
       isTrans: false,
       currentAudio: null,
@@ -4639,6 +5919,8 @@ export default {
       insertWord: false,
       showGeneral: false,
       editWord: false,
+      editWordDraft: {},
+      editLookupTarget: false,
       addNewWord: {
         number: 20002,
         word: "",
@@ -4690,7 +5972,9 @@ export default {
       answerWord: "",
       studyWordList: [],
       testLength: "0",
-      testInterval: "0 2 4 6 10 15 23 35",
+      testInterval: "0 1 2 4 8 16 32 64",
+      // 学习日志：用户自记录的学习历史，随其它设置一起持久化
+      studyLog: "",
       isWordReciter: true,
       initReciter: true,
       isTesting: false,
@@ -4698,6 +5982,10 @@ export default {
       dictionaryWord: null,
       dictionary: [],
       wordList: [],
+      // 选词缓存版本号：只在真正改动词条数据时递增；
+      // 答题只更新 user1/user2，不递增，避免重新生成列表时打乱顺序
+      segmentCacheVersion: 0,
+      wordOrderTables: { levels: {}, categories: {} },
       percentage: 30,
       dRead: 1,
       originalWords: [],
@@ -4774,6 +6062,7 @@ export default {
       audioRecordArray: [],
       audioRecorded: null,
       mediaRecorder: null,
+      mediaStream: null,
       audioChunks: [],
       audioBlob: null,
       audioUrl: null,
@@ -4807,8 +6096,16 @@ export default {
       distanceY: null,
       interval: 2,
       intervalId: null,
+      // 词表是否已从文件/服务器加载完成：加载完成前 wordList 监听器不做对账与保存
+      wordListLoaded: false,
+      // 从 PDJ-WordList.txt 词表头解析出的设置 JSON（设置已并入词表文件保存）
+      wordListSettingsRaw: "",
       timeOutId2: null,
       timeOutId4: null,
+      timeOutId5: null,
+      timeOutId6: null,
+      timeOutId7: null,
+      answerLocked: false,
       random: false,
       listing: null,
       isSetting: false,
@@ -4851,6 +6148,7 @@ export default {
       readerO: 0,
       newWord: "",
       newTranslation: "",
+      viewportWidth: window.innerWidth,
       mobileScreen: this.checkMobileScreen(),
       transUrl: "https://fanyi.baidu.com/#auto/auto/",
       transcribeUrl: "defaultkey1,eastasia",
@@ -4861,6 +6159,11 @@ export default {
 
   computed: {
     ...mapState(["req", "user", "oldReq"]),
+
+    // 当前词表：与“单词演练”使用同一份词表，不受旧词复习分组影响
+    exportCurrentList() {
+      return this.initSList;
+    },
 
     prSelectedWords() {
       return this.prWordList.filter(
@@ -4882,24 +6185,101 @@ export default {
       return [...new Set(allRequires)];
     },
 
-    availableLevel() {
-      const allRequires = this.wordList
-        .map((word) => word.level.split("；")[0]) // 获取每个单词的 require 字符串
-        .filter((req) => req && req.trim() !== "") // 过滤掉空值
-        .flatMap((req) =>
-          req
+    availableLevelOptions() {
+      const allLevels = this.wordList
+        .map((word) => word.level.split("；")[0]) // 获取每个单词的内置分类字符串
+        .filter((lev) => lev && lev.trim() !== "") // 过滤掉空值
+        .flatMap((lev) =>
+          lev
             .split(" ")
             .map((s) => s.trim())
             .filter((s) => s !== "")
         ); // 按空格展平为一维数组
 
       // 使用 Set 去重并返回数组
-      const a = [...new Set(allRequires)];
-      const b = a.join(" ");
-      return "可选分级：" + b;
+      return [...new Set(allLevels)];
+    },
+    // 排除分类的可选集：合并所有内置分类 + 自建分类，供"排除分类"选择
+    availableExcludeOptions() {
+      return [
+        ...new Set([
+          ...this.availableLevelOptions,
+          ...this.availableRequireOptions,
+        ]),
+      ];
+    },
+    availableDictLevelOptions() {
+      const seen = new Set();
+      const options = [];
+      for (const item of this.dictionary || []) {
+        String(item.level || "")
+          .split("；")[0]
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((token) => {
+            if (!seen.has(token)) {
+              seen.add(token);
+              options.push(token);
+            }
+          });
+      }
+      return options;
     },
 
-    realCheck() {
+    availableDictLevel() {
+      return (
+        "可输入或点击下方分类：" + this.availableDictLevelOptions.join(" ")
+      );
+    },
+
+    levelMemoParts() {
+      const memo = this.levelMemo || "";
+      return memo
+        .split(/\n\s*\n+/) // 以空行分段
+        .map((p) => p.trim())
+        .filter((p) => p !== "")
+        .map((p) => {
+          const firstLine = p.split("\n")[0];
+          const keys = [];
+          const re = /#([^#]+)#/g;
+          let m;
+          while ((m = re.exec(firstLine)) !== null) {
+            const k = m[1].trim();
+            if (k) keys.push(k);
+          }
+          // 成对 # 之间的内容拆成独立片段，供放大加粗显示；# 本身不显示
+          const segments = [];
+          const segRe = /#([^#]+)#/g;
+          let segLast = 0;
+          while ((m = segRe.exec(p)) !== null) {
+            if (m.index > segLast) {
+              segments.push({ key: false, text: p.slice(segLast, m.index) });
+            }
+            segments.push({ key: true, text: m[1] });
+            segLast = m.index + m[0].length;
+          }
+          if (segLast < p.length) {
+            segments.push({ key: false, text: p.slice(segLast) });
+          }
+          // 落单的 # 也不显示
+          segments.forEach((seg) => {
+            if (!seg.key) seg.text = seg.text.replace(/#/g, "");
+          });
+          return { keys, segments };
+        });
+    },
+
+    levelMemoMatches() {
+      if (!this.levelMemoKey) return [];
+      return this.levelMemoParts.filter((part) =>
+        part.keys.includes(this.levelMemoKey)
+      );
+    },
+
+    // 听写输入长度是否已达到当前单词长度（原与音效方法同名 realCheck，
+    // 会因 Vue 初始化顺序被方法遮蔽，故改名区分）
+    isDictationReady() {
       if (
         this.studyWordList.length != 0 &&
         this.studyWordList[this.wordIndex - 1] &&
@@ -4911,11 +6291,13 @@ export default {
     },
     imgSrc() {
       let a = this.urla;
+      const word = this.studyWordList[this.wordIndex - 1];
+      if (this.itemName == "" && !word) return "";
       if (this.itemName == "")
         a =
           a.split("/api")[0] +
           "/api/raw/!PDJ/media/" +
-          this.studyWordList[this.wordIndex - 1].word.toLowerCase().trim() +
+          word.word.toLowerCase().trim() +
           ".jpg" +
           a.split("rawundefined")[1];
       else
@@ -4937,11 +6319,13 @@ export default {
     },
     audSrc() {
       let a = this.urla;
+      const word = this.studyWordList[this.wordIndex - 1];
+      if (this.itemName == "" && !word) return "";
       if (this.itemName == "")
         a =
           a.split("/api")[0] +
           "/api/raw/!PDJ/media/" +
-          this.studyWordList[this.wordIndex - 1].word.toLowerCase().trim() +
+          word.word.toLowerCase().trim() +
           ".mp3" +
           a.split("rawundefined")[1];
       else
@@ -4956,11 +6340,13 @@ export default {
 
     vidSrc() {
       let a = this.urla;
+      const word = this.studyWordList[this.wordIndex - 1];
+      if (this.itemName == "" && !word) return "";
       if (this.itemName == "")
         a =
           a.split("/api")[0] +
           "/api/raw/!PDJ/media/" +
-          this.studyWordList[this.wordIndex - 1].word.toLowerCase().trim() +
+          word.word.toLowerCase().trim() +
           ".mp4" +
           a.split("rawundefined")[1];
       else
@@ -5028,6 +6414,16 @@ export default {
         this.autoLoop,
         this.showCardSen,
         this.showExampleSenTest,
+        this.dailyNewWordCount,
+        this.disableAwareness,
+        this.readAfterRight,
+        this.readAfterWrong,
+        this.excludeLevel,
+        this.wordRangeStart,
+        this.wordRangeEnd,
+        this.wordRangeEnabled,
+        this.resetMasteryTarget,
+        this.studyLog,
       ];
     },
     mediaAvailable() {
@@ -5047,41 +6443,125 @@ export default {
         else return false;
       } else return false;
     },
+    // —— 选词链路：基础顺序词表 → 分段词表 → 各功能候选 ——
+    // 原先是方法链，每次设置变更都会在多处重复跑全表遍历，且每处都要先拼一遍
+    // 全表签名来判断缓存是否有效；改为 computed 后由 Vue 统一做依赖缓存，
+    // 一次变更只算一遍，词表设置里的复选框不再卡顿。
+    selectedBaseOrderedList() {
+      // 显式失效版本号仅用于建立响应式依赖：重置掌握程度/改分类/增删词等
+      // 操作递增它即可强制刷新（正常答题只改 user1/user2，不递增）
+      if (this.segmentCacheVersion < 0) return [];
+      if (this.wordList.length === 0) return [];
+      const list = this.wordList.filter((obj) => {
+        if (
+          this.earlyDate1.length !== 0 &&
+          this.beijingDateStrToTs(this.earlyDate1) > obj.date
+        )
+          return false;
+        if (
+          this.earlyDate2.length !== 0 &&
+          this.beijingDateStrToTs(this.earlyDate2) < obj.date
+        )
+          return false;
+        if (this.isExcludedByLevel(obj)) return false;
+        let k = false;
+        let kk = this.requireLevel.trim().split(/\s+/).filter(Boolean);
+        for (let i = 0; i < kk.length; i++) {
+          if (obj.require.trim().split(" ").includes(kk[i])) k = true;
+        }
+        // 自建/内置分类的交集 → 并集：两个都选时命中任一即可
+        const hasRequire = this.requireLevel.trim() !== "";
+        const hasFilter = this.filterLevel.split("；")[0].trim() !== "";
+        let d = false;
+        let dd = this.filterLevel
+          .split("；")[0]
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean);
+        for (let i = 0; i < dd.length; i++) {
+          if (obj.level.split("；")[0].trim().split(" ").includes(dd[i]))
+            d = true;
+        }
+        if (hasRequire && hasFilter) {
+          if (!k && !d) return false;
+        } else {
+          if (hasRequire && !k) return false;
+          if (hasFilter && !d) return false;
+        }
+        return true;
+      });
+      return this.applySequence(
+        this.applyOrder(list, this.requireLevel, this.filterLevel)
+      );
+    },
+    // 分段词表：基础词表按「单词范围」截取第 x 到 y 个
+    selectedSegmentList() {
+      return this.sliceWordRange(this.selectedBaseOrderedList);
+    },
+    // 新词学习候选：分段词表中掌握程度为 0 的单词
+    awarenessCandidates() {
+      return this.selectedSegmentList.filter((obj) => {
+        let a = 0;
+        if (!this.isUser2) a = Number(obj.user1.split(",")[0]);
+        else a = Number(obj.user2.split(",")[0]);
+        return a === 0;
+      });
+    },
+    // 旧词复习候选：分段词表内再筛到期/掌握程度/复习范围
+    reviewCandidates() {
+      const todayTimestamp = this.beijingStartOfDay();
+      return this.selectedSegmentList.filter((obj) => {
+        let a = 0;
+        if (!this.isUser2) a = Number(obj.user1.split(",")[0]);
+        else a = Number(obj.user2.split(",")[0]);
+        let c = 0;
+        if (!this.isUser2) c = Number(obj.temp3.split(",")[0]);
+        else c = Number(obj.temp3.split(",")[1]);
+        if (a >= this.maxLevel) return false;
+        let days = Number(this.testInterval.split(" ")[a]);
+        let b = 0;
+        if (!this.isUser2) b = Number(obj.user1.split(",")[2]);
+        else b = Number(obj.user2.split(",")[2]);
+        const dateZeroTimestamp = this.beijingStartOfDay(b);
+        const timeDiff = todayTimestamp - dateZeroTimestamp;
+        if (dateZeroTimestamp == todayTimestamp && c == 1) return false;
+        return (
+          timeDiff >= 24 * 60 * 60 * 1000 * days &&
+          a >= (this.disableAwareness ? 0 : 1) &&
+          a >= this.filterFam1 &&
+          a <= this.filterFam2
+        );
+      });
+    },
+    // 单词演练候选：分段词表内再筛掌握程度范围
+    practiceCandidates() {
+      return this.selectedSegmentList.filter((obj) =>
+        this.inPracticeMasteryRange(obj)
+      );
+    },
     initTList() {
       if (this.initReciter && this.wordList.length != 0) {
-        let tempL = this.getStudyWordList(1);
-        if (this.sequence1) {
-          for (let i = tempL.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [tempL[i], tempL[j]] = [tempL[j], tempL[i]];
-          }
-        }
-        if (this.sequence2) {
-          for (let i = 0; i < Math.floor(tempL.length / 2); i++) {
-            const j = tempL.length - 1 - i;
-            [tempL[i], tempL[j]] = [tempL[j], tempL[i]];
-          }
-        }
-        return tempL;
+        return this.reviewCandidates;
       } else return [];
     },
     initSList() {
       if (this.initReciter && this.wordList.length != 0) {
-        let tempL = this.getStudyWordList(2);
-        if (this.sequence1) {
-          for (let i = tempL.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [tempL[i], tempL[j]] = [tempL[j], tempL[i]];
-          }
-        }
-        if (this.sequence2) {
-          for (let i = 0; i < Math.floor(tempL.length / 2); i++) {
-            const j = tempL.length - 1 - i;
-            [tempL[i], tempL[j]] = [tempL[j], tempL[i]];
-          }
-        }
-        return tempL;
+        return this.practiceCandidates;
       } else return [];
+    },
+
+    // 当前词表中剩余新词数（掌握程度为0的单词数，受日期范围/自建分类/内置分类筛选）
+    remainNewWordCount() {
+      if (!this.initReciter || this.wordList.length === 0) return 0;
+      return this.awarenessCandidates.length;
+    },
+
+    // 分段前的当前选定词表词数（即未勾选「单词范围」时的词汇数量）
+    selectedWordCountBeforeRange() {
+      if (!this.initReciter || this.wordList.length === 0) return 0;
+      return this.selectedBaseOrderedList.filter((obj) =>
+        this.inPracticeMasteryRange(obj)
+      ).length;
     },
 
     prTempList() {
@@ -5092,12 +6572,15 @@ export default {
       else return this.$t("repeater.subTranscribe01");
     },
     canGenerate() {
+      const word = this.studyWordList[this.wordIndex - 1];
+      if (!word || !word.pronunciation || !word.phoneticSplit || !word.syllable)
+        return false;
       if (
         !(
-          this.studyWordList[this.wordIndex - 1].pronunciation.split("[")[2] &&
-          this.studyWordList[this.wordIndex - 1].phoneticSplit.includes("=") &&
-          this.studyWordList[this.wordIndex - 1].syllable != "" &&
-          !this.studyWordList[this.wordIndex - 1].syllable.split(" ")[1]
+          word.pronunciation.split("[")[2] &&
+          word.phoneticSplit.includes("=") &&
+          word.syllable != "" &&
+          !word.syllable.split(" ")[1]
         )
       )
         return false;
@@ -5115,6 +6598,16 @@ export default {
         const [letters, phoneme] = pair.split("=").map((part) => part.trim());
         return letters && phoneme !== undefined;
       });
+    },
+    // 旧词复习题型一提交答案后，展示新词学习第一步的拼读三行（音节/音素/字母）
+    showTestPhonics() {
+      return (
+        this.isTesting &&
+        this.isAnswered &&
+        this.inputByLetters &&
+        !this.showSelectT &&
+        this.canGenerate
+      );
     },
     nb() {
       return this.wordIndex;
@@ -5137,6 +6630,13 @@ export default {
         this.studyWordList.length == 0 ||
         this.studyWordList.length > this.groupNumber
       );
+    },
+    awarenessDone() {
+      if (this.disableAwareness) return true;
+      const quota = Number(this.dailyNewWordCount) || 0;
+      if (quota <= 0) return true;
+      if (this.awarenessTodayCount >= quota) return true;
+      return this.awarenessCandidates.length === 0;
     },
     inputWord() {
       if (
@@ -5185,18 +6685,47 @@ export default {
 
     batchNewList() {
       if (this.addBatchWord) {
-        const aWordSet = new Set(this.wordList.map((item) => item.word));
+        // 未指定分级时不匹配任何词，避免把整个内置词库导入
+        if (!String(this.prFilterLevel || "").trim()) return [];
+        // 与 findWord 保持一致：忽略大小写查重；seen 用于内置词库内部去重
+        const aWordSet = new Set(
+          this.wordList.map((item) => item.word && item.word.toLowerCase())
+        );
+        const seen = new Set();
         return this.dictionary.filter((item) => {
-          const hasPrimaryLevel = item.level
-            ? item.level.includes(this.prFilterLevel)
-            : false;
-          return !aWordSet.has(item.word) && hasPrimaryLevel;
+          const key = (item.word || "").toLowerCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return (
+            !aWordSet.has(key) && this.levelHasAllTags(item, this.prFilterLevel)
+          );
         });
       } else return null;
     },
 
+    // 字典中匹配所选分级、且已在总词表里的单词数（这些词不管原来有没有带该分级标签，
+    // 都不会作为"新添加"入库，所以算作"已在单词本中"）
+    batchExistingCount() {
+      if (this.addBatchWord) {
+        const byWord = new Set(
+          this.wordList.map((item) => item.word && item.word.toLowerCase())
+        );
+        const seen = new Set();
+        let count = 0;
+        for (const item of this.dictionary) {
+          if (!this.levelHasAllTags(item, this.prFilterLevel)) continue;
+          const key = (item.word || "").toLowerCase();
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          if (byWord.has(key)) count++;
+        }
+        return count;
+      } else return 0;
+    },
+
     isMobile() {
-      return window.innerWidth < 738;
+      // 读取 data 中的窗口宽度，窗口 resize 时由 handleResize 更新，保证 computed 响应
+      return this.viewportWidth < 738;
     },
 
     defaultDictation() {
@@ -5218,10 +6747,6 @@ export default {
 
     favNotUpload() {
       return this.user.username + "favNotUpload";
-    },
-
-    favFileName() {
-      return "/!PDJ/user-" + this.user.username + "/PDJ-WLSettings.txt";
     },
 
     key1() {
@@ -5269,9 +6794,22 @@ export default {
       } else return 0;
     },
 
+    // 单词范围是否无效（须满足 1 <= x < y）
+    wordRangeInvalid() {
+      const s = Number(this.wordRangeStart);
+      const e = Number(this.wordRangeEnd);
+      return !Number.isFinite(s) || !Number.isFinite(e) || s < 1 || s >= e;
+    },
+
+    // 掌握程度的合法上限：0 ~ maxLevel-1
+    resetTargetMax() {
+      const max = Number(this.maxLevel);
+      return Number.isFinite(max) && max >= 1 ? max - 1 : 0;
+    },
+
     totalSelected() {
-      if (this.initReciter)
-        return this.wordList.filter((obj) => {
+      if (this.initReciter) {
+        const list = this.wordList.filter((obj) => {
           if (
             this.earlyDate1.length !== 0 &&
             this.beijingDateStrToTs(this.earlyDate1) > obj.date
@@ -5285,14 +6823,21 @@ export default {
           let a = 0;
           if (!this.isUser2) a = Number(obj.user1.split(",")[0]);
           else a = Number(obj.user2.split(",")[0]);
-          if (a >= this.maxLevel || a < this.filterFam1 || a > this.filterFam2)
+          if (
+            a >= this.maxLevel ||
+            a < 0 ||
+            a < this.filterFam1 ||
+            a > this.filterFam2
+          )
             return false;
+          if (this.isExcludedByLevel(obj)) return false;
           let k = false;
           let kk = this.requireLevel.trim().split(/\s+/).filter(Boolean);
           for (let i = 0; i < kk.length; i++) {
             if (obj.require.trim().split(" ").includes(kk[i])) k = true;
           }
-          if (this.requireLevel.trim() != "" && !k) return false;
+          let hasRequire = this.requireLevel.trim() !== "";
+          let hasFilter = this.filterLevel.split("；")[0].trim() !== "";
           let d = false;
           let dd = this.filterLevel
             .split("；")[0]
@@ -5303,10 +6848,16 @@ export default {
             if (obj.level.split("；")[0].trim().split(" ").includes(dd[i]))
               d = true;
           }
-          if (this.filterLevel.split("；")[0].trim() != "" && !d) return false;
+          if (hasRequire && hasFilter) {
+            if (!k && !d) return false;
+          } else {
+            if (hasRequire && !k) return false;
+            if (hasFilter && !d) return false;
+          }
           return true;
         });
-      else return [];
+        return this.applyOrder(list, this.requireLevel, this.filterLevel);
+      } else return [];
     },
 
     totalBlanks() {
@@ -5421,6 +6972,7 @@ export default {
         this.showLToET = false;
         this.showQuickTest1 = false;
         this.showSelfTestT = false;
+        this.showCombineT = false;
       } else if (this.selectedValue == 2) {
         this.inputByLetters = true;
         this.showSelectT = false;
@@ -5428,6 +6980,7 @@ export default {
         this.showLToET = false;
         this.showQuickTest1 = false;
         this.showSelfTestT = false;
+        this.showCombineT = false;
       } else if (this.selectedValue == 3) {
         this.inputByLetters = false;
         this.showSelectT = true;
@@ -5435,6 +6988,7 @@ export default {
         this.showLToET = false;
         this.showQuickTest1 = false;
         this.showSelfTestT = false;
+        this.showCombineT = false;
       } else if (this.selectedValue == 4) {
         this.inputByLetters = false;
         this.showSelectT = true;
@@ -5442,6 +6996,7 @@ export default {
         this.showLToET = false;
         this.showQuickTest1 = false;
         this.showSelfTestT = false;
+        this.showCombineT = false;
       } else if (this.selectedValue == 5) {
         this.inputByLetters = false;
         this.showSelectT = false;
@@ -5449,6 +7004,7 @@ export default {
         this.showLToET = true;
         this.showQuickTest1 = false;
         this.showSelfTestT = false;
+        this.showCombineT = false;
       } else if (this.selectedValue == 6) {
         this.inputByLetters = false;
         this.showSelectT = false;
@@ -5456,6 +7012,7 @@ export default {
         this.showLToET = false;
         this.showQuickTest1 = true;
         this.showSelfTestT = false;
+        this.showCombineT = false;
       } else if (this.selectedValue == 7) {
         this.inputByLetters = false;
         this.showSelectT = true;
@@ -5463,19 +7020,45 @@ export default {
         this.showLToET = false;
         this.showQuickTest1 = false;
         this.showSelfTestT = true;
+        this.showCombineT = false;
+      } else if (this.selectedValue == 8) {
+        this.inputByLetters = true;
+        this.showSelectT = true;
+        this.showCToET = false;
+        this.showLToET = false;
+        this.showQuickTest1 = false;
+        this.showSelfTestT = false;
+        this.showCombineT = true;
       }
     },
     prTempList() {
-      if (this.prOutput) {
-        this.prWordList = this.prTempList;
-        this.prToggleSelectAll();
+      // 词表打印面板的词源：沿用"单词演练"当前正在练的词表，
+      // 省得再让用户重新筛选一遍。
+      // - 首页（initReciter=true）：用 initSList，它已经按 requireLevel / filterLevel
+      //   / earlyDate / 掌握程度 / 当前用户 等条件筛选并排序
+      // - 学习中（initReciter=false）：用 studyWordList（当前正练的那份）
+      // - 兜底：整个词表
+      if (!this.prOutput) return;
+      let src;
+      if (this.initReciter && this.initSList && this.initSList.length > 0) {
+        src = this.initSList;
+      } else if (this.studyWordList && this.studyWordList.length > 0) {
+        src = this.studyWordList;
+      } else {
+        src = this.wordList;
       }
+      // 拷贝一份，避免打印面板的乱序/逆序操作直接改动词表的顺序
+      this.prWordList = src.slice();
+      this.prToggleSelectAll();
     },
     prOutput() {
-      if (this.prOutput) {
-        this.prWordList = this.wordList;
-        this.prToggleSelectAll();
-      }
+      // 打开打印面板时触发：真正的选词逻辑交给 prTempList computed
+      // （上面那个 watcher 里处理），这里不再把 prWordList 强制塞成整表。
+      if (!this.prOutput) return;
+      // 等 prTempList computed 更新后再选
+      const src = this.prTempList;
+      this.prWordList = src.slice();
+      this.prToggleSelectAll();
     },
 
     prSelectedIndexes: {
@@ -5505,10 +7088,9 @@ export default {
     },
     showRead() {
       if (this.showRead) this.initSpeechRecognition();
-      else {
-        if (this.recognition1 && this.isRecordingTrans) {
-          this.recognition1.stop();
-        }
+      else if (this.recognition1 && this.isRecordingTrans) {
+        // stopRecognition 会先复位 isRecordingTrans，避免 onend 回调看到 true 又重启
+        this.stopRecognition();
       }
     },
 
@@ -5519,7 +7101,7 @@ export default {
             "wordReciterSettings",
             JSON.stringify(newVal)
           );
-          this.saveNow();
+          this.saveSettingsDebounced();
         }
       },
       deep: true,
@@ -5546,21 +7128,29 @@ export default {
         window.localStorage.setItem("require", this.addNewWord.require);
     },
 
-    realCheck() {
-      if (this.realCheck && this.isStudying) {
+    // 听写/默写输入达到单词长度后自动播放对错音效并朗读。
+    // 旧的 realCheck 与旧 computed 同名被遮蔽，watcher 永不触发；
+    // 改为监视改名后的 computed isDictationReady
+    isDictationReady(newVal) {
+      if (newVal && this.isStudying) {
         setTimeout(() => {
           let audioPath = "";
           if (this.isRight)
             audioPath = this.urla.split("/api/")[0] + "/static/right.mp3";
           else audioPath = this.urla.split("/api/")[0] + "/static/wrong.mp3";
           this.readFromCache(audioPath);
+          this.readWordThenDef(this.isRight);
         }, 10);
       }
     },
 
     wordList: {
-      handler(newVal, oldVal) {
-        if (oldVal.length == 0 && !this.isSetting) return;
+      handler() {
+        // 未加载完成时跳过（加载用整体替换赋值；
+        // 原先的 oldVal.length==0 判断对深度监听的原地变更同样成立，
+        // 会导致删除最后一个单词时不触发保存）
+        if (!this.wordListLoaded) return;
+        this.reconcileOrderTables();
         if (this.addBatchWord && !this.fromBuildIn) {
           if (this.batchSaveTimer) {
             clearTimeout(this.batchSaveTimer);
@@ -5579,7 +7169,12 @@ export default {
         if (this.isStudying && this.showPhonics) {
           this.setFormdata();
         } else if (this.isStudying && this.showSelect) {
-          this.clzGenerateOptions();
+          // 初记选择题作答引起的掌握程度更新不重新出题（否则会清空所选答案）
+          if (this.awarenessAnswerCommit) {
+            this.awarenessAnswerCommit = false;
+          } else {
+            this.clzGenerateOptions();
+          }
         }
       },
       deep: true,
@@ -5592,35 +7187,62 @@ export default {
 
     initTList: {
       handler(newVal) {
+        // 复习间隔输入不合法时回退为默认间隔（原先在取词方法里边取边修复），
+        // 修复后 testInterval 变化会让本监听再跑一次
+        if (
+          this.testInterval == "输入值不符合要求" ||
+          this.testInterval == "Need more numbers..."
+        ) {
+          this.testInterval = this.generateReviewIntervals(this.maxLevel);
+          return;
+        }
         if (newVal.length !== 0) {
-          setTimeout(() => {
-            this.studyWordList = newVal;
+          // 连续勾选多个选项时合并成一次重建，避免重复 initTest/重复渲染
+          if (this.initQueueTimer) clearTimeout(this.initQueueTimer);
+          this.initQueueTimer = setTimeout(() => {
+            this.initQueueTimer = null;
+            // 100ms 内用户可能已离开首页（initReciter=false）且不在复习中，
+            // 此时不要用过期的词表覆盖当前会话队列
+            if (!this.initReciter && !this.isTesting) return;
+            // 复制一份：computed 返回的候选列表会被复用，不能被会话队列改写
+            this.studyWordList = newVal.slice();
             this.initTest();
           }, 100);
         }
       },
-      deep: true,
+      // initTList 已是 computed：依赖变化时会返回新数组并触发本监听，
+      // 无需 deep 递归遍历整张词表的每个字段
       immediate: false,
     },
 
     groupNumber() {
-      this.studyWordList = this.initTList;
+      // 学习/复习进行中 initReciter=false，initTList 为空，
+      // 此时重建会把当前会话队列清空；只在首页且词表非空时重建
+      if (!this.initReciter) return;
+      const list = this.initTList;
+      if (list.length === 0) return;
+      this.studyWordList = list.slice();
       this.initTest();
     },
 
     testInterval() {
       this.testInterval = this.testInterval.trim().replace(/\s+/g, " ");
-      if (this.testInterval == "")
+      if (this.testInterval == "") {
         this.testInterval = this.generateReviewIntervals(this.maxLevel);
-      if (this.testInterval.split(" ").length < this.maxLevel)
-        this.testInterval = "Need more numbers...";
+        return;
+      }
+      const nums = this.testInterval.split(" ");
+      if (nums.length != this.maxLevel || nums[0] != "0")
+        this.testInterval = "输入值不符合要求";
     },
     maxLevel() {
       if (this.maxLevel < 1) this.maxLevel = 1;
-      if (this.testInterval == "")
+      if (this.testInterval == "") {
         this.testInterval = this.generateReviewIntervals(this.maxLevel);
-      if (this.testInterval.split(" ").length < this.maxLevel)
-        this.testInterval = "Need more numbers...";
+        return;
+      }
+      if (this.testInterval.split(" ").length != this.maxLevel)
+        this.testInterval = "输入值不符合要求";
     },
     showMedia() {
       if (this.showMedia) {
@@ -5646,10 +7268,11 @@ export default {
               : "";
           this.readPart(1);
         } else if (this.selectList[this.readCount - 1].value == "option4") {
-          this.readContent =
-            this.studyWordList[this.wordIndex - 1].wordNote != "-"
-              ? this.studyWordList[this.wordIndex - 1].wordNote
-              : "";
+          this.readContent = String(
+            this.studyWordList[this.wordIndex - 1].wordNote || ""
+          )
+            .replace(/^-$/, "")
+            .replace(/\r?\n/g, "，");
           this.readPart(1);
         } else if (this.selectList[this.readCount - 1].value == "option5") {
           this.readContent =
@@ -5800,20 +7423,26 @@ export default {
         if (this.addWord) {
           if (!this.addBatchWord) {
             const isConfirm = window.confirm(
-              "此单词已在单词表中。点击确定后，保存时此单词作为新词更新到单词本末尾；点击取消后，将对此单词进行更新，不改变在单词本中的位置和学习进度。"
+              "此单词已在词表中。点击确定后，保存时此单词位置将更新到单词表末尾；点击取消后，保存时将不改变在词表中的位置，仅更新释义等内容。"
             );
             if (!isConfirm) this.toEditWord = true;
           }
-          if (window.localStorage.getItem("require"))
-            this.addNewWord.require =
-              this.addNewWord.require +
-                " " +
-                window.localStorage.getItem("require") || "0";
+          if (window.localStorage.getItem("require")) {
+            // 合并分类并去重，避免重复的 token
+            this.addNewWord.require = this.mergeCategoryTokens(
+              this.addNewWord.require,
+              window.localStorage.getItem("require")
+            );
+          }
         }
-        if (this.insertWord)
+        if (this.insertWord) {
           alert(
-            "已在单词表中，保存后此单词将移动到当前单词之后。新插入单词是否显示在当前词表中取决于'词表筛选'和逆序、乱序等设置。"
+            "已在词表中，保存后将只更新释义等内容(学习进度与总词表位置不变)；在当前查看的分类/分级中，此单词会排列到当前单词之后。"
           );
+          // 补齐当前查看的自建分类/内置分级标签（去重、不新建分类），
+          // 使保存后该词确实属于当前分类，才会排到当前单词之后
+          this.inheritActiveTags(this.addNewWord);
+        }
         if (this.addBatchWord && !this.fromBuildIn) this.getPromise();
       } else {
         this.dictionaryWord = null;
@@ -5821,7 +7450,8 @@ export default {
         const date = Date.now();
         if (this.dictionaryWord) {
           this.addNewWord.number = this.dictionaryWord.number;
-          this.addNewWord.word = this.dictionaryWord.word;
+          // 保留用户输入的原始大小写（如 Alice 等专有名词），不采用词典中的写法
+          this.addNewWord.word = this.newWord;
           this.addNewWord.pronunciation = this.dictionaryWord.pronunciation;
           this.addNewWord.phoneticSplit = this.dictionaryWord.phoneticSplit;
           this.addNewWord.syllable = this.dictionaryWord.syllable;
@@ -5832,7 +7462,11 @@ export default {
           this.addNewWord.exampleTranslation =
             this.dictionaryWord.exampleTranslation;
           this.addNewWord.level = this.dictionaryWord.level;
-          this.addNewWord.wordNote = "";
+          // 词典中的助记法自动填入（哨兵值"-"视为未填写，填为空串便于编辑）
+          this.addNewWord.wordNote =
+            this.dictionaryWord.wordNote === "-"
+              ? ""
+              : this.dictionaryWord.wordNote;
           this.addNewWord.user1 = "0,0," + date;
           this.addNewWord.date = date;
           this.addNewWord.require =
@@ -5863,10 +7497,17 @@ export default {
     },
     TTSurl: function () {
       this.TTSurl = this.TTSurl.replaceAll(" ", "");
+      // 未填写（为空）时恢复为当前的默认值
+      if (this.TTSurl == "")
+        this.TTSurl =
+          "azure-tts:defaultkey1,eastasia,zh-CN-YunyiMultilingualNeural";
     },
 
     TTSurlO: function () {
       this.TTSurlO = this.TTSurlO.replaceAll(" ", "");
+      // 未填写（为空）时恢复为当前的默认值
+      if (this.TTSurlO == "")
+        this.TTSurlO = "azure-tts:defaultkey1,eastasia,en-US-GuyNeural";
     },
     transcribeUrl: function () {
       if (this.transcribeUrl == "") this.transcribeUrl = "defaultkey1,eastasia";
@@ -5905,7 +7546,11 @@ export default {
     },
 
     wordIndex() {
+      // 先钳制到合法范围，后续逻辑不再访问越界的 studyWordList[wordIndex-1]
+      if (this.wordIndex > this.studyWordList.length)
+        this.wordIndex = this.studyWordList.length;
       this.clzShowExampleTrans = false;
+      if (this.editWord) this.snapshotEditDraft();
       if (
         (this.isTesting && this.autoRead) ||
         (this.isStudying &&
@@ -5925,8 +7570,13 @@ export default {
       }
       this.transcriptionResult = "";
       this.dictationContent = "";
-      if (this.wordIndex > this.studyWordList.length)
-        this.wordIndex = this.studyWordList.length;
+    },
+    editWord(val) {
+      if (val) this.snapshotEditDraft();
+      else {
+        this.editWordDraft = {};
+        this.editLookupTarget = false;
+      }
     },
     readerO() {
       if (this.hasSpeechSynthesis) {
@@ -5937,6 +7587,12 @@ export default {
   },
 
   async mounted() {
+    // 登录过期时直接访问本页：路由未配置 requiresAuth。
+    // 之前依赖 updatePreview 的偶然 401 才跳登录，这里改为显式校验，提示后跳登录页。
+    if (!this.user) {
+      this.notifyLoginExpired();
+      return;
+    }
     window.addEventListener("resize", this.handleResize);
     window.addEventListener("keydown", this.key);
     this.urla = api.getDownloadURL(this.req, true);
@@ -5970,8 +7626,59 @@ export default {
     window.removeEventListener("resize", this.handleResize);
     window.removeEventListener("keydown", this.key);
     document.removeEventListener("keydown", this.handleKeyPress);
+    if (this.awarenessTimerId) {
+      clearTimeout(this.awarenessTimerId);
+      this.awarenessTimerId = null;
+    }
+    // 批量添加的防抖保存尚未触发时补存一次，避免组件销毁后丢数据
+    if (this.batchSaveTimer) {
+      clearTimeout(this.batchSaveTimer);
+      this.batchSaveTimer = null;
+      this.saveToWordListFile();
+    }
+    // 设置防抖保存尚未触发时补存一次
+    if (this.settingsSaveTimer) {
+      clearTimeout(this.settingsSaveTimer);
+      this.settingsSaveTimer = null;
+      this.saveNow();
+    }
+    if (this.initQueueTimer) {
+      clearTimeout(this.initQueueTimer);
+      this.initQueueTimer = null;
+    }
+    if (this.wordDataTimeoutTimer) {
+      clearTimeout(this.wordDataTimeoutTimer);
+      this.wordDataTimeoutTimer = null;
+    }
+    if (this.clickTimer) {
+      clearTimeout(this.clickTimer);
+      this.clickTimer = null;
+    }
     if (this.keySound) {
       this.keySound.unload();
+    }
+    // 离开页面释放语音识别与录音占用的麦克风
+    this.isRecordingTrans = false;
+    try {
+      if (this.recognition1) {
+        this.recognition1.onend = null;
+        this.recognition1.onerror = null;
+        this.recognition1.stop();
+        this.recognition1 = null;
+      }
+    } catch (e) {
+      console.warn("停止语音识别失败", e);
+    }
+    try {
+      if (this.mediaRecorder && this.mediaRecorder.state !== "inactive") {
+        this.mediaRecorder.stop();
+      }
+    } catch (e) {
+      console.warn("停止录音失败", e);
+    }
+    if (this.mediaStream) {
+      this.mediaStream.getTracks().forEach((track) => track.stop());
+      this.mediaStream = null;
     }
     this.cleanUp();
     if (this.audioContext) {
@@ -5980,19 +7687,36 @@ export default {
   },
 
   methods: {
+    // 登录状态过期提示：提示后清除登录态并跳转登录页
+    notifyLoginExpired() {
+      alert("登陆状态已过期，请重新登陆");
+      auth.logout();
+    },
     async initConfig() {
-      let PDJcontent = "";
+      // 设置随词表保存在 PDJ-WordList.txt 中，词表加载时会暂存原始 JSON；
+      // 词表尚未加载完成时回退到浏览器本地缓存
+      let PDJcontent = this.wordListSettingsRaw || "";
+      if (!PDJcontent)
+        PDJcontent = localStorage.getItem("wordReciterSettings") || "";
+      this.applySettings(PDJcontent);
+      setTimeout(() => {
+        this.settingLoaded = true;
+        if (!this.selectedValue) this.selectedValue = 3;
+      }, 300);
+      this.loadAwarenessDaily();
+    },
+
+    // 将设置 JSON 应用到各配置项（来源为词表头或浏览器本地缓存）
+    applySettings(PDJcontent) {
+      if (!PDJcontent || PDJcontent === this._appliedSettingsRaw) return;
       try {
-        let serverContent = await api.fetch("/files" + this.favFileName);
-        if (serverContent.content.split("PDJWordList::")[1])
-          PDJcontent = serverContent.content.split("PDJWordList::")[1];
-        if (PDJcontent != "")
-          window.localStorage.setItem("wordReciterSettings", PDJcontent);
-      } catch (e) {
-        PDJcontent = localStorage.getItem("wordReciterSettings");
-      } finally {
-        if (PDJcontent && PDJcontent != "") {
+        if (PDJcontent != "") {
           const arr = JSON.parse(PDJcontent);
+          // 旧版本设置数组可能缺项：仅 undefined/null 才取默认值，
+          // 保证 false/0 等合法值不被 || 覆盖，也避免 undefined 进入 .trim()
+          const pick = (val, fallback) =>
+            val === undefined || val === null ? fallback : val;
+          const pickStr = (val, fallback) => String(pick(val, fallback));
           this.interval = arr[0];
           this.isAutoNext = arr[1];
           this.autoRead = arr[2];
@@ -6010,10 +7734,10 @@ export default {
           this.typingSound = arr[14];
           this.transUrl = arr[15];
           this.translatorUrl = arr[16];
-          this.maxLevel = arr[17];
-          this.testInterval = arr[18];
-          this.filterLevel = arr[19];
-          this.requireLevel = String(arr[20]);
+          this.maxLevel = pick(arr[17], this.maxLevel);
+          this.testInterval = pickStr(arr[18], this.testInterval);
+          this.filterLevel = pickStr(arr[19], "");
+          this.requireLevel = pickStr(arr[20], "");
           this.filterFam1 = arr[21];
           this.filterFam2 = arr[22];
           this.sRange = arr[23];
@@ -6027,12 +7751,12 @@ export default {
           this.onTransO = arr[31];
           this.showLToET = arr[32];
           this.selectedValue = arr[33];
-          this.levelMemo = arr[34];
+          this.levelMemo = arr[34] || this.getDefaultLevelMemo();
           this.sequence1 = arr[35];
           this.sequence2 = arr[36];
           this.groupNumber = arr[37] || 10;
           this.isUser2 = arr[38] || false;
-          this.wrongAddToFav = arr[39] || 1;
+          this.wrongAddToFav = pick(arr[39], 1);
           this.showMedia = arr[40] || false;
           this.selectedMedia = arr[41] || 1;
           this.earlyDate1 = arr[42] || "";
@@ -6040,14 +7764,48 @@ export default {
           this.prEarlyDate1 = arr[44] || "";
           this.prEarlyDate2 = arr[45] || "";
           this.maxCount = arr[46] || 3;
-          this.autoLoop = arr[47] || true;
-          this.showCardSen = arr[48] || true;
+          this.autoLoop = pick(arr[47], true);
+          this.showCardSen = pick(arr[48], true);
           this.showExampleSenTest = arr[49] || false;
+          this.dailyNewWordCount = arr[50] != null ? Number(arr[50]) : 15;
+          this.disableAwareness = arr[51] || false;
+          this.readAfterRight = arr[52] != null ? arr[52] : false;
+          this.readAfterWrong = arr[53] != null ? arr[53] : true;
+          this.excludeLevel = String(arr[54] || "");
+          const rangeStart = Number(arr[55]);
+          const rangeEnd = Number(arr[56]);
+          this.wordRangeStart =
+            Number.isFinite(rangeStart) && rangeStart >= 1 ? rangeStart : 1;
+          this.wordRangeEnd =
+            Number.isFinite(rangeEnd) && rangeEnd > 1
+              ? rangeEnd === 10000
+                ? 99999
+                : rangeEnd
+              : 99999;
+          this.wordRangeEnabled = arr[57] === true;
+          // 重置目标值兼容旧配置：旧版本未持久化该字段（旧界面固定 0/1 两项），
+          // 缺失时按默认 0；若字段存在（数字或数字字符串）则校验后映射到对应 x
+          const resetTargetRaw = arr[58];
+          const resetTarget = Number(resetTargetRaw);
+          let maxLevelForReset = 8;
+          const maxLevelNum = Number(this.maxLevel);
+          if (Number.isFinite(maxLevelNum) && maxLevelNum >= 1)
+            maxLevelForReset = maxLevelNum;
+          this.resetMasteryTarget =
+            resetTargetRaw !== undefined &&
+            resetTargetRaw !== null &&
+            resetTargetRaw !== "" &&
+            Number.isInteger(resetTarget) &&
+            resetTarget >= 0 &&
+            resetTarget < maxLevelForReset
+              ? resetTarget
+              : 0;
+          // 学习日志（旧版本无此字段时为空）
+          this.studyLog = arr[59] != null ? String(arr[59]) : "";
+          this._appliedSettingsRaw = PDJcontent;
         }
-        setTimeout(() => {
-          this.settingLoaded = true;
-          if (this.selectedValue == 0) this.selectedValue = 3;
-        }, 300);
+      } catch (e) {
+        // 设置数据损坏时沿用默认值，不影响后续保存
       }
     },
 
@@ -6084,17 +7842,830 @@ export default {
           this.addNewWord.require = values
             .filter((v) => v !== option)
             .join(" ");
-
-        this.requireLevel = values.filter((v) => v !== option).join(" ");
       } else {
         // 否则添加它
         values.push(option);
-        this.requireLevel = values.join(" ");
         if (x == 2) this.requireLevel = values.join(" ");
         else if (x == 1) this.prRequireLevel = values.join(" ");
         else if (x == 3) this.batchRequire = values.join(" ");
         else this.addNewWord.require = values.join(" ");
       }
+    },
+
+    addFilterOption(option, x) {
+      let currentVal;
+      if (x == 2) currentVal = this.filterLevel || "";
+      else currentVal = this.prFilterLevel || "";
+      const values = currentVal.split(" ").filter((v) => v.trim() !== "");
+
+      // 如果点击的选项已存在，则移除它（实现点击切换）
+      if (values.includes(option)) {
+        const newVal = values.filter((v) => v !== option).join(" ");
+        if (x == 1) this.prFilterLevel = newVal;
+        this.filterLevel = newVal;
+      } else {
+        // 否则添加它
+        values.push(option);
+        const newVal = values.join(" ");
+        if (x == 1) this.prFilterLevel = newVal;
+        this.filterLevel = newVal;
+      }
+    },
+
+    // 内置词库批量添加面板中点击分类：仅切换 prFilterLevel，
+    // 不联动修改学习范围筛选 filterLevel（addFilterOption 会联动，故单独实现）
+    addBatchLevelOption(option) {
+      const values = String(this.prFilterLevel || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      const i = values.indexOf(option);
+      if (i !== -1) values.splice(i, 1);
+      else values.push(option);
+      this.prFilterLevel = values.join(" ");
+    },
+
+    // 排除分类 chips 点击：切换加入/移除 excludeLevel
+    addExcludeOption(option) {
+      const values = String(this.excludeLevel || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      const i = values.indexOf(option);
+      if (i !== -1) values.splice(i, 1);
+      else values.push(option);
+      this.excludeLevel = values.join(" ");
+    },
+
+    // 判断某单词是否命中任一排除分类（内置分类或自建分类任一字段出现就算）
+    isExcludedByLevel(obj) {
+      const exclude = String(this.excludeLevel || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      if (exclude.length === 0) return false;
+      const builtin = String((obj.level || "").split("；")[0] || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      const custom = String((obj.require || "").trim() || "")
+        .split(/\s+/)
+        .filter(Boolean);
+      for (const ex of exclude) {
+        if (builtin.includes(ex) || custom.includes(ex)) return true;
+      }
+      return false;
+    },
+
+    getDefaultLevelMemo() {
+      return [
+        "=========================================================",
+        "通用规则：",
+        "=========================================================",
+        "",
+        "#在非重读音节中，所有的元音字母、元音字母组合或R音节等都只有一种发音[ə]，e,i,y还可发[ɪ]。",
+        "",
+        "#单个辅音字母# #b#, #c#, #d#, #f#, #g#, #h#, #j#, #k#, #l#, #m#, #n#, #p#, #q#, #r#, #s#, #t#, #v#, #w#, #x#, #y#, #z# #发音规则：#",
+        "☑️都是字母音去掉元音部分(除了三个：h, w, y)",
+        "☑️几乎都只有一种读音。有几种读音的：c[k/s/ʃ], g[ɡ/dʒ], n[n/ŋ], s[s/z/ʃ/ʒ], x[ks/ɡz]",
+        "",
+        "#辅音字母组合# #th#, #ch#, #tch#, #sh#, #ph#, #gh#, #ds#, #ts#, #dr#, #tr#, #sc#, #ck#, #dg#, #ng#, #wh#, #gn#, #kn#, #mb#, #bt#, #mn#, #ps#, #rh#, #wr#, #qu#, #gu# #的基本发音规则：#",
+        "☑️发一个音素：th, ch/tch, sh, ph, ds, ts, dr, tr, sc, ck, dg, ng, wh, qu",
+        "☑️有一个字母不发音的：gh, gn, kn, mb, bt, mn, ps, rh, wr, gu",
+        "",
+        "#单个元音字母# #a#, #e#, #i#, #o#, #u# #的基本发音规则：#",
+        "☑️重读开音节中分别读 [eɪ] [iː] [aɪ] [əʊ] [juː]/[uː]，如：cake, be, bike, home, use",
+        "☑️重读闭音节中分别读 [æ] [e] [ɪ] [ɒ] [ʌ]/[ʊ]，如：bad, bed, bid, dog, cup",
+        "☑️非重读音节中一般读 [ə] 或 [ɪ]，如：about, item, possible, police, support",
+        "",
+        "#元音字母组合# #ai#, #ay#, #au#, #aw#, #ea#, #ee#, #ei#, #ey#, #eo#, #eu#, #ew#, #ie#, #oa#, #oe#, #oi#, #oy#, #oo#, #ou#, #ow#, #ue#, #ui#, #uy# #的基本发音规则：#",
+        "☑️重读音节中读第一个字母的大名或两字母各自的其他发音。如：rain, beef, pie, boat, cue",
+        "☑️非重读音节中一般读 [ə] 或 [ɪ]。",
+        "",
+        "#元音字母+辅音字母的组合# #al#, #ar#, #er#, #ir#, #or#, #ur#, #are#, #ere#, #ire#, #ore#, #ure#, #air#, #ear#, #eer#, #eir#, #oar#, #oor#, #our#, #ier# #的发音规则：#",
+        "☑️r音节重读时 ar[ɑː]、or[ɔː]、er/ir/ur[ɜː]，非重读都读[ə]；re音节和元音组合+r 除带 o 的发[ɔː]外，末尾多带[ə]，发[ɪə]/[eə]/[ʊə]/[aɪə]。",
+        "===================",
+        "一、单个辅音字母：",
+        "===================",
+        "",
+        "#b#",
+        "☑️[b] bat [bæt] 蝙蝠；球棒, bed [bed] 床",
+        "",
+        "#c#",
+        "☑️[k] cat [kæt] 猫, cup [kʌp] 杯子",
+        "✅[s] e / i / y 前：city [ˈsɪti] 城市, face [feɪs] 脸",
+        "✅[ʃ] ✤ 词尾，ia，ie，io前：social [ˈsəʊʃl] 社会的；社交的, precious [ˈpreʃəs] 珍贵的",
+        "",
+        "#d#",
+        "☑️[d] dog [dɒɡ] 狗, day [deɪ] 天；白天",
+        "",
+        "#f#",
+        "☑️[f] fish [fɪʃ] 鱼, five [faɪv] 五",
+        "",
+        "#g#",
+        "☑️[ɡ] go [ɡəʊ] 去, game [ɡeɪm] 游戏",
+        "✅[dʒ] e / i / y 前：giraffe [dʒəˈrɑːf] 长颈鹿, age [eɪdʒ] 年龄",
+        "",
+        "#h#",
+        "☑️[h] hat [hæt] 帽子, hot [hɒt] 热的",
+        "",
+        "#j#",
+        "☑️[dʒ] jump [dʒʌmp] 跳, jam [dʒæm] 果酱；堵塞",
+        "",
+        "#k#",
+        "☑️[k] key [kiː] 钥匙；关键, king [kɪŋ] 国王",
+        "",
+        "#l#",
+        "☑️[l] level [ˈlevl] 水平；层次, like [laɪk] 喜欢；像",
+        "* 词尾的 l 发舔上颚的字母O的音。",
+        "",
+        "#m#",
+        "☑️[m] man [mæn] 男人, mum [mʌm] 妈妈",
+        "",
+        "#n#",
+        "☑️[n] name [neɪm] 名字, net [net] 网",
+        "✅[ŋ] 在k，g前：think [θɪŋk] 想, English [ˈɪŋɡlɪʃ] 英语；英国的",
+        "",
+        "#p#",
+        "☑️[p] pen [pen] 钢笔, pig [pɪɡ] 猪",
+        "",
+        "#q#",
+        "☑️[kw] queen [kwiːn] 女王, quick [kwɪk] 快的",
+        "* q 通常与 u 连用，读 /kw/。",
+        "",
+        "#r#",
+        "☑️[r] red [red] 红色, run [rʌn] 跑",
+        "* 美音中单词中有r要读成儿化韵",
+        "",
+        "#s#",
+        "☑️[s] 词首，或清辅音[p t k f θ]后：sun [sʌn] 太阳, see [siː] 看见",
+        "☑️[z] is [ɪz] 是, rose [rəʊz] 玫瑰",
+        "✅[ʃ] ✤ 极少：sure [ʃʊə] 确定的, sugar [ˈʃʊɡə] 糖",
+        "✅[ʒ] ✤ 极少：usually [ˈjuːʒuəli] 通常, vision [ˈvɪʒən] 视力；愿景",
+        "",
+        "#t#",
+        "☑️[t] top [tɒp] 顶部, ten [ten] 十",
+        "",
+        "#v#",
+        "☑️[v] van [væn] 货车, five [faɪv] 五",
+        "",
+        "#w#",
+        "☑️[w] wet [wet] 湿的, win [wɪn] 赢",
+        "* w是半元音，有时当辅音用，有时当元音用(相当于元音字母u）。",
+        "",
+        "#x#",
+        "☑️[ks] box [bɒks] 盒子, six [sɪks] 六",
+        "✅[gz] 在重读元音前：exam [ɪɡˈzæm] 考试, exist [ɪɡˈzɪst] 存在；生存",
+        "",
+        "#y#",
+        "☑️[j] yes [jes] 是, you [juː] 你",
+        "* y是半元音，词首当辅音；非词首作元音，与 i 的发音规则相同。",
+        "* y 在词首当辅音字母用，发辅音。",
+        "",
+        "#z#",
+        "☑️[z] zoo [zuː] 动物园, zip [zɪp] 拉链",
+        "",
+        "",
+        "===================",
+        "二、单个元音字母：",
+        "===================",
+        "",
+        "#a#",
+        "☑️[eɪ] 重读开音节：cake [keɪk] 蛋糕, name [neɪm] 名字",
+        "☑️[æ] 重读闭音节：bad [bæd] 坏的, cat [kæt] 猫",
+        "☑️[ə] 弱读：around [əˈraʊnd] 周围；大约, about [əˈbaʊt] 关于；大约",
+        "☑️[ɪ] 弱读,在-age,ange中：orange [ˈɒrɪndʒ] 橙子；橙色, village [ˈvɪlɪdʒ] 村庄",
+        "✅[ɑː] s、n、f、th、ph前大多发[ɑː]：ask [ɑːsk] 问, father [ˈfɑːðə] 父亲",
+        "✅[ɒ] w 后：what [wɒt] 什么, wash [wɒʃ] 洗, want",
+        "✅[ɔː] ✤ w后, 极少：water [ˈwɔːtə] 水",
+        "✅[e] ✤ 极少：any [ˈeni] 任何, many [ˈmeni] 许多",
+        "* 除了大小名，注意在ss/st/f/n/th前、在w后的发音。",
+        "",
+        "#e#",
+        "☑️[iː] 重读开音节：she [ʃiː] 她, he [hiː] 他",
+        "☑️[e] 重读闭音节：bed [bed] 床, pen [pen] 钢笔",
+        "☑️[ə] 弱读，在l,m,n,r前：open [ˈəʊpən] 打开；开放的, problem [ˈprɒbləm] 问题",
+        "☑️[ɪ] 弱读,常见：begin [bɪˈɡɪn] 开始, before [bɪˈfɔː] 在……之前",
+        "☑️不发音 词尾魔法 e：bike [baɪk] 自行车, cake [keɪk] 蛋糕",
+        "* 基本就是大小名。",
+        "",
+        "#i#, #y#",
+        "☑️[aɪ] 重读开音节;或闭音节nd,ld,gh前：bike [baɪk] 自行车, by [baɪ] 通过；在……旁, kind [kaɪnd] 善良的；种类, light [laɪt] 光；轻的",
+        "☑️[ɪ] 重读闭音节：sit [sɪt] 坐, gym [dʒɪm] 健身房；体育馆",
+        "☑️[ə] 弱读：family [ˈfæməli] 家庭, holiday [ˈhɒlədeɪ] 假日",
+        "☑️[i] 词尾弱读y；注意发音是[i](短一)，不是[ɪ]：lovely [ˈlʌvli] 可爱的, happy [ˈhæpi] 快乐的",
+        "✅[iː] 重读开音节，特例：police [pəˈliːs] 警察, machine [məˈʃiːn] 机器",
+        "✅不发音 ✤ 特例：business [ˈbɪznəs] 生意；事务",
+        "* y是半元音，在非词首时用作元音字母，与 i 的发音规则相同。除了大小名之外还有一个特例。",
+        "",
+        "#o#",
+        "☑️[əʊ] 重读开音节; 或闭音节st、ld、ll前：go [ɡəʊ] 去, home [həʊm] 家, cold [kəʊld] 冷的, roll",
+        "☑️[ɒ] 重读闭音节：hot [hɒt] 热的, dog [dɒɡ] 狗",
+        "☑️[ə] 弱读：today [təˈdeɪ] 今天, tonight [təˈnaɪt] 今晚",
+        "☑️[ʌ] 重读开音节, m/n/v/th 前：love [lʌv] 爱, money [ˈmʌni] 钱",
+        "✅[uː] 很少：do [duː] 做, move [muːv] 移动, to [tuː] 到；向, who [huː] 谁",
+        "✅[ʊ] ✤ 极少：woman [ˈwʊmən] 女人, wolf [wʊlf] 狼",
+        "✅[ɪ] ✤ 特例, women：women [ˈwɪmɪn] 女人（复数）",
+        "✅[ʌ] ✤ w 后, 特例：one [wʌn] 一；一个, once [wʌns] 一次；曾经",
+        "* o弱读不会发[ɪ]。除了三个基本发音，记住m/n/v/th 前的即可。",
+        "",
+        "#u#",
+        "☑️[juː] 重读开音节：cute [kjuːt] 可爱的, music [ˈmjuːzɪk] 音乐",
+        "☑️[ʌ] 重读闭音节：cup [kʌp] 杯子, bus [bʌs] 公共汽车",
+        "☑️[ə] 弱读：support [səˈpɔːt] 支持, supply [səˈplaɪ] 供应",
+        "✅[ɪ] ✤ 弱读,极少：minute [ˈmɪnɪt] 分钟",
+        "☑️[uː] 重读开音节, s/l/j/r(山岭巨人)后(这些辅音后发不出[ju:]，会发[u:])：rule [ruːl] 规则, June [dʒuːn] 六月",
+        "✅[ʊ] put/push/full等，p/b/f后大部分发[ʊ]：put [pʊt] 放, pull [pʊl] 拉",
+        "✅[e] ✤ 特例：bury [ˈberi] 埋葬",
+        "* w也是半元音，但不能单独用做元音，所以未列在此处；除了大小名，还能读[uː]或[ʊ]（U是元音字母，但其字母音[ju:]不是一个元音，是辅音[j]+元音[u:]，所以也可只发元音[u:]。而[ʌ]是由[ʊ]演变而来，但有些词还保留了发[ʊ]，所以也能发[ʊ]。[uː][ʊ]也能算作字母U的大小名）。",
+        "",
+        "",
+        "===================",
+        "三、辅音字母组合：",
+        "===================",
+        "",
+        "变音（CHANGED SOUNDS）：",
+        "",
+        "* 组合后发一个新的音，不再读原来的字母音。",
+        "",
+        "#th#",
+        "✅[θ] 在两头：think [θɪŋk] 想, three [θriː] 三",
+        "✅[ð] 在中间；在代介连副冠中：this [ðɪs] 这个, mother [ˈmʌðə] 母亲",
+        "",
+        "#ch#",
+        "☑️[tʃ] chair [tʃeə] 椅子",
+        "✅[k] 少数词，s后或r前：school [skuːl] 学校, Christmas [ˈkrɪsməs] 圣诞节",
+        "✅[ʃ] ✤ 极少：chef [ʃef] 厨师",
+        "✅[dʒ] ✤ 极少：sandwich [ˈsændwɪdʒ] 三明治",
+        "",
+        "#tch#",
+        "☑️[tʃ] watch [wɒtʃ] 观看；手表, catch [kætʃ] 抓住",
+        "",
+        "#sh#",
+        "☑️[ʃ] fish [fɪʃ] 鱼, sheep [ʃiːp] 绵羊",
+        "",
+        "#ph#",
+        "☑️[f] phone [fəʊn] 电话, photo [ˈfəʊtəʊ] 照片",
+        "",
+        "#gh#",
+        "☑️[g] 词首、音节头部：ghost [ɡəʊst] 鬼；幽灵, spaghetti [spəˈɡeti] 意大利面",
+        "✅不发音 在ght, igh, eigh, 一些ough中：night [naɪt] 夜晚, high [haɪ] 高的, though [ðəʊ] 虽然；不过, through [θruː] 穿过；通过",
+        "☑️[f] 在词尾：rough [rʌf] 粗糙的；艰难的, laugh [lɑːf] 笑",
+        "",
+        "#ds#",
+        "☑️[dz] woods [wʊdz] 树林, words [wɜːdz] 单词（复数）",
+        "",
+        "#ts#",
+        "☑️[ts] its [ɪts] 它的, cats [kæts] 猫（复数）",
+        "",
+        "#dr#",
+        "☑️[dr] draw [drɔː] 画；拉, dream [driːm] 梦；做梦",
+        "",
+        "#tr#",
+        "☑️[tr] tree [triː] 树, try [traɪ] 尝试；努力",
+        "",
+        "#sc#",
+        "✅[sk] 需浊化成[sg]：scare [skeə] 惊吓；使害怕, scale [skeɪl] 规模；秤；鳞片",
+        "✅[s] e/i/y前：scene [siːn] 场景；景色, science [ˈsaɪəns] 科学",
+        "",
+        "有不发音的字母（SILENT LETTERS）：",
+        "",
+        "* 组合中有一个字母“沉默”，只读剩下的音。",
+        "",
+        "#ck#",
+        "☑️[k] duck [dʌk] 鸭子, clock [klɒk] 钟",
+        "",
+        "#dg#",
+        "☑️[dʒ] bridge [brɪdʒ] 桥, judge [dʒʌdʒ] 法官；判断",
+        "",
+        "#ng#",
+        "✅[ŋ] ng结尾：sing [sɪŋ] 唱歌, long [lɒŋ] 长的",
+        "✅[ŋg] ng在词中，后接元音：singer [ˈsɪŋə] 歌手, longer [ˈlɒŋɡə] 更长的；更久的",
+        "",
+        "#wh#",
+        "✅[w] h 不发音：what [wɒt] 什么, white [waɪt] 白色",
+        "✅[h] 后接o时, w不发音：who [huː] 谁, whole [həʊl] 整个的；全部的",
+        "",
+        "#gn#",
+        "✅[n] g 不发音：gnome [nəʊm] 土地神；小矮人, sign [saɪn] 标志；签名",
+        "",
+        "#kn#",
+        "✅[n] k 不发音：knee [niː] 膝盖, know [nəʊ] 知道",
+        "",
+        "#mb#",
+        "✅[m] b 不发音：lamb [læm] 羔羊, comb [kəʊm] 梳子",
+        "",
+        "#bt#",
+        "✅[t] b 不发音：debt [det] 债务（b 不发音）, doubt [daʊt] 怀疑（b 不发音）",
+        "",
+        "#mn#",
+        "✅[m] n 不发音：autumn [ˈɔːtəm] 秋天, column [ˈkɒləm] 柱；专栏",
+        "",
+        "#ps#",
+        "✅[s] p 不发音：psalm [sɑːm] 赞美诗；圣歌, psychology [saɪˈkɒlədʒi] 心理学",
+        "",
+        "#rh#",
+        "✅[r] h 不发音：rhyme [raɪm] 韵；押韵, rhythm [ˈrɪðəm] 节奏",
+        "",
+        "#wr#",
+        "✅[r] w 不发音：write [raɪt] 写, wrong [rɒŋ] 错误的",
+        "",
+        "特殊的（SPECIAL）：",
+        "",
+        "#qu#",
+        "☑️[kw] queen [kwiːn] 女王, quick [kwɪk] 快的",
+        "",
+        "#gu#",
+        "✅[ɡ] u 不发音：guest [ɡest] 客人, guide [ɡaɪd] 导游；引导",
+        "",
+        "===================",
+        "四、元音字母组合：",
+        "===================",
+        "",
+        "* 通用规律：重读音节中一般读第一个字母的大名或闭音节短音；非重读音节中一般读 [ə] 或 [ɪ]。",
+        "",
+        "#ai#, #ay#",
+        "☑️[eɪ] rain [reɪn] 雨, day [deɪ] 天；白天",
+        "✅[e] ✤ 极少：said [sed] 说（say 过去式）, says [sez] 说（say 第三人称单数）, again [əˈɡen] 再一次；又, against [əˈɡenst] 反对；靠着",
+        "",
+        "#au#, #aw#",
+        "☑️[ɔː] autumn [ˈɔːtəm] 秋天, saw [sɔː] 锯；看见（see 过去式）",
+        "",
+        "#au#",
+        "✅[ɑː] 美音常发为[æ]：laugh [lɑːf] 笑, aunt [ɑːnt] 姑妈；阿姨",
+        "✅[ɒ] ✤ 极少。多音节中，s前：sausage [ˈsɒsɪdʒ] 香肠, because [bɪˈkɒz] 因为",
+        "",
+        "#ea#",
+        "☑️[iː] tea [tiː] 茶, eat [iːt] 吃",
+        "✅[e] 后跟th/d/t(太后打他)：head [hed] 头, bread [bred] 面包, weather [ˈweðə] 天气",
+        "✅[eɪ] ✤ 极少：break [breɪk] 打破；休息, great [ɡreɪt] 伟大的；极好的, steak [steɪk] 牛排",
+        "✅[ɪə] ✤ 极少：idea [aɪˈdɪə] 主意；想法, theater [ˈθiːətə] 剧院；戏剧, area [ˈeəriə] 区域；面积",
+        "✅[iːə] ✤ 极少：real [rɪəl] 真实的",
+        "",
+        "#ee#",
+        "☑️[iː] see [siː] 看见, tree [triː] 树",
+        "",
+        "#ei#, #ey#",
+        "☑️[eɪ] eight [eɪt] 八, they [ðeɪ] 他们",
+        "✅[iː] ei在s/c(生菜)后：key [kiː] 钥匙；关键, receive [rɪˈsiːv] 收到",
+        "☑️[i] 词尾弱读，变[ɪ]为[i]：valley [ˈvæli] 山谷, monkey [ˈmʌŋki] 猴子",
+        "✅[aɪ] ✤ 极少：height [haɪt] 高度, either [ˈaɪðə] 两者之一；任一",
+        "",
+        "#eo#",
+        "✅[iː] ✤ 极少：people [ˈpiːpl] 人们",
+        "✅[e] ✤ 极少：leopard [ˈlepəd] 豹",
+        "✅[ɪə] ✤ 极少：theory [ˈθɪəri] 理论；学说",
+        "✅[ɪ] ✤ 极少：pigeon [ˈpɪdʒɪn] 鸽子",
+        "✅[ɪəʊ] ✤ 极少：video [ˈvɪdɪəʊ] 视频；电视",
+        "",
+        "#eu#, #ew#",
+        "☑️[juː] neutral [ˈnjuːtrəl] 中立的, new [njuː] 新的",
+        "✅[uː] ew在l/j/ch/r(辣椒炒肉)后：pseudo [ˈsjuːdəʊ] 假的；冒充的, blew [bluː] 吹（blow 过去式）",
+        "",
+        "#ew#",
+        "✅[aʊ] ✤ 极少：sew [səʊ] 缝纫",
+        "",
+        "#ie#",
+        "☑️[aɪ] 在词尾：pie [paɪ] 馅饼, tie [taɪ] 领带；系",
+        "☑️[iː] chief [tʃiːf] 首领；主要的, field [fiːld] 田野；领域",
+        "✅[e] ✤ 极少：friend [frend] 朋友",
+        "✅[aɪə] ✤ 在n/t(牛头)前：quiet [ˈkwaɪət] 安静的, diet [ˈdaɪət] 饮食；节食",
+        "",
+        "#oa#",
+        "☑️[əʊ] boat [bəʊt] 小船, coat [kəʊt] 外套",
+        "✅[ɔː] ✤ 极少：broad [brɔːd] 宽的；广泛的, abroad [əˈbrɔːd] 在国外；到国外",
+        "",
+        "#oe#",
+        "☑️[əʊ] toe [təʊ] 脚趾, goes [ɡəʊz] 去（go 的第三人称单数）",
+        "✅[uː] ✤ 极少：shoe [ʃuː] 鞋, canoe [kəˈnuː] 独木舟",
+        "✅[iː] ✤ 极少：phoenix [ˈfiːnɪks] 凤凰；不死鸟, Phoebe [ˈfiːbi] 福柏；月亮",
+        "",
+        "#oi#, #oy#",
+        "✅[ɔɪ] [ɔɪ]是oi/oy的专属音；oi/oy也是[ɔɪ]的专属字母组合：oil [ɔɪl] 油, boy [bɔɪ] 男孩",
+        "",
+        "#oo#",
+        "☑️[uː] moon [muːn] 月亮, food [fuːd] 食物",
+        "☑️[ʊ] book [bʊk] 书, good [ɡʊd] 好的",
+        "✅[ʌ] ✤ 极少：blood [blʌd] 血, flood [flʌd] 洪水",
+        "",
+        "#ou#, #ow#",
+        "✅[aʊ] [aʊ]是ou/ow的专属音：out [aʊt] 出去；外面, how [haʊ] 怎样；如何",
+        "☑️[əʊ] shoulder [ˈʃəʊldə] 肩膀, snow [snəʊ] 雪",
+        "",
+        "#ou#",
+        "☑️[ʌ] touch [tʌtʃ] 触摸, young [jʌŋ] 年轻的",
+        "☑️[uː] soup [suːp] 汤, group [ɡruːp] 组；群",
+        "✅[ʊ] oul中, l不发音：could [kʊd] 能（can 过去式）, should [ʃʊd] 应该, would [wʊd] 将会（will 过去式）",
+        "☑️[ɔː] bought [bɔːt] 买（buy 过去式）, fought [fɔːt] 打（fight 过去式）",
+        "☑️[ə] 弱读(非重读)时：famous [ˈfeɪməs] 著名的, nervous [ˈnɜːvəs] 紧张的",
+        "",
+        "#ue#",
+        "☑️[uː] blue [bluː] 蓝色, true [truː] 真实的",
+        "☑️[juː] cue [kjuː] 提示；球杆, due [djuː] 到期的；预期的",
+        "",
+        "#ui#",
+        "☑️[uː] fruit [fruːt] 水果, juice [dʒuːs] 果汁",
+        "☑️[juː] nuisance [ˈnjuːsəns] 麻烦事；讨厌的人",
+        "✅[ɪ] ✤ 少数：build [bɪld] 建造, biscuit [ˈbɪskɪt] 饼干, quilt [kwɪlt] 被子, guitar [ɡɪˈtɑː] 吉他",
+        "✅[uːɪ] ✤ 极少：fluid [ˈfluːɪd] 液体；流动的, ruin [ˈruːɪn] 毁坏；废墟",
+        "",
+        "#uy#",
+        "☑️[aɪ] buy [baɪ] 买, guy [ɡaɪ] 家伙；小伙子",
+        "",
+        "===================",
+        "五、元音+辅音字母组合：",
+        "===================",
+        "",
+        "r 音节：",
+        "",
+        "#ar#",
+        "☑️[ɑː] car [kɑː] 汽车, star [stɑː] 星星",
+        "☑️[ə] 弱读：dollar [ˈdɒlə] 美元",
+        "✅[ɔː] w后：war [wɔː] 战争, quarter [ˈkwɔːtə] 四分之一；一刻钟",
+        "",
+        "#er#",
+        "☑️[ɜː] her [hɜː] 她的；她, term [tɜːm] 学期；术语",
+        "☑️[ə] 弱读：teacher [ˈtiːtʃə] 老师, water [ˈwɔːtə] 水",
+        "",
+        "#ir#",
+        "☑️[ɜː] bird [bɜːd] 鸟, girl [ɡɜːl] 女孩",
+        "",
+        "#or#",
+        "☑️[ɔː] fork [fɔːk] 叉子, horse [hɔːs] 马",
+        "☑️[ə] 弱读：doctor [ˈdɒktə] 医生",
+        "✅[ɜː] w 后：word [wɜːd] 单词, work [wɜːk] 工作",
+        "",
+        "#ur#",
+        "☑️[ɜː] nurse [nɜːs] 护士, turn [tɜːn] 转；轮流",
+        "☑️[ə] 弱读：Saturday [ˈsætədeɪ] 星期六, surprise [səˈpraɪz] 惊讶；使惊讶",
+        "",
+        "元音组合 + r：",
+        "",
+        "#air#",
+        "☑️[eə] air [eə] 空气, hair [heə] 头发",
+        "",
+        "#ear#",
+        "☑️[ɪə] ear [ɪə] 耳朵, hear [hɪə] 听见",
+        "✅[eə] 在b/p/w(背叛我)后：bear [beə] 熊；忍受, pear [peə] 梨",
+        "✅[ɜː] 在单词开头或中间：earth [ɜːθ] 地球；泥土, learn [lɜːn] 学习",
+        "✅[ɑː] ✤ 就heart及其变形：heart [hɑːt] 心脏, hearty [ˈhɑːti] 丰盛的；真诚的",
+        "",
+        "#our#",
+        "☑️[ɔː] four [fɔː] 四, your [jɔː] 你的",
+        "☑️[aʊə] hour [ˈaʊə] 小时, our [ˈaʊə] 我们的",
+        "✅[ʊə] ✤ 极少：tour [tʊə] 旅行；观光",
+        "✅[ɜː] ✤ 极少：journey [ˈdʒɜːni] 旅程；旅行",
+        "",
+        "#eir#",
+        "☑️[eə] their [ðeə] 他们的, heir [eə] 继承人",
+        "✅[ɪə] s/w后：weird [wɪəd] 怪异的",
+        "",
+        "#eer#",
+        "☑️[ɪə] deer [dɪə] 鹿, beer [bɪə] 啤酒",
+        "",
+        "#oar#",
+        "☑️[ɔː] board [bɔːd] 板；董事会, roar [rɔː] 吼叫；咆哮",
+        "",
+        "#oor#",
+        "☑️[ɔː] door [dɔː] 门, floor [flɔː] 地板；楼层",
+        "",
+        "#ier#",
+        "☑️[ɪə] fierce [fɪəs] 凶猛的；猛烈的",
+        "",
+        "re 音节：",
+        "",
+        "#are#",
+        "☑️[eə] care [keə] 关心；照顾, dare [deə] 敢于",
+        "✅[ɑː] ✤ 单词 are 本身：are [ɑː] 是（be 动词）",
+        "",
+        "#ere#",
+        "☑️[ɪə] here [hɪə] 这里",
+        "✅[eə] th/wh后：there [ðeə] 那里, where [weə] 哪里",
+        "✅[ɜː] ✤ 极少：were [wɜː] 是（be 的过去式）",
+        "",
+        "#ire#",
+        "☑️[aɪə] fire [ˈfaɪə] 火, tired [ˈtaɪəd] 疲倦的",
+        "",
+        "#ore#",
+        "☑️[ɔː] more [mɔː] 更多",
+        "",
+        "#ure#",
+        "☑️[jʊə] pure [pjʊə] 纯的, cure [kjʊə] 治愈；治疗",
+        "✅[ʊə] ✤ 极少，s后(发不出j音)：sure [ʃʊə] 确定的",
+        "",
+        "特例：r 前后均为元音字母：",
+        "",
+        "* r 前后均为元音字母时，r 前的元音字母有时读对应的短音，有时读 re 音节中的发音，需要按单词记。",
+        "",
+        "#a#",
+        "☑️[eə] parent [ˈpeərənt] 父亲；母亲, Mary [ˈmeəri] 玛丽",
+        "☑️[æ] paragraph [ˈpærəɡrɑːf] 段落, Paris [ˈpærɪs] 巴黎",
+        "",
+        "#e#",
+        "☑️[ɪə] zero [ˈzɪərəʊ] 零, serious [ˈsɪəriəs] 严肃的；严重的",
+        "☑️[e] very [ˈveri] 非常, America [əˈmerɪkə] 美国；美洲",
+        "",
+        "#i#",
+        "☑️[aɪə] environment [ɪnˈvaɪərənmənt] 环境",
+        "☑️[ɪ] spirit [ˈspɪrɪt] 精神；心灵",
+        "",
+        "#o#",
+        "☑️[ɔː] story [ˈstɔːri] 故事, boring [ˈbɔːrɪŋ] 令人厌烦的",
+        "☑️[ɒ] forest [ˈfɒrɪst] 森林, orange [ˈɒrɪndʒ] 橙子；橙色",
+        "",
+        "#u#",
+        "☑️[jʊə] during [ˈdjʊərɪŋ] 在……期间",
+        "",
+        "元音 + l：",
+        "",
+        "#al#",
+        "✅[ɔː] 在l/k(冷库)前：ball [bɔːl] 球, talk [tɔːk] 谈话",
+        "✅[ɑː] 在m/f(麻烦)前：half [hɑːf] 一半, calm [kɑːm] 平静的",
+        "✅[ɔːl] 不在冷库和麻烦前时：also [ˈɔːlsəʊ] 也；而且, salt [sɔːlt] 盐",
+        "✅[æl] ✤ 特例：shall [ʃæl] 将；会",
+        "",
+        "===================",
+        "六、特殊结构：",
+        "===================",
+        "",
+        "其他特殊组合（EX · IND · ILD · IGH · OLD · OST · OUL）：",
+        "",
+        "#ex#",
+        "☑️[ɪks] 弱读：excuse [ɪksˈkjuːz] 原谅；借口, expensive [ɪksˈpensɪv] 昂贵的",
+        "✅[eks] 重读：excellent [ˈeksələnt] 极好的, exercise [ˈeksəsaɪz] 锻炼；练习",
+        "☑️[ɪɡz] example [ɪɡˈzɑːmpl] 例子, exact [ɪɡˈzækt] 精确的",
+        "",
+        "#ind#",
+        "☑️[aɪnd] find [faɪnd] 找到, behind [bɪˈhaɪnd] 在……后面",
+        "",
+        "#ild#",
+        "☑️[aɪld] child [tʃaɪld] 孩子, wild [waɪld] 野生的",
+        "",
+        "#igh#",
+        "☑️[aɪ] high [haɪ] 高的, light [laɪt] 光；轻的",
+        "",
+        "#old#",
+        "☑️[əʊld] told [təʊld] 告诉（tell 过去式）, cold [kəʊld] 冷的",
+        "",
+        "#ost#",
+        "☑️[əʊst] most [məʊst] 大多数, post [pəʊst] 邮政；邮寄",
+        "",
+        "常见词尾发音：",
+        "",
+        "#ture#",
+        "☑️[tʃə] picture [ˈpɪktʃə] 图画；照片, nature [ˈneɪtʃə] 自然",
+        "",
+        "#sure#",
+        "✅[ʒə] 元音后：measure [ˈmeʒə] 测量, pleasure [ˈpleʒə] 快乐",
+        "☑️[ʃə] censure [ˈsenʃə] 责难；指责",
+        "",
+        "#tion#",
+        "☑️[ʃn] station [ˈsteɪʃən] 车站, action [ˈækʃən] 行动",
+        "✅[tʃən] s 后：question [ˈkwestʃən] 问题",
+        "",
+        "#sion#",
+        "☑️[ʃən] mission [ˈmɪʃən] 任务；使命, tension [ˈtenʃən] 紧张",
+        "✅[ʒən] 元音后：vision [ˈvɪʒən] 视力；愿景, decision [dɪˈsɪʒən] 决定",
+        "",
+        "#stle#",
+        "✅[sl] t 不发音：whistle [ˈwɪsl] 口哨, castle [ˈkɑːsl] 城堡",
+        "",
+        "#sten#",
+        "✅[sən] t 不发音：listen [ˈlɪsn] 听, fasten [ˈfɑːsn] 系紧；扣牢",
+        "",
+        "#ous#",
+        "☑️[əs] 弱读：famous [ˈfeɪməs] 著名的, nervous [ˈnɜːvəs] 紧张的",
+        "",
+        "#ful#",
+        "☑️[fəl] helpful [ˈhelpfl] 有帮助的, careful [ˈkeəfl] 小心的",
+        "",
+        "#ign#",
+        "✅[aɪn] g 不发音：sign [saɪn] 标志；签名, design [dɪˈzaɪn] 设计",
+        "",
+        "#ing#",
+        "☑️[ɪŋ] 弱读：singing [ˈsɪŋɪŋ] 唱歌, playing [ˈpleɪɪŋ] 玩（现在分词）",
+        "",
+        "#ed#",
+        "✅[t] 清辅音后：worked [wɜːkt] 工作（work 过去式）",
+        "✅[d] 浊辅音、元音后：played [pleɪd] 玩（play 过去式）",
+        "☑️[ɪd] t、d 后, 弱读：wanted [ˈwɒntɪd] 想要（want 过去式）",
+        "",
+        "#ment#",
+        "☑️[mənt] movement [ˈmuːvmənt] 运动；移动, development [dɪˈveləpmənt] 发展",
+        "",
+        "#ness#",
+        "☑️[nəs] happiness [ˈhæpinəs] 幸福, kindness [ˈkaɪndnəs] 善良",
+        "",
+        "#dom#",
+        "☑️[dəm] freedom [ˈfriːdəm] 自由, kingdom [ˈkɪŋdəm] 王国",
+        "",
+        "#able#",
+        "☑️[əbəl] 弱读：comfortable [ˈkʌmftəbl] 舒适的, readable [ˈriːdəbl] 可读的",
+        "",
+        "#tial#",
+        "☑️[ʃəl] partial [ˈpɑːʃl] 部分的；偏袒的, essential [ɪˈsenʃl] 必要的",
+        "",
+        "#que#",
+        "☑️[k] unique [juˈniːk] 独特的, technique [tekˈniːk] 技术；技巧",
+        "",
+        "#gue#",
+        "✅[ɡ] u 不发音：dialogue [ˈdaɪəlɒɡ] 对话, catalogue [ˈkætəlɒɡ] 目录",
+        "",
+        "#cial#",
+        "☑️[ʃəl] special [ˈspeʃl] 特别的；特殊的, social [ˈsəʊʃl] 社会的；社交的",
+        "",
+        "#tious#, #cious#",
+        "☑️[ʃəs] cautious [ˈkɔːʃəs] 谨慎的, precious [ˈpreʃəs] 珍贵的",
+        "",
+        "#ic#",
+        "☑️[ɪk] 弱读：music [ˈmjuːzɪk] 音乐, magic [ˈmædʒɪk] 魔法；魔术",
+        "",
+        "#ive#",
+        "☑️[ɪv] 弱读：active [ˈæktɪv] 积极的；活跃的, give [ɡɪv] 给",
+        "",
+        "#ity#",
+        "☑️[əti] 弱读：ability [əˈbɪləti] 能力",
+        "",
+        "#age#",
+        "☑️[ɪdʒ] 弱读：village [ˈvɪlɪdʒ] 村庄, message [ˈmesɪdʒ] 消息；信息",
+        "",
+        "#ate#",
+        "☑️[ət] 弱读：chocolate [ˈtʃɒklət] 巧克力, private [ˈpraɪvət] 私人的；私有的",
+        "",
+        "#ible#",
+        "☑️[əbl] 弱读：possible [ˈpɒsəbl] 可能的, terrible [ˈterəbl] 可怕的；糟糕的",
+        "",
+        "#ance#, #ence#",
+        "☑️[əns] 弱读：distance [ˈdɪstəns] 距离, difference [ˈdɪfrəns] 不同；差异",
+        "",
+        "#al#",
+        "☑️[əl] 弱读：natural [ˈnætʃrəl] 自然的",
+        "",
+        "#less#",
+        "☑️[ləs] careless [ˈkeələs] 粗心的, useless [ˈjuːsləs] 无用的",
+        "",
+        "#er#, #est#",
+        "☑️[ə] 弱读：teacher [ˈtiːtʃə] 老师",
+        "☑️[ɪst] 弱读：fastest [ˈfɑːstɪst] 最快的",
+        "",
+        "#ly#",
+        "☑️[li] quickly [ˈkwɪkli] 迅速地；快地, happily [ˈhæpɪli] 高兴地；快乐地",
+        "",
+        "#ies#",
+        "☑️[ɪz] 弱读：families [ˈfæmɪliz] 家庭（复数）",
+        "",
+        "#ves#",
+        "☑️[vz] knives [naɪvz] 刀（复数）, leaves [liːvz] 叶子（复数）",
+      ].join("\n");
+    },
+
+    showMemoForLetters(letters) {
+      this.levelMemoKey = (letters || "").trim();
+      this.showLevelMemoBox = true;
+    },
+
+    openLevelMemoEditor() {
+      this.levelMemoDraft = this.levelMemo;
+      this.showLevelMemoExitConfirm = false;
+      this.showLevelMemoResetConfirm = false;
+      this.showLevelMemoEditor = true;
+    },
+
+    openLevelMemoResetConfirm() {
+      this.showLevelMemoResetConfirm = true;
+    },
+
+    confirmResetLevelMemo() {
+      this.levelMemoDraft = this.getDefaultLevelMemo();
+      // 恢复后直接保存：把默认值写入 levelMemo 触发 settingArr watcher 落盘，
+      // 无需用户再手动点「保存」按钮
+      this.saveLevelMemo();
+      this.showLevelMemoResetConfirm = false;
+    },
+
+    cancelResetLevelMemo() {
+      this.showLevelMemoResetConfirm = false;
+    },
+
+    saveLevelMemo() {
+      // 仅保存，不关闭编辑弹窗
+      this.levelMemo = this.levelMemoDraft;
+    },
+
+    closeLevelMemoEditor() {
+      // 点击「关闭」：有未保存内容时先确认是否保存
+      if (this.levelMemoDraft === this.levelMemo) {
+        this.showLevelMemoEditor = false;
+        return;
+      }
+      this.showLevelMemoExitConfirm = true;
+    },
+
+    saveLevelMemoAndClose() {
+      this.showLevelMemoExitConfirm = false;
+      this.saveLevelMemo();
+      this.showLevelMemoEditor = false;
+    },
+
+    discardLevelMemoAndClose() {
+      this.levelMemoDraft = this.levelMemo;
+      this.showLevelMemoExitConfirm = false;
+      this.showLevelMemoEditor = false;
+    },
+
+    cancelLevelMemoExit() {
+      this.showLevelMemoExitConfirm = false;
+    },
+
+    openRenameCategoryModal() {
+      this.renameCategoryTab = 1;
+      this.renameOldCategory = "";
+      this.renameNewCategory = "";
+      this.deleteCategoryName = "";
+      this.showRenameCategoryModal = true;
+    },
+
+    closeRenameCategoryModal() {
+      this.showRenameCategoryModal = false;
+    },
+
+    // 删除自建分类：仅移除单词上的该分类标记与分类顺序表，不删除任何单词
+    confirmDeleteCategory() {
+      const name = (this.deleteCategoryName || "").trim();
+      if (!name) {
+        this.closeRenameCategoryModal();
+        return;
+      }
+      const newList = this.wordList.map((word) => {
+        if (!word.require) return { ...word };
+        const parts = word.require
+          .split(" ")
+          .map((s) => s.trim())
+          .filter((s) => s !== "");
+        if (!parts.includes(name)) return { ...word };
+        return { ...word, require: parts.filter((p) => p !== name).join(" ") };
+      });
+      // 重新赋值给 wordList，触发自动存盘并自动更新可选分类
+      this.wordList = newList;
+      this.invalidateSegmentCache();
+      // 删除该分类的顺序表
+      const cats = this.wordOrderTables.categories;
+      if (Object.prototype.hasOwnProperty.call(cats, name))
+        this.$delete(cats, name);
+      // 同步移除筛选框中的该分类
+      if (this.requireLevel) {
+        const lv = this.requireLevel
+          .split(" ")
+          .map((s) => s.trim())
+          .filter((s) => s !== "");
+        this.requireLevel = lv.filter((p) => p !== name).join(" ");
+      }
+      this.closeRenameCategoryModal();
+    },
+
+    confirmRenameCategory() {
+      const oldName = (this.renameOldCategory || "").trim();
+      const newName = (this.renameNewCategory || "").trim();
+      if (!oldName || !newName || oldName === newName) {
+        this.closeRenameCategoryModal();
+        return;
+      }
+      // 将 wordList 复制到新数组，避免修改过程中触发保存
+      const newList = this.wordList.map((word) => {
+        if (word.require) {
+          const parts = word.require
+            .split(" ")
+            .map((s) => s.trim())
+            .filter((s) => s !== "");
+          const updated = parts.map((p) => (p === oldName ? newName : p));
+          return { ...word, require: updated.join(" ") };
+        }
+        return { ...word };
+      });
+      // 重新赋值给 wordList，触发自动存盘并自动更新可选分类
+      this.wordList = newList;
+      this.invalidateSegmentCache();
+      // 同步重命名顺序表中的分类 key，保持该分类内原有顺序
+      const cats = this.wordOrderTables.categories;
+      const oldOrder = cats[oldName] ? cats[oldName].slice() : [];
+      const merged = cats[newName] ? cats[newName].slice() : [];
+      for (const key of oldOrder) {
+        if (!merged.includes(key)) merged.push(key);
+      }
+      if (merged.length) this.$set(cats, newName, merged);
+      if (Object.prototype.hasOwnProperty.call(cats, oldName))
+        this.$delete(cats, oldName);
+      // 同步更新筛选框中的分类名
+      if (this.requireLevel) {
+        const lv = this.requireLevel
+          .split(" ")
+          .map((s) => s.trim())
+          .filter((s) => s !== "");
+        this.requireLevel = lv
+          .map((p) => (p === oldName ? newName : p))
+          .join(" ");
+      }
+      this.closeRenameCategoryModal();
     },
 
     async cacheMedia() {
@@ -6307,7 +8878,7 @@ export default {
               "1," + this.studyWordList[this.wordIndex - 1].temp3.split(",")[1];
             const date = Date.now();
             this.studyWordList[this.wordIndex - 1].user1 =
-              "0," +
+              (this.disableAwareness ? "0," : "1,") +
               this.studyWordList[this.wordIndex - 1].user1.split(",")[1] +
               "," +
               date;
@@ -6318,7 +8889,7 @@ export default {
               this.studyWordList[this.wordIndex - 1].temp3.split(",")[0] + ",1";
             const date = Date.now();
             this.studyWordList[this.wordIndex - 1].user2 =
-              "0," +
+              (this.disableAwareness ? "0," : "1,") +
               this.studyWordList[this.wordIndex - 1].user2.split(",")[1] +
               "," +
               date;
@@ -6343,14 +8914,22 @@ export default {
       }
     },
 
+    // 设置落盘防抖：连续修改多个选项时合并成一次写入，
+    // 避免设置面板里每点一下复选框就发一次 POST（本地缓存仍即时更新）
+    saveSettingsDebounced() {
+      if (this.settingsSaveTimer) clearTimeout(this.settingsSaveTimer);
+      this.settingsSaveTimer = setTimeout(() => {
+        this.settingsSaveTimer = null;
+        this.saveNow();
+      }, 500);
+    },
+
     async saveNow() {
-      const tempConfig = window.localStorage.getItem("wordReciterSettings");
-      const allContent = "PDJWordList::" + tempConfig;
-      try {
-        await api.post("/files" + this.favFileName, allContent, true);
-      } catch (error) {
-        return;
-      }
+      // 设置随词表一起写入 PDJ-WordList.txt，备份/还原词表时可同时恢复设置；
+      // 词表尚未加载完成时不写文件（避免用空词表覆盖服务器文件），
+      // 设置仍保留在浏览器本地缓存，待后续保存时一并写入
+      if (!this.wordListLoaded) return;
+      await this.saveToWordListFile();
     },
 
     mediaClick() {
@@ -6930,7 +9509,13 @@ export default {
       this.clzIsAnswered = true;
       if (this.isTesting) this.isAnswered = true;
       let audioPath = "";
-      if (option === this.clzCorrectAnswer) {
+      // 题型八：字母排序和选择题组合，两部分都正确才算正确
+      var combineLetterCorrect = this.showCombineT
+        ? this.currentSpelling.join("").toLowerCase() ===
+          this.studyWordList[this.wordIndex - 1].word.toLowerCase()
+        : true;
+      this.combineLetterCorrect = combineLetterCorrect;
+      if (option === this.clzCorrectAnswer && combineLetterCorrect) {
         if (this.isTesting && !this.isUser2) {
           this.isCorrect = true;
           this.tested[this.wordIndex - 1] = 0;
@@ -6979,7 +9564,7 @@ export default {
               "1," + this.studyWordList[this.wordIndex - 1].temp3.split(",")[1];
             const date = Date.now();
             this.studyWordList[this.wordIndex - 1].user1 =
-              "0," +
+              (this.disableAwareness ? "0," : "1,") +
               this.studyWordList[this.wordIndex - 1].user1.split(",")[1] +
               "," +
               date;
@@ -6998,7 +9583,7 @@ export default {
               this.studyWordList[this.wordIndex - 1].temp3.split(",")[0] + ",1";
             const date = Date.now();
             this.studyWordList[this.wordIndex - 1].user2 =
-              "0," +
+              (this.disableAwareness ? "0," : "1,") +
               this.studyWordList[this.wordIndex - 1].user2.split(",")[1] +
               "," +
               date;
@@ -7013,9 +9598,23 @@ export default {
         audioPath = this.urla.split("/api/")[0] + "/static/wrong.mp3";
         this.readFromCache(audioPath);
       }
+      this.readWordThenDef(
+        option === this.clzCorrectAnswer && combineLetterCorrect
+      );
+
+      if (this.isAwareness) {
+        this.awarenessOnSelect(
+          option === this.clzCorrectAnswer && combineLetterCorrect
+        );
+      }
     },
-    openAlert() {
-      console.log("showAlert");
+    openAlert(a, x) {
+      this.alertMessage = x;
+      this.alertVisible = true;
+    },
+
+    closeAlert() {
+      this.alertVisible = false;
     },
     clearAll() {
       const isConfirm = window.confirm(
@@ -7024,11 +9623,35 @@ export default {
           "/PDJ-WordList.txt文件，请谨慎操作。如必要，请提前备份。"
       );
       if (!isConfirm) return;
-      this.getNewWordList(0);
+      // 直接清空内存总词表：wordList 监听器会做顺序表对账并写入空内容，
+      // 同步清空本地缓存并覆盖服务器文件。
+      // 注意：不能再调用 getNewWordList(0)，因为 0 是假值，会被当作普通加载
+      // 重新从服务器拉取原词表，导致“清空”实际无效。
+      this.wordListLoaded = true;
+      this.wordOrderTables = { levels: {}, categories: {} };
+      this.wordList = [];
+      this.invalidateSegmentCache();
     },
     handleConfirm(x) {
       if (x == 1) {
-        const isConfirm = window.confirm("确定要删除当前单词吗？");
+        // 提示该词还属于多少分类/分级，避免误删其他分类中的记录
+        const cur = this.studyWordList[this.wordIndex - 1];
+        let extra = "";
+        if (cur) {
+          const cats = this.getWordCategories(cur).filter((c) => c !== "0");
+          const levels = this.getWordLevels(cur);
+          const seg = [];
+          if (cats.length) seg.push(cats.length + " 个自建分类");
+          if (levels.length) seg.push(levels.length + " 个内置分级");
+          if (seg.length)
+            extra =
+              "该词同时属于" +
+              seg.join("、") +
+              "，删除后将从这些分类/分级中一并移除。";
+        }
+        const isConfirm = window.confirm(
+          "将从一生词表中彻底删除此单词。" + extra
+        );
         if (isConfirm) {
           this.delCurrentWord();
         }
@@ -7043,65 +9666,285 @@ export default {
       }
     },
     delCurrentWord() {
-      const index = this.wordList.findIndex(
-        (item) => item === this.studyWordList[this.wordIndex - 1]
-      );
+      // 学习中的“删除”：从总词表中彻底删除该单词；
+      // 该词在所有分类/等级顺序表中的记录由 wordList 监听器的对账机制自动清理。
+      const cur = this.studyWordList[this.wordIndex - 1];
+      if (!cur) return;
+      let index = this.wordList.findIndex((item) => item === cur);
+      if (index === -1) {
+        // 防御：对象可能因去重等操作游离，按词文本查找保留的同名条目
+        const twin = this.findWord(this.wordList, cur.word);
+        if (twin) index = this.wordList.indexOf(twin);
+      }
       if (index !== -1) {
         this.wordList.splice(index, 1);
+        this.invalidateSegmentCache();
       }
-      this.studyWordList = this.getUpdate();
+      // 只从当前学习队列移除该项，保持其余词既有顺序（不重新洗牌）；
+      // 即使总词表中未找到，也从队列移除以免卡住
+      const listIndex = this.studyWordList.indexOf(cur);
+      if (listIndex !== -1) this.studyWordList.splice(listIndex, 1);
+      if (this.wordIndex > this.studyWordList.length)
+        this.wordIndex = this.studyWordList.length || 1;
     },
-    getUpdate() {
-      let tempL = this.getStudyWordList(2, 1);
-      if (this.sequence1) {
-        for (let i = tempL.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [tempL[i], tempL[j]] = [tempL[j], tempL[i]];
-        }
+
+    // 编辑弹窗打开或切换单词时，把当前单词的可编辑字段快照到草稿
+    snapshotEditDraft() {
+      const cur = this.studyWordList[this.wordIndex - 1];
+      if (!cur) {
+        this.editWordDraft = {};
+        return;
       }
-      if (this.sequence2) {
-        for (let i = 0; i < Math.floor(tempL.length / 2); i++) {
-          const j = tempL.length - 1 - i;
-          [tempL[i], tempL[j]] = [tempL[j], tempL[i]];
-        }
+      this.editWordDraft = {
+        word: cur.word,
+        partOfSpeech: cur.partOfSpeech,
+        pronunciation: cur.pronunciation,
+        syllable: cur.syllable,
+        phoneticSplit: cur.phoneticSplit,
+        wordNote: cur.wordNote,
+        roots: cur.roots,
+        collocation: cur.collocation,
+        exampleSentence: cur.exampleSentence,
+        exampleTranslation: cur.exampleTranslation,
+        number: cur.number,
+        level: cur.level,
+        require: cur.require,
+      };
+    },
+
+    // 编辑单词时失焦/回车：按总词表→内置词典→联网查询的顺序填充草稿字段
+    lookupEditWord() {
+      const cur = this.studyWordList[this.wordIndex - 1];
+      if (!cur) return;
+      const text = String(this.editWordDraft.word || "").trim();
+      if (!text || text === cur.word) return; // 未改动
+      // 1) 总词表
+      const found = this.findWord(this.wordList, text);
+      if (found && found !== cur) {
+        const d = this.editWordDraft;
+        d.partOfSpeech = found.partOfSpeech;
+        d.pronunciation = found.pronunciation;
+        d.syllable = found.syllable;
+        d.phoneticSplit = found.phoneticSplit;
+        d.wordNote = found.wordNote;
+        d.roots = found.roots;
+        d.collocation = found.collocation;
+        d.exampleSentence = found.exampleSentence;
+        d.exampleTranslation = found.exampleTranslation;
+        d.number = found.number;
+        const mergedLevel = this.mergeCategoryTokens(d.level, found.level);
+        d.level = mergedLevel === "0" ? "" : mergedLevel;
+        d.require = this.mergeCategoryTokens(d.require, found.require);
+        return;
       }
-      return tempL;
+      // 2) 内置词典
+      const dic = this.findWord(this.dictionary, text);
+      if (dic) {
+        const d = this.editWordDraft;
+        d.partOfSpeech = dic.partOfSpeech;
+        d.pronunciation = dic.pronunciation;
+        d.syllable = dic.syllable;
+        d.phoneticSplit = dic.phoneticSplit;
+        d.wordNote = dic.wordNote === "-" ? "" : dic.wordNote;
+        d.roots = dic.roots;
+        d.collocation = dic.collocation;
+        d.exampleSentence = dic.exampleSentence;
+        d.exampleTranslation = dic.exampleTranslation;
+        d.number = dic.number;
+        const mergedLevel = this.mergeCategoryTokens(d.level, dic.level);
+        d.level = mergedLevel === "0" ? "" : mergedLevel;
+        return;
+      }
+      // 3) 联网查询
+      this.editLookupTarget = true;
+      this.newWord = text;
+      if (this.translatorUrl.includes("zure-translator")) this.azureTranslate();
+      else this.aliTranslate(2);
+      // 翻译函数已同步捕获 newWord，恢复以免影响添加弹窗
+      this.$nextTick(() => {
+        if (this.editWord) this.newWord = "";
+      });
+    },
+
+    // 联网查询结果回填到编辑草稿（清空已有字段，避免旧单词内容残留）
+    fillEditDraftFromOnline(text) {
+      const d = this.editWordDraft;
+      d.word = this.newWord || d.word;
+      d.partOfSpeech = text;
+      d.pronunciation = "";
+      d.phoneticSplit = "";
+      d.syllable = "";
+      d.roots = "";
+      d.collocation = "";
+      d.exampleSentence = "";
+      d.exampleTranslation = "";
+      d.number = 20002;
+      d.wordNote = "";
+      d.level = "";
+    },
+
+    // 保存：处理改名（含冲突合并）与原地修改
+    saveEditWord() {
+      this.editLookupTarget = false;
+      const cur = this.studyWordList[this.wordIndex - 1];
+      if (!cur || !this.editWordDraft) {
+        this.editWord = false;
+        return;
+      }
+      const d = this.editWordDraft;
+      const newText = (d.word || "").trim();
+      const oldText = cur.word;
+
+      // 未修改单词本体：原地更新其他字段
+      if (!newText || newText === oldText) {
+        cur.partOfSpeech = d.partOfSpeech;
+        cur.pronunciation = d.pronunciation;
+        cur.syllable = d.syllable;
+        cur.phoneticSplit = d.phoneticSplit;
+        cur.wordNote = d.wordNote;
+        cur.roots = d.roots;
+        cur.collocation = d.collocation;
+        cur.exampleSentence = d.exampleSentence;
+        cur.exampleTranslation = d.exampleTranslation;
+        cur.number = d.number;
+        cur.level = String(d.level || "").trim();
+        cur.require = this.mergeCategoryTokens(d.require, "");
+        this.editWord = false;
+        return;
+      }
+
+      // 查找同名冲突（忽略大小写，排除自身）
+      const conflict = this.wordList.find(
+        (item) =>
+          item !== cur &&
+          item.word &&
+          item.word.toLowerCase() === newText.toLowerCase()
+      );
+
+      if (conflict) {
+        // 冲突合并：用冲突词 B 替代当前位置
+        const B = conflict;
+        const oldBKey = B.word; // B 的旧 key
+        // 更新 B 的字段：取并集
+        B.word = newText;
+        if (d.partOfSpeech) B.partOfSpeech = d.partOfSpeech;
+        if (d.pronunciation) B.pronunciation = d.pronunciation;
+        if (d.syllable) B.syllable = d.syllable;
+        if (d.phoneticSplit) B.phoneticSplit = d.phoneticSplit;
+        if (d.wordNote) B.wordNote = d.wordNote;
+        if (d.roots) B.roots = d.roots;
+        if (d.collocation) B.collocation = d.collocation;
+        if (d.exampleSentence) B.exampleSentence = d.exampleSentence;
+        if (d.exampleTranslation) B.exampleTranslation = d.exampleTranslation;
+        if (d.number) B.number = d.number;
+        const mergedLevel = this.mergeCategoryTokens(B.level, d.level);
+        B.level = mergedLevel === "0" ? "" : mergedLevel;
+        B.require = this.mergeCategoryTokens(B.require, d.require);
+        // 收藏并集
+        const favOf = (s) => String(s || "").split(",")[1] || "0";
+        const withFav = (s, fav) => {
+          const parts = String(s || "0,0," + Date.now()).split(",");
+          parts[1] = fav;
+          return parts.join(",");
+        };
+        if (favOf(cur.user1) !== "0" && favOf(B.user1) === "0")
+          B.user1 = withFav(B.user1, favOf(cur.user1));
+        if (favOf(cur.user2) !== "0" && favOf(B.user2) === "0")
+          B.user2 = withFav(B.user2, favOf(cur.user2));
+        // 总词表：删除 B 旧位置，再把 B 放到 A 的位置
+        const idxB = this.wordList.indexOf(B);
+        if (idxB !== -1) this.wordList.splice(idxB, 1);
+        const idxA = this.wordList.indexOf(cur);
+        if (idxA !== -1) this.wordList.splice(idxA, 1, B);
+        else this.wordList.push(B);
+        // 顺序表：先删 B 旧 key，再用新文本替换 A 的 key（保留位置）
+        const replaceInTable = (table) => {
+          for (const name of Object.keys(table)) {
+            const arr = table[name];
+            let iB = arr.indexOf(oldBKey);
+            const posB = iB; // 记录 B 的旧位置（用于无 A 时回插）
+            if (iB !== -1) arr.splice(iB, 1);
+            const iA = arr.indexOf(oldText);
+            if (iA !== -1) arr.splice(iA, 1, newText);
+            else if (posB !== -1 && posB <= arr.length)
+              arr.splice(posB, 0, newText);
+          }
+        };
+        replaceInTable(this.wordOrderTables.levels);
+        replaceInTable(this.wordOrderTables.categories);
+        // studyWordList：把当前位置换成 B，并移除 B 的其他出现
+        let posA = this.studyWordList.indexOf(cur);
+        if (posA !== -1) this.studyWordList.splice(posA, 1, B);
+        for (let i = this.studyWordList.length - 1; i >= 0; i--) {
+          if (this.studyWordList[i] === B && i !== posA) {
+            this.studyWordList.splice(i, 1);
+            if (i < posA) posA--;
+          }
+        }
+        if (posA !== -1) this.wordIndex = posA + 1;
+        this.editWord = false;
+        return;
+      }
+
+      // 无冲突：原地改名，保留学习进度
+      cur.word = newText;
+      cur.partOfSpeech = d.partOfSpeech;
+      cur.pronunciation = d.pronunciation;
+      cur.syllable = d.syllable;
+      cur.phoneticSplit = d.phoneticSplit;
+      cur.wordNote = d.wordNote;
+      cur.roots = d.roots;
+      cur.collocation = d.collocation;
+      cur.exampleSentence = d.exampleSentence;
+      cur.exampleTranslation = d.exampleTranslation;
+      cur.number = d.number;
+      cur.level = String(d.level || "").trim();
+      cur.require = this.mergeCategoryTokens(d.require, "");
+      this.renameOrderKey(oldText, newText);
+      this.editWord = false;
+    },
+
+    // 取消：丢弃草稿，不写回
+    cancelEditWord() {
+      this.editLookupTarget = false;
+      this.editWord = false;
     },
 
     readTestWord() {
       this.cleanUp();
       if (
-        (this.isTesting &&
+        !this.inputByLetters &&
+        ((this.isTesting &&
           !this.isAnswered &&
           !this.showSelectT &&
           !this.showLToET &&
           !this.showQuickTest1) ||
-        (this.isTesting &&
-          !this.isAnswered &&
-          this.showSelectT &&
-          this.showCToET) ||
-        (this.isTesting &&
-          this.isAnswered &&
-          this.showSelectT &&
-          !this.showCToET) ||
-        (this.isStudying &&
-          !this.showNewWordList &&
-          !this.clzIsAnswered &&
-          this.showSelect &&
-          this.showCToE) ||
-        (this.isStudying &&
-          !this.showNewWordList &&
-          this.clzIsAnswered &&
-          this.showSelect &&
-          !this.showCToE) ||
-        (this.isStudying &&
-          !this.showNewWordList &&
-          this.isDicTest &&
-          (((this.showDic || this.showRead) && !this.realCheck) ||
-            this.showGeneral ||
-            this.showPhonics ||
-            (this.showSpell && !this.isCorrect) ||
-            (this.showCloze && !this.isClozeRight)))
+          (this.isTesting &&
+            !this.isAnswered &&
+            this.showSelectT &&
+            this.showCToET) ||
+          (this.isTesting &&
+            this.isAnswered &&
+            this.showSelectT &&
+            !this.showCToET) ||
+          (this.isStudying &&
+            !this.showNewWordList &&
+            !this.clzIsAnswered &&
+            this.showSelect &&
+            this.showCToE) ||
+          (this.isStudying &&
+            !this.showNewWordList &&
+            this.clzIsAnswered &&
+            this.showSelect &&
+            !this.showCToE) ||
+          (this.isStudying &&
+            !this.showNewWordList &&
+            this.isDicTest &&
+            (((this.showDic || this.showRead) && !this.isDictationReady) ||
+              this.showGeneral ||
+              this.showPhonics ||
+              (this.showSpell && !this.isCorrect) ||
+              (this.showCloze && !this.isClozeRight))))
       ) {
         this.readContent = this.studyWordList[this.wordIndex - 1].partOfSpeech
           ? this.studyWordList[this.wordIndex - 1].partOfSpeech
@@ -7119,7 +9962,9 @@ export default {
       else if (x == 2) this.shuffleList(3);
     },
     generateReviewIntervals(times) {
-      const baseIntervals = [1, 2, 4, 7, 12, 20, 32, 50, 77, 117];
+      const baseIntervals = [
+        0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048,
+      ];
       const targetIntervals =
         times <= baseIntervals.length
           ? baseIntervals.slice(0, times)
@@ -7129,16 +9974,16 @@ export default {
 
     toFavList() {
       if (!this.showFav) {
-        this.testAllList = this.studyWordList;
         const tempList = this.getFavWordList();
         if (tempList.length == 0) {
           alert("单词收藏列表为空！请添加单词收藏后再试！");
           return;
-        } else {
-          this.studyWordList = tempList;
-          this.tempIndex = this.wordIndex;
-          this.wordIndex = 1;
         }
+        // 仅在收藏非空时备份原学习全集，避免空收藏覆盖 testAllList
+        this.testAllList = this.studyWordList;
+        this.studyWordList = tempList;
+        this.tempIndex = this.wordIndex;
+        this.wordIndex = 1;
       } else {
         this.studyWordList = this.testAllList;
         this.wordIndex = this.tempIndex;
@@ -7171,8 +10016,15 @@ export default {
       this.testLength = this.studyWordList.length;
       this.testAllList = this.studyWordList;
       this.testRound = 1;
-      this.studyWordList = this.studyWordList.slice(0, this.groupNumber);
+      // 分组单词数钳制为≥1的整数（清空输入或手输负数时避免空组/丢词）
+      const gn = parseInt(this.groupNumber, 10);
+      const safeGn = Number.isInteger(gn) && gn >= 1 ? gn : 1;
+      this.studyWordList = this.studyWordList.slice(0, safeGn);
+      // 每组按单词演练的词表顺序依次选取，组内随机打乱出题
       this.toShuffle(1);
+      // 队列被替换后索引必须回到首词，否则会按旧索引取到 undefined；
+      // 空队列没有首词，保持原索引，避免 wordIndex 监听器访问空数组
+      if (this.studyWordList.length > 0) this.wordIndex = 1;
     },
 
     playAll() {
@@ -7199,9 +10051,13 @@ export default {
     },
     handleRemove(index) {
       if (this.selectList.length > 1) {
-        this.selectList[index].isRemoving = true;
+        // 捕获词条对象，延迟删除时按对象重新定位，避免列表变化后按旧索引删错
+        const item = this.selectList[index];
+        if (!item) return;
+        item.isRemoving = true;
         setTimeout(() => {
-          this.selectList.splice(index, 1);
+          const currentIndex = this.selectList.indexOf(item);
+          if (currentIndex !== -1) this.selectList.splice(currentIndex, 1);
         }, 300);
       } else {
         this.selectList[index].value = "";
@@ -7222,6 +10078,14 @@ export default {
       this.tested[index] = 1;
       this.click();
     },
+    getUkPhonetic(word) {
+      // pronunciation 形如 "[英音] [美音]"，取第一个方括号内的英音
+      if (!word || !word.pronunciation) return "";
+      const parts = String(word.pronunciation).split("[");
+      if (parts.length < 2) return "";
+      const uk = parts[1].split("]")[0].trim();
+      return uk ? `[${uk}]` : "";
+    },
     testPhonics() {
       this.switchShow();
       this.setFormdata();
@@ -7238,6 +10102,10 @@ export default {
       this.checkCorrectness();
     },
     setFormdata() {
+      this.preparePhonicsData();
+      this.showPhonics = true;
+    },
+    preparePhonicsData() {
       this.formData.word = this.studyWordList[this.wordIndex - 1].word.trim();
       this.formData.partOfSpeech =
         this.studyWordList[this.wordIndex - 1].partOfSpeech.trim();
@@ -7263,7 +10131,15 @@ export default {
           this.studyWordList[this.wordIndex - 1].syllable;
       }
       this.generatePhonicsCard();
-      this.showPhonics = true;
+    },
+    practicePhonics() {
+      this.preparePhonicsData();
+      this.showPhonicsModal = true;
+    },
+    closePhonicsModal() {
+      this.showPhonicsModal = false;
+      this.highlightedIndex = null;
+      this.showLevelMemoBox = false;
     },
     generatePhonicsCard() {
       this.wordData.syllables = [];
@@ -7538,6 +10414,8 @@ export default {
     },
 
     checkAnswser() {
+      // 同一个词只判一次，防止回车连按或重复触发造成重复计数
+      if (this.isAnswered) return;
       this.cleanUp();
       let audioPath = null;
       let resultStr = "";
@@ -7548,12 +10426,19 @@ export default {
         resultStr = this.currentSpelling.join("");
       const date = Date.now();
       if (
-        (this.showSpell && this.isStudying) ||
+        (this.showSpell &&
+          this.isStudying &&
+          resultStr.trim().toLowerCase() ==
+            this.studyWordList[this.wordIndex - 1].word.toLowerCase()) ||
         (this.inputByLetters &&
           this.isTesting &&
           resultStr.trim().toLowerCase() ==
             this.studyWordList[this.wordIndex - 1].word.toLowerCase()) ||
-        (!this.showSpell && this.isStudying) ||
+        (!this.showSpell &&
+          this.isStudying &&
+          (this.showCloze
+            ? this.isClozeRight
+            : this.isDictationReady && this.isRight)) ||
         (!this.inputByLetters &&
           this.isTesting &&
           this.answerWord.trim().toLowerCase() ==
@@ -7602,7 +10487,7 @@ export default {
             this.studyWordList[this.wordIndex - 1].temp3 =
               "1," + this.studyWordList[this.wordIndex - 1].temp3.split(",")[1];
             this.studyWordList[this.wordIndex - 1].user1 =
-              "0," +
+              (this.disableAwareness ? "0," : "1,") +
               this.studyWordList[this.wordIndex - 1].user1.split(",")[1] +
               "," +
               date;
@@ -7618,7 +10503,7 @@ export default {
             this.studyWordList[this.wordIndex - 1].temp3 =
               this.studyWordList[this.wordIndex - 1].temp3.split(",")[0] + ",1";
             this.studyWordList[this.wordIndex - 1].user2 =
-              "0," +
+              (this.disableAwareness ? "0," : "1,") +
               this.studyWordList[this.wordIndex - 1].user2.split(",")[1] +
               "," +
               date;
@@ -7632,14 +10517,21 @@ export default {
         }
         audioPath = this.urla.split("/api/")[0] + "/static/wrong.mp3";
       }
+      // 题型一（字母排序拼单词）：提交后准备拼读数据，供音节/音素/字母三行展示
+      if (this.isTesting && this.inputByLetters && !this.showSelectT) {
+        this.preparePhonicsData();
+      }
       this.isAnswered = true;
       this.readFromCache(audioPath);
+      this.readWordThenDef(this.isCorrect);
     },
 
     switchShow() {
       this.cleanUp();
       this.showPhonics = false;
       this.showGeneral = false;
+      // 每次切换面板都恢复默认正面，避免初识流程置真的 showAll 影响后续卡片
+      this.showAll = false;
       this.editWord = false;
       this.showSpell = false;
       this.showCloze = false;
@@ -7659,17 +10551,130 @@ export default {
       }, 100);
     },
 
+    // 对错音效播放后：1秒后朗读单词，单词读完再等0.5秒朗读释义；期间锁定全屏点击
+    // 仅旧词复习(isTesting)受"答对/答错后朗读"设置控制；新词学习、演练场等保持原逻辑
+    readWordThenDef(correct) {
+      if (
+        this.isTesting &&
+        !(correct ? this.readAfterRight : this.readAfterWrong)
+      )
+        return;
+      this.answerLocked = true;
+      if (this.timeOutId5) clearTimeout(this.timeOutId5);
+      if (this.timeOutId6) clearTimeout(this.timeOutId6);
+      if (this.timeOutId7) clearTimeout(this.timeOutId7);
+      this.removeWordEndHooks();
+      this.removeDefEndHooks();
+      // 兜底：6秒后无论朗读是否结束都解除锁定
+      this.timeOutId7 = setTimeout(() => {
+        this.unlockAnswer();
+      }, 6000);
+      this.timeOutId5 = setTimeout(() => {
+        if (!this.studyWordList[this.wordIndex - 1]) return;
+        const idx = this.wordIndex;
+        this.readContent = this.studyWordList[idx - 1].word;
+        this.readPart(0);
+        this.hookWordEnd(idx);
+      }, 1000);
+    },
+
+    // 监听单词朗读结束（音频元素 / 系统TTS两条路径），结束后0.5秒朗读释义
+    hookWordEnd(idx) {
+      let done = false;
+      const trigger = () => {
+        // 已触发或已切换单词时不再朗读释义
+        if (done || this.wordIndex !== idx) return;
+        done = true;
+        this.removeWordEndHooks();
+        if (this.timeOutId6) clearTimeout(this.timeOutId6);
+        this.timeOutId6 = setTimeout(() => {
+          const obj = this.studyWordList[this.wordIndex - 1];
+          if (!obj) return;
+          this.readContent = obj.partOfSpeech ? obj.partOfSpeech : "empty";
+          this.hookDefEnd();
+          this.readPart(1);
+        }, 500);
+      };
+      // 音频开始播放后再挂ended，避免上一个对错音效自然结束时误触发
+      this._onWordPlayStart = () => {
+        this.audio.removeEventListener("play", this._onWordPlayStart);
+        this.audio.addEventListener("ended", this._onWordPlayEnd);
+      };
+      this._onWordPlayEnd = trigger;
+      this.audio.addEventListener("play", this._onWordPlayStart);
+      // 系统TTS路径（缓存未命中时经utterThis朗读）
+      if (this.utterThis) {
+        this._boundUtterEnd = trigger;
+        this.utterThis.onend = trigger;
+      }
+    },
+
+    removeWordEndHooks() {
+      if (this.audio) {
+        if (this._onWordPlayStart)
+          this.audio.removeEventListener("play", this._onWordPlayStart);
+        if (this._onWordPlayEnd)
+          this.audio.removeEventListener("ended", this._onWordPlayEnd);
+      }
+      if (this.utterThis && this.utterThis.onend === this._boundUtterEnd) {
+        this.utterThis.onend = null;
+      }
+      this._onWordPlayStart = null;
+      this._onWordPlayEnd = null;
+      this._boundUtterEnd = null;
+    },
+
+    // 监听释义朗读结束（音频元素 / 系统TTS），结束后解除按钮锁定
+    hookDefEnd() {
+      let done = false;
+      const unlock = () => {
+        if (done) return;
+        done = true;
+        this.removeDefEndHooks();
+        this.unlockAnswer();
+      };
+      // 此时单词音频已结束，直接挂ended即可
+      this._onDefAudioEnd = unlock;
+      if (this.audio) this.audio.addEventListener("ended", this._onDefAudioEnd);
+      if (this.utterThis) {
+        this._boundDefEnd = unlock;
+        this.utterThis.onend = unlock;
+      }
+    },
+
+    removeDefEndHooks() {
+      if (this.audio && this._onDefAudioEnd)
+        this.audio.removeEventListener("ended", this._onDefAudioEnd);
+      if (this.utterThis && this.utterThis.onend === this._boundDefEnd)
+        this.utterThis.onend = null;
+      this._onDefAudioEnd = null;
+      this._boundDefEnd = null;
+    },
+
+    unlockAnswer() {
+      this.answerLocked = false;
+      if (this.timeOutId7) clearTimeout(this.timeOutId7);
+      this.removeDefEndHooks();
+    },
+
     readPart(x) {
       if (x == 1)
         this.readContent = this.readContent.replace(/\[[\s\S]*?\]/g, "");
       if (this.isSystemTTS !== "Yes") {
         let vmm = this;
-        if (x == 0) this.ttsName = this.TTSurlO + this.readContent;
-        else this.ttsName = this.TTSurl + this.readContent;
+        const ttsName =
+          x == 0
+            ? this.TTSurlO + this.readContent
+            : this.TTSurl + this.readContent;
         localforage
-          .getItem(this.ttsName)
+          .getItem(ttsName)
           .then(function (value) {
-            vmm.audio.src = URL.createObjectURL(value);
+            const blob = value && value.ttsBlob;
+            if (!(blob instanceof Blob)) {
+              vmm.readNow(x);
+              return;
+            }
+            vmm.audio.src = URL.createObjectURL(blob);
             vmm.audio.playbackRate = vmm.speedOfOrigin;
             vmm.audio.play();
             if (vmm.readCount != 0)
@@ -7707,39 +10712,17 @@ export default {
     },
 
     prGetStudyWordList() {
-      return this.wordList.filter((obj) => {
-        if (
-          this.prEarlyDate1.length !== 0 &&
-          this.beijingDateStrToTs(this.prEarlyDate1) > obj.date
-        )
-          return false;
-        if (
-          this.prEarlyDate2.length !== 0 &&
-          this.beijingDateStrToTs(this.prEarlyDate2) < obj.date
-        )
-          return false;
-        let k = false;
-        let kk = this.prRequireLevel.trim().split(/\s+/).filter(Boolean);
-        for (let i = 0; i < kk.length; i++) {
-          if (obj.require.trim().split(" ").includes(kk[i])) k = true;
-        }
-        if (this.prRequireLevel.trim() != "" && !k) return false;
-        let a = 0;
-        if (!this.isUser2) a = Number(obj.user1.split(",")[0]);
-        else a = Number(obj.user2.split(",")[0]);
-        let d = false;
-        let dd = this.prFilterLevel
-          .split("；")[0]
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean);
-        for (let i = 0; i < dd.length; i++) {
-          if (obj.level.split("；")[0].trim().split(" ").includes(dd[i]))
-            d = true;
-        }
-        if (this.prFilterLevel.split("；")[0].trim() != "" && !d) return false;
-        return a >= this.prFilterFam1 && a <= this.prFilterFam2;
-      });
+      // 词表打印 / 打印面板的词源沿用"单词演练"当前正在练的词表：
+      // - 首页：initSList（已按分类/日期/掌握程度/当前用户筛选）
+      // - 学习中：studyWordList（当前正练的）
+      // - 兜底：整个词表
+      if (this.initReciter && this.initSList && this.initSList.length > 0) {
+        return this.initSList.slice();
+      }
+      if (this.studyWordList && this.studyWordList.length > 0) {
+        return this.studyWordList.slice();
+      }
+      return this.wordList.slice();
     },
 
     getFavWordList() {
@@ -7750,10 +10733,9 @@ export default {
       });
     },
 
-    getStudyWordList(x, y) {
-      if (y !== 1) {
-        this.wordIndex = 1;
-      }
+    // 取词列表：索引复位改由调用方负责（不再在 computed 求值过程中写响应式数据，
+    // 避免每次求值都多排一次渲染）
+    getStudyWordList(x) {
       return this.getStudyWordList1(x);
     },
 
@@ -7768,169 +10750,113 @@ export default {
       return Date.UTC(y, m - 1, d) - 8 * 60 * 60 * 1000;
     },
 
-    getStudyWordList1(x) {
-      const todayTimestamp = this.beijingStartOfDay();
-      if (this.testInterval == "Need more numbers...")
-        this.testInterval = this.generateReviewIntervals(this.maxLevel);
-      if (x == 1) {
-        return this.wordList.filter((obj) => {
-          if (
-            this.earlyDate1.length !== 0 &&
-            this.beijingDateStrToTs(this.earlyDate1) > obj.date
-          )
-            return false;
-          if (
-            this.earlyDate2.length !== 0 &&
-            this.beijingDateStrToTs(this.earlyDate2) < obj.date
-          )
-            return false;
-          let a = 0;
-          if (!this.isUser2) a = Number(obj.user1.split(",")[0]);
-          else a = Number(obj.user2.split(",")[0]);
-          let c = 0;
-          if (!this.isUser2) c = Number(obj.temp3.split(",")[0]);
-          else c = Number(obj.temp3.split(",")[1]);
-          if (a >= this.maxLevel) return false;
-          let k = false;
-          let kk = this.requireLevel.trim().split(/\s+/).filter(Boolean);
-          for (let i = 0; i < kk.length; i++) {
-            if (obj.require.trim().split(" ").includes(kk[i])) k = true;
+    // 新词学习每日进度：读取本地记录，跨日自动归零
+    loadAwarenessDaily() {
+      try {
+        const key = "wordReciterAwareness::" + this.user.username;
+        const raw = window.localStorage.getItem(key);
+        const today = this.beijingStartOfDay();
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.date === today) {
+            this.awarenessTodayCount = Number(parsed.count) || 0;
+            this.awarenessDate = today;
+            return;
           }
-          if (this.requireLevel.trim() != "" && !k) return false;
-          let days = Number(this.testInterval.split(" ")[a]);
-          let b = 0;
-          if (!this.isUser2) b = Number(obj.user1.split(",")[2]);
-          else b = Number(obj.user2.split(",")[2]);
-          const dateZeroTimestamp = this.beijingStartOfDay(b);
-          const timeDiff = todayTimestamp - dateZeroTimestamp;
-          if (dateZeroTimestamp == todayTimestamp && c == 1) return false;
-          let d = false;
-          let dd = this.filterLevel
-            .split("；")[0]
-            .trim()
-            .split(/\s+/)
-            .filter(Boolean);
-          for (let i = 0; i < dd.length; i++) {
-            if (obj.level.split("；")[0].trim().split(" ").includes(dd[i]))
-              d = true;
-          }
-          if (this.filterLevel.split("；")[0].trim() != "" && !d) return false;
-          return (
-            timeDiff >= 24 * 60 * 60 * 1000 * days &&
-            a >= this.filterFam1 &&
-            a <= this.filterFam2
-          );
-        });
-      } else if (x == 2) {
-        if (this.sRange !== "option5")
-          return this.wordList.filter((obj) => {
-            if (
-              this.earlyDate1.length !== 0 &&
-              this.beijingDateStrToTs(this.earlyDate1) > obj.date
-            )
-              return false;
-            if (
-              this.earlyDate2.length !== 0 &&
-              this.beijingDateStrToTs(this.earlyDate2) < obj.date
-            )
-              return false;
-            let a = 0;
-            if (!this.isUser2) a = Number(obj.user1.split(",")[0]);
-            else a = Number(obj.user2.split(",")[0]);
-            if (
-              a >= this.maxLevel ||
-              a < this.filterFam1 ||
-              a > this.filterFam2
-            )
-              return false;
-
-            let k = false;
-            let kk = this.requireLevel.trim().split(/\s+/).filter(Boolean);
-            for (let i = 0; i < kk.length; i++) {
-              if (obj.require.trim().split(" ").includes(kk[i])) k = true;
-            }
-            if (this.requireLevel.trim() != "" && !k) return false;
-            let d = false;
-            let dd = this.filterLevel
-              .split("；")[0]
-              .trim()
-              .split(/\s+/)
-              .filter(Boolean);
-            for (let i = 0; i < dd.length; i++) {
-              if (obj.level.split("；")[0].trim().split(" ").includes(dd[i]))
-                d = true;
-            }
-            if (this.filterLevel.split("；")[0].trim() != "" && !d)
-              return false;
-            let days = Number(this.testInterval.split(" ")[a]);
-            let b = 0;
-            if (!this.isUser2) b = Number(obj.user1.split(",")[2]);
-            else b = Number(obj.user2.split(",")[2]);
-            const dateZeroTimestamp = this.beijingStartOfDay(b);
-            const timeDiff = todayTimestamp - dateZeroTimestamp;
-            let c = 0;
-            if (!this.isUser2) c = Number(obj.temp3.split(",")[0]);
-            else c = Number(obj.temp3.split(",")[1]);
-            if (this.sRange == "option4") {
-              return timeDiff <= 24 * 60 * 60 * 1000 * days;
-            } else if (this.sRange == "option3") {
-              let bb = 0;
-              if (!this.isUser2) b = Number(obj.temp3.split(",")[0]);
-              else b = Number(obj.temp3.split(",")[1]);
-              return a == 0 && bb == 0;
-            } else if (this.sRange == "option2") {
-              return timeDiff <= 24 * 60 * 60 * 1000 * days && c == 1;
-            } else if (this.sRange == "option6") {
-              let m = 0;
-              if (!this.isUser2) m = Number(obj.user1.split(",")[1]);
-              else m = Number(obj.user2.split(",")[1]);
-              return m == 1;
-            } else {
-              return dateZeroTimestamp == todayTimestamp && c == 1;
-            }
-          });
-        else
-          return this.wordList.filter((obj) => {
-            if (
-              this.earlyDate1.length !== 0 &&
-              this.beijingDateStrToTs(this.earlyDate1) > obj.date
-            )
-              return false;
-            if (
-              this.earlyDate2.length !== 0 &&
-              this.beijingDateStrToTs(this.earlyDate2) < obj.date
-            )
-              return false;
-            let a = 0;
-            if (!this.isUser2) a = Number(obj.user1.split(",")[0]);
-            else a = Number(obj.user2.split(",")[0]);
-            if (
-              a >= this.maxLevel ||
-              a < this.filterFam1 ||
-              a > this.filterFam2
-            )
-              return false;
-            let k = false;
-            let kk = this.requireLevel.trim().split(/\s+/).filter(Boolean);
-            for (let i = 0; i < kk.length; i++) {
-              if (obj.require.trim().split(" ").includes(kk[i])) k = true;
-            }
-            if (this.requireLevel.trim() != "" && !k) return false;
-            let d = false;
-            let dd = this.filterLevel
-              .split("；")[0]
-              .trim()
-              .split(/\s+/)
-              .filter(Boolean);
-            for (let i = 0; i < dd.length; i++) {
-              if (obj.level.split("；")[0].trim().split(" ").includes(dd[i]))
-                d = true;
-            }
-            if (this.filterLevel.split("；")[0].trim() != "" && !d)
-              return false;
-            return true;
-          });
+        }
+      } catch (e) {
+        console.warn("新词学习进度读取失败", e);
       }
+      this.awarenessTodayCount = 0;
+      this.awarenessDate = this.beijingStartOfDay();
+    },
+
+    // 新词学习每日进度：写入本地记录
+    saveAwarenessDaily() {
+      try {
+        const key = "wordReciterAwareness::" + this.user.username;
+        window.localStorage.setItem(
+          key,
+          JSON.stringify({
+            date: this.beijingStartOfDay(),
+            count: this.awarenessTodayCount,
+          })
+        );
+        this.awarenessDate = this.beijingStartOfDay();
+      } catch (e) {
+        console.warn("新词学习进度保存失败", e);
+      }
+    },
+
+    // 对完整的已选词表应用乱序/逆序设置（须在截取单词范围之前调用）
+    applySequence(list) {
+      const arr = list.slice();
+      if (this.sequence1) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+      }
+      if (this.sequence2) {
+        for (let i = 0; i < Math.floor(arr.length / 2); i++) {
+          const j = arr.length - 1 - i;
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+      }
+      return arr;
+    },
+
+    // 在当前筛选结果（已选择单词列表）中取第 x 到 y 个（从 1 开始，含起止）
+    sliceWordRange(list) {
+      if (!this.wordRangeEnabled) return list;
+      if (this.wordRangeInvalid) return [];
+      return list.slice(
+        Number(this.wordRangeStart) - 1,
+        Number(this.wordRangeEnd)
+      );
+    },
+
+    // 「已选 z 词」完整列表：日期范围 + 自建/内置分类 + 排除分类，
+    // 再按分类顺序表排序、应用乱序/逆序（尚未截取单词范围）。
+    // 实际计算在 selectedBaseOrderedList computed 中完成（Vue 负责缓存与失效），
+    // 保留本方法供各处调用，语义与返回值不变。
+    getSelectedBaseOrderedList() {
+      // 同一筛选条件下复用同一份排序/乱序结果：乱序时若每个功能各乱一次，
+      // 新词学习与旧词复习会取自不同的随机分段，违反"都从同一分段里选"的约定
+      return this.selectedBaseOrderedList;
+    },
+
+    // 分段词表：完整已选词表按「单词范围」截取第 x 到 y 个。
+    // 新词学习、旧词复习、单词演练都在此分段词表内再按各自规则筛选，
+    // 保证分段先作用于完整已选词表，而不是在已缩小的结果上编号。
+    getSelectedSegmentList() {
+      return this.selectedSegmentList;
+    },
+
+    // 单词演练的掌握程度范围判断（下限从 0 即待初识的新词开始）
+    inPracticeMasteryRange(obj) {
+      let a = 0;
+      if (!this.isUser2) a = Number(obj.user1.split(",")[0]);
+      else a = Number(obj.user2.split(",")[0]);
+      return !(a >= this.maxLevel || a < 0 || a > this.filterFam2);
+    },
+
+    // 新词学习列表：在分段词表中取掌握程度为 0 的词，取前 n 个
+    getAwarenessList(n) {
+      return n
+        ? this.awarenessCandidates.slice(0, n)
+        : this.awarenessCandidates;
+    },
+
+    getStudyWordList1(x) {
+      if (x == 1) {
+        // 旧词复习：分段词表内再筛到期/掌握程度/复习范围
+        return this.reviewCandidates;
+      } else if (x == 2) {
+        // 单词演练：分段词表内再筛掌握程度范围
+        return this.practiceCandidates;
+      }
+      return [];
     },
 
     shuffleList(x) {
@@ -7970,11 +10896,141 @@ export default {
     },
 
     toStudy() {
-      this.studyWordList = this.initSList;
+      // initSList 现在来自 computed 缓存，必须复制一份再练，
+      // 否则练习中的增删改会污染缓存的候选列表
+      this.studyWordList = this.initSList.slice();
+      // 演练词表与之前会话的词表长度可能不同，索引复位到首词
+      if (this.studyWordList.length > 0) this.wordIndex = 1;
       this.isStudying = true;
       this.initReciter = false;
       this.isTesting = false;
       this.showGeneral = true;
+      this.isAwareness = false;
+    },
+
+    // 进入新词学习流程
+    toAwareness() {
+      const quota = Number(this.dailyNewWordCount) || 0;
+      const remain = quota - this.awarenessTodayCount;
+      const list = remain > 0 ? this.getAwarenessList(remain) : [];
+      if (remain <= 0 || list.length === 0) {
+        alert("今日新词都已学习，请进入旧词复习中进行复习");
+        return;
+      }
+      this.isAwareness = true;
+      this.isStudying = true;
+      this.isTesting = false;
+      this.initReciter = false;
+      this.awarenessStep = 1;
+      this.wordIndex = 1;
+      // 取单词演练的词表顺序中的前 N 个（N=今日剩余任务数），不打乱、按顺序出题
+      this.studyWordList = list.slice();
+      this.applyAwarenessStep();
+    },
+
+    // 退出新词学习流程，返回首页
+    awarenessExit() {
+      if (this.awarenessTimerId) {
+        clearTimeout(this.awarenessTimerId);
+        this.awarenessTimerId = null;
+      }
+      this.awarenessResultMsg = "";
+      this.awarenessResultCorrect = null;
+      this.isAwareness = false;
+      this.isStudying = false;
+      this.isTesting = false;
+      this.awarenessStep = 1;
+      this.initReciter = true;
+      this.switchShow();
+    },
+
+    // 应用当前初识步骤：按顺序展示 拼读 / 词卡(反面) / 排序 / 选择
+    applyAwarenessStep() {
+      this.switchShow();
+      this.wordIndex = 1;
+      this.awarenessResultMsg = "";
+      this.awarenessResultCorrect = null;
+      if (this.awarenessStep === 1) {
+        this.showPhonics = true;
+        this.preparePhonicsData();
+      } else if (this.awarenessStep === 2) {
+        this.showGeneral = true;
+        this.showAll = true;
+      } else if (this.awarenessStep === 3) {
+        this.showSpell = true;
+        this.splitInput();
+      } else if (this.awarenessStep === 4) {
+        this.showSelect = true;
+        this.clzGenerateOptions();
+      }
+    },
+
+    // 初识下一步
+    awarenessNextStep() {
+      if (this.awarenessStep < 4) {
+        this.awarenessStep++;
+        this.applyAwarenessStep();
+      }
+    },
+
+    // 初识“选择”步骤作答结果处理
+    awarenessOnSelect(correct) {
+      const cur = this.studyWordList[this.wordIndex - 1];
+      if (!cur) return;
+      // 先保留与单词演练一致的对/错颜色显示，延迟后在编辑按钮下方提示结果
+      this.awarenessTimerId = setTimeout(() => {
+        this.awarenessTimerId = null;
+        if (!this.isAwareness) return;
+        // 期间当前词已变化（如已退出/切换）则放弃处理
+        if (this.studyWordList[this.wordIndex - 1] !== cur) return;
+        if (correct) {
+          // 标记本次数据变化来自作答本身，wordList深度监听将跳过重新出题
+          this.awarenessAnswerCommit = true;
+          const t3 = cur.temp3 || "0,0";
+          if (!this.isUser2) {
+            const fav = Number(cur.user1.split(",")[0]) + 1;
+            cur.user1 = fav + "," + cur.user1.split(",")[1] + "," + Date.now();
+            cur.temp3 = "0," + t3.split(",")[1];
+          } else {
+            const fav = Number(cur.user2.split(",")[0]) + 1;
+            cur.user2 = fav + "," + cur.user2.split(",")[1] + "," + Date.now();
+            cur.temp3 = t3.split(",")[0] + ",0";
+          }
+          this.$nextTick(() => {
+            this.awarenessAnswerCommit = false;
+          });
+          this.awarenessResultCorrect = true;
+          this.awarenessResultMsg = "选择正确，此单词完成新词学习";
+        } else {
+          this.awarenessResultCorrect = false;
+          this.awarenessResultMsg = "选择错误，将在之后重新学习";
+        }
+      }, 1500);
+    },
+
+    // 初识结果提示下的“下一词”按钮：执行原alert确定后的流程
+    awarenessResultNext() {
+      if (this.awarenessResultCorrect === null) return;
+      const correct = this.awarenessResultCorrect;
+      this.awarenessResultMsg = "";
+      this.awarenessResultCorrect = null;
+      if (correct) {
+        this.studyWordList.splice(this.wordIndex - 1, 1);
+        this.awarenessTodayCount++;
+        this.saveAwarenessDaily();
+        if (this.studyWordList.length === 0) {
+          alert("今日新词都已学习，请进入旧词复习中进行复习");
+          this.awarenessExit();
+          return;
+        }
+        this.awarenessStep = 1;
+        this.applyAwarenessStep();
+      } else {
+        const w = this.studyWordList.splice(this.wordIndex - 1, 1)[0];
+        this.studyWordList.push(w);
+        this.awarenessStep = 1;
+        this.applyAwarenessStep();
+      }
     },
     toAddWord() {
       this.newWord = "";
@@ -7996,6 +11052,7 @@ export default {
         this.isAnswered = false;
         this.answerWord = "";
         this.isCorrect = false;
+        this.combineLetterCorrect = false;
       }
       if (this.showSelect || this.showSelectT) this.clzGenerateOptions();
       if (this.toMedia) {
@@ -8016,6 +11073,7 @@ export default {
         this.isAnswered = false;
         this.answerWord = "";
         this.isCorrect = false;
+        this.combineLetterCorrect = false;
       }
       if (this.showSelect || this.showSelectT) this.clzGenerateOptions();
 
@@ -8070,6 +11128,7 @@ export default {
       this.isAnswered = false;
       this.answerWord = "";
       this.isCorrect = false;
+      this.combineLetterCorrect = false;
       this.wordIndex = 1;
       if (this.showSelectT) {
         this.clzGenerateOptions();
@@ -8077,7 +11136,10 @@ export default {
     },
 
     toNextGroup() {
-      if (this.testLength - this.groupNumber * this.testRound <= 0) {
+      // 与 initTest 相同的钳制，保证分组切片正确
+      const gn = parseInt(this.groupNumber, 10);
+      const safeGn = Number.isInteger(gn) && gn >= 1 ? gn : 1;
+      if (this.testLength - safeGn * this.testRound <= 0) {
         alert("已无未测试单词，点击'确定'结束测试。");
         this.close();
         return;
@@ -8086,14 +11148,17 @@ export default {
       this.roundDone = false;
       this.testRound = this.testRound + 1;
       this.studyWordList = this.testAllList.slice(
-        this.groupNumber * (this.testRound - 1),
-        this.groupNumber * this.testRound
+        safeGn * (this.testRound - 1),
+        safeGn * this.testRound
       );
+      // 每组按单词演练的词表顺序依次选取，组内随机打乱出题
       this.toShuffle(1);
-      this.isTest(1);
+      this.isTest();
     },
 
-    isTest(x) {
+    // 不再接收参数：模板 @click="isTest" 会把 PointerEvent 传进来，
+    // 之前用 x 判断是否为数字导致索引复位分支永远不成立
+    isTest() {
       if (this.isInstruction) return;
       this.wrongNum = 1;
       this.roundDone = false;
@@ -8104,15 +11169,13 @@ export default {
       this.isAnswered = false;
       this.answerWord = "";
       this.isCorrect = false;
+      this.combineLetterCorrect = false;
       this.isReview = false;
       this.isTesting = true;
-      if (x == 1) {
-        this.wordIndex = 2;
-        this.wordIndex = 1;
-      } else {
-        this.wordIndex = this.wordIndex + 1;
-        this.wordIndex = this.wordIndex - 1;
-      }
+      this.isAwareness = false;
+      // 无论从首页「旧词复习」进入，还是切换到下一组，都从首词开始，
+      // 避免新词表比上一次的索引短时取到 undefined；空队列没有首词，保持原索引
+      if (this.studyWordList.length > 0) this.wordIndex = 1;
       if (this.showSelectT) {
         this.clzGenerateOptions();
       }
@@ -8422,18 +11485,19 @@ export default {
       this.transcriptionResult = this.transcriptionResult.trim();
     },
 
-    transcribe() {
+    async transcribe() {
       if (this.isFromLocal) this.startRecognition();
-      else {
-        setTimeout(() => {
-          this.transcribeSegment();
-        }, 100);
-      }
+      else await this.transcribeSegment();
     },
 
     startRecognition() {
       if (!this.speechRecognitionSupported || this.isMobile) {
         alert("非https网站，无法获取麦克风权限。");
+        return;
+      }
+      if (!this.recognition1) this.initSpeechRecognition();
+      if (!this.recognition1) {
+        alert("当前浏览器不支持语音识别。");
         return;
       }
       this.isRecordingTrans = true;
@@ -8442,12 +11506,20 @@ export default {
     },
 
     stopRecognition() {
+      // 必须先复位标志，onend 里才不会再次自动重启
       this.isRecordingTrans = false;
-      this.recognition1.stop();
       this.isProcessing2 = false;
+      if (!this.recognition1) return;
+      try {
+        this.recognition1.stop();
+      } catch (e) {
+        console.warn("停止语音识别失败", e);
+      }
     },
 
     initSpeechRecognition() {
+      // 复用已有实例，重复进入朗读面板不重建，避免旧实例回调泄漏
+      if (this.recognition1) return;
       if (
         "SpeechRecognition" in window ||
         "webkitSpeechRecognition" in window
@@ -8502,6 +11574,11 @@ export default {
         }, 2000);
       }
       this.transcriptionResult = "";
+      if (!this.audioBlob || this.audioBlob.size === 0) {
+        this.transcriptionResult = "error: no audio data";
+        this.isProcessing1 = false;
+        return;
+      }
       try {
         let audioBlob = null;
         try {
@@ -8710,60 +11787,56 @@ export default {
       if (this.selectedMedia == 1) hz = ".jpg";
       else if (this.selectedMedia == 2) hz = ".mp4";
       else hz = ".mp3";
+      // 媒体列表获取失败时会保持 null，先判空避免 TypeError
+      if (!this.mediaList || !Array.isArray(this.mediaList.items)) return;
+      // 同一单词最多四个媒体文件：单词名.ext、单词名-1.ext、-2、-3
+      const suffixes = ["", "-1", "-2", "-3"];
+      const baseOf = (i) => {
+        const obj = this.studyWordList[i - 1];
+        return obj && obj.word ? String(obj.word).toLowerCase().trim() : "";
+      };
+      const trySuffix = (i, s) => {
+        const base = baseOf(i);
+        if (!base) return false;
+        const name = base + suffixes[s] + hz;
+        if (!this.mediaList.items.some((item) => item.name === name))
+          return false;
+        this.wordIndex = i;
+        this.suf = suffixes[s];
+        this.itemName = name.slice(0, name.length - hz.length);
+        return true;
+      };
+      const currentSuffix = suffixes.includes(this.suf) ? this.suf : "";
       if (this.toNext && this.wordIndex < this.studyWordList.length) {
         for (let i = this.wordIndex; i <= this.studyWordList.length; i++) {
-          const has = this.mediaList.items.some((item) => {
-            if (this.itemName == "") this.suf = "-1";
-            let a =
-              item.name ===
-              this.studyWordList[i - 1].word.toLowerCase().trim() +
-                this.suf +
-                hz;
-            return a;
-          });
-
-          if (has) {
-            this.wordIndex = i;
-            this.itemName =
-              this.studyWordList[i - 1].word.toLowerCase().trim() + this.suf;
-            if (this.suf == "") this.suf = "-1";
-            else if (this.suf == "-1") this.suf = "-2";
-            else if (this.suf == "-2") this.suf = "-3";
-            else this.suf = "-";
-            break;
+          if (i === this.wordIndex) {
+            // 当前词：从当前后缀往后继续切换同词的 -1/-2/-3 变体
+            for (
+              let s = suffixes.indexOf(currentSuffix) + 1;
+              s < suffixes.length;
+              s++
+            ) {
+              if (trySuffix(i, s)) return;
+            }
+          } else {
+            // 其他词：从无后缀开始，避免只有 -1/-2/-3 命名的文件被跳过
+            for (let s = 0; s < suffixes.length; s++) {
+              if (trySuffix(i, s)) return;
+            }
           }
-          this.suf = "";
-          this.itemName = "  ";
-          if (i == this.studyWordList.length)
-            this.wordIndex = this.studyWordList.length;
         }
       } else if (!this.toNext && this.wordIndex > 1) {
         for (let i = this.wordIndex; i >= 1; i--) {
-          const has = this.mediaList.items.some((item) => {
-            if (this.itemName == "") this.suf = "-1";
-            let a =
-              item.name ===
-              this.studyWordList[i - 1].word.toLowerCase().trim() +
-                this.suf +
-                hz;
-            return a;
-          });
-
-          if (has) {
-            this.wordIndex = i;
-            this.itemName =
-              this.studyWordList[i - 1].word.toLowerCase().trim() + this.suf;
-            if (this.suf == "") this.suf = "-1";
-            else if (this.suf == "-1") this.suf = "-2";
-            else if (this.suf == "-2") this.suf = "-3";
-            else this.suf = "";
-            break;
+          if (i === this.wordIndex) {
+            // 当前词：从当前后缀往前切换（-2 → -1 → 无后缀）
+            for (let s = suffixes.indexOf(currentSuffix) - 1; s >= 0; s--) {
+              if (trySuffix(i, s)) return;
+            }
+          } else {
+            for (let s = 0; s < suffixes.length; s++) {
+              if (trySuffix(i, s)) return;
+            }
           }
-
-          this.suf = "";
-          this.itemName = "  ";
-
-          if (i == 1) this.wordIndex = 1;
         }
       }
     },
@@ -9020,6 +12093,11 @@ export default {
                 }
 
                 if (this.isWordReciter) {
+                  if (this.editLookupTarget) {
+                    this.fillEditDraftFromOnline(translatedElement.textContent);
+                    this.editLookupTarget = false;
+                    return;
+                  }
                   const date = Date.now();
                   this.addNewWord.word = this.newWord;
                   this.addNewWord.partOfSpeech = translatedElement.textContent;
@@ -9271,6 +12349,11 @@ export default {
           return;
         }
         const date = Date.now();
+        if (this.editLookupTarget) {
+          this.fillEditDraftFromOnline(this.translatedText);
+          this.editLookupTarget = false;
+          return;
+        }
         this.addNewWord.word = this.newWord;
         this.addNewWord.partOfSpeech = this.translatedText;
         this.addNewWord.number = 20002;
@@ -9303,7 +12386,7 @@ export default {
 
     async getDictionary() {
       try {
-        let url = this.urla.split("/api/")[0] + "/static/dictionary01.txt";
+        let url = this.urla.split("/api/")[0] + "/static/dictionary10.txt";
         const date = Date.now();
         let textContent;
         textContent = await localforage.getItem(url);
@@ -9318,8 +12401,19 @@ export default {
         const wordList = lines
           .filter((line) => line.trim() !== "")
           .map((line, index) => {
-            const parts = line.split("||");
-            if (parts.length < 11) {
+            let parts = line.split("||");
+            // 兼容12项格式（含助记法）与18项格式（与总词表一致）：
+            // 保留前11项词典内容及第12项助记法，舍弃多余的学习进度字段
+            let dictWordNote = "-";
+            if (parts.length >= 12) {
+              dictWordNote = String(parts[11]).trim();
+              // 空助记法归一化为哨兵值"-"，与显示/朗读/落盘的判空约定一致
+              if (dictWordNote === "") dictWordNote = "-";
+              parts = parts.slice(0, 11);
+              // 18项格式的 level 可能带"；"备注后缀，与总词表解析一致地去掉
+              parts[10] = String(parts[10]).split("；")[0].trim();
+            }
+            if (parts.length != 11) {
               console.warn(`row ${index + 1} WrongFormat: ${line}`);
               return null;
             }
@@ -9335,7 +12429,7 @@ export default {
               exampleSentence: parts[8],
               exampleTranslation: parts[9],
               level: parts[10],
-              wordNote: "-",
+              wordNote: dictWordNote,
               user1: "0,0," + date,
               date: date,
               require: "0",
@@ -9399,6 +12493,48 @@ export default {
           window.localStorage.setItem("needUpdate", "0");
         }
         const lines = content.content.split(/\r?\n/);
+        // 解析文件开头的元信息行（顺序表、设置）；旧格式文件没有这些行，
+        // 顺序表将按词表数组顺序无损重建，设置沿用浏览器本地缓存
+        this.wordOrderTables = { levels: {}, categories: {} };
+        let settingsRaw = "";
+        for (let i = 0; i < lines.length; ) {
+          const line = lines[i];
+          if (line.trim() === "") {
+            lines.splice(i, 1);
+          } else if (line.startsWith("##WORD_ORDER||")) {
+            try {
+              const parsed = JSON.parse(line.slice("##WORD_ORDER||".length));
+              if (parsed && typeof parsed === "object") {
+                this.wordOrderTables = {
+                  levels:
+                    parsed.levels && typeof parsed.levels === "object"
+                      ? parsed.levels
+                      : {},
+                  categories:
+                    parsed.categories && typeof parsed.categories === "object"
+                      ? parsed.categories
+                      : {},
+                };
+              }
+            } catch (e) {
+              console.warn("顺序表头解析失败，将按词表顺序重建", e);
+            }
+            lines.splice(i, 1);
+          } else if (line.startsWith("##WORD_SETTINGS||")) {
+            const raw = line.slice("##WORD_SETTINGS||".length);
+            try {
+              JSON.parse(raw);
+              settingsRaw = raw;
+              window.localStorage.setItem("wordReciterSettings", raw);
+            } catch (e) {
+              console.warn("词表头中的设置解析失败，将沿用本地缓存", e);
+            }
+            lines.splice(i, 1);
+          } else {
+            break;
+          }
+        }
+        this.wordListSettingsRaw = settingsRaw;
         const wordList = lines
           .filter((line) => line.trim() !== "")
           .map((line, index) => {
@@ -9412,7 +12548,11 @@ export default {
                   .filter(Boolean)
               ),
             ].join(" ");
-            if (parts.length == 11) {
+            // 11~18 项均兼容：11 项为纯词典内容，12 项起依次为助记、掌握度、日期、
+            // 分类、收藏、user2、temp3；不足 18 项的缺省字段用默认值补齐，避免整行丢弃
+            if (parts.length >= 11 && parts.length <= 18) {
+              const requirePart =
+                parts.length >= 15 ? String(parts[14]).trim() : "";
               return {
                 number: parts[0],
                 word: parts[1],
@@ -9425,56 +12565,51 @@ export default {
                 exampleSentence: parts[8],
                 exampleTranslation: parts[9],
                 level: result2,
-                wordNote: "-",
-                user1: "0,0," + date,
-                date: date,
-                require: "0",
-                favorite: 0,
-                user2: "0,0," + date,
-                temp3: "0,0",
-              };
-            } else if (parts.length == 18) {
-              let result = [
-                ...new Set(
-                  String(parts[14]).trim().split(/\s+/).filter(Boolean)
-                ),
-              ].join(" ");
-              if (parts[17] == 0) parts[17] = "0,0";
-              const date = Date.now();
-              if (parts[13] == 0) parts[13] = date;
-              return {
-                number: parts[0],
-                word: parts[1],
-                pronunciation: parts[2],
-                phoneticSplit: parts[3],
-                syllable: parts[4],
-                roots: parts[5],
-                partOfSpeech: parts[6],
-                collocation: parts[7],
-                exampleSentence: parts[8],
-                exampleTranslation: parts[9],
-                level: result2,
-                wordNote: parts[11],
+                wordNote:
+                  parts.length >= 12 ? this.decodeWordNote(parts[11]) : "-",
                 user1:
-                  parts[12].length < 5 || parts[12] == "0,0,0"
-                    ? "0,0," + date
-                    : parts[12],
-                date: parts[13],
-                require: result,
-                favorite: parts[15],
+                  parts.length >= 13 &&
+                  String(parts[12]).length >= 5 &&
+                  parts[12] != "0,0,0"
+                    ? parts[12]
+                    : "0,0," + date,
+                date:
+                  parts.length >= 14 && Number(parts[13]) != 0
+                    ? parts[13]
+                    : date,
+                require: requirePart
+                  ? [...new Set(requirePart.split(/\s+/).filter(Boolean))].join(
+                      " "
+                    )
+                  : "0",
+                favorite:
+                  parts.length >= 16 && parts[15] !== "" ? parts[15] : 0,
                 user2:
-                  Number(parts[16]) == 0 || parts[16] == "0,0,0"
-                    ? "0,0," + date
-                    : parts[16],
-                temp3: parts[17],
+                  parts.length >= 17 &&
+                  String(parts[16]).length >= 5 &&
+                  Number(parts[16]) != 0 &&
+                  parts[16] != "0,0,0"
+                    ? parts[16]
+                    : "0,0," + date,
+                temp3:
+                  parts.length >= 18 && parts[17] != 0 && parts[17] !== ""
+                    ? parts[17]
+                    : "0,0",
               };
-            } else {
-              console.warn(`row ${index + 1} WrongFormat: ${line}`);
-              return null;
             }
+            console.warn(`row ${index + 1} WrongFormat: ${line}`);
+            return null;
           })
           .filter((item) => item !== null);
         this.wordList = wordList;
+        // 词表头中的设置随备份一起还原：应用后覆盖本地缓存中的旧值
+        if (settingsRaw) this.applySettings(settingsRaw);
+        this.invalidateSegmentCache();
+        this.reconcileOrderTables();
+        // 监听器回调在 nextTick 中执行，晚于本行：确保加载这次赋值不触发保存
+        this.$nextTick(() => {
+          this.wordListLoaded = true;
+        });
         if (this.needSave) {
           setTimeout(() => {
             this.needSave = false;
@@ -9482,10 +12617,41 @@ export default {
           }, 1000);
         }
       } catch (e) {
-        if (!xx)
-          alert(
-            "未在服务器找到生词表PDJ-WordList.txt文件，将在添加生词时新建。或点击浏览器刷新按钮重试！"
-          );
+        const status = e && typeof e.status === "number" ? e.status : null;
+        // 401/403：登录态已失效，统一走“登陆状态已过期”提示并退回登录页，
+        // 不再用“无法连接服务器”这类误导性文案。
+        if (status === 401 || status === 403) {
+          this.notifyLoginExpired();
+          return;
+        }
+        // 只有 404（文件确实不存在），以及离线模式下本地缓存为空，才算首次使用；
+        // 离线模式的保存只写本地缓存、不发服务器请求，因此不会覆盖服务器文件
+        const firstUse = status === 404 || (this.onOffline && !xx);
+        if (firstUse) {
+          this.$nextTick(() => {
+            this.wordListLoaded = true;
+          });
+          if (!xx)
+            alert(
+              status === 404
+                ? "未在服务器找到生词表PDJ-WordList.txt文件，若首次使用，将在添加新词时自动新建，并请阅读'使用说明'。或点击浏览器刷新按钮重试！"
+                : "离线模式下本地没有缓存的词表，若首次使用，将在添加新词时自动缓存，并请阅读'使用说明'。恢复联网后请确认是否同步到服务器。"
+            );
+        } else {
+          // 其他失败（网络异常 / 服务端异常）：不能当作首次使用。
+          // 保持 wordListLoaded=false，自动保存会被拦截，避免用空词表覆盖服务器文件
+          console.error("单词表加载失败：", e);
+          if (!xx) {
+            this.wordListLoaded = false;
+            const reason =
+              status === null ? "网络连接异常" : "服务器返回 " + status;
+            alert(
+              "单词表加载失败（" +
+                reason +
+                "）。为避免用不完整的词表覆盖服务器上的文件，本次不会保存任何改动，请稍后刷新页面重试。"
+            );
+          }
+        }
       }
     },
 
@@ -9508,6 +12674,8 @@ export default {
             return;
           }
           this.getNewWordList(importData);
+          // 重置 value，保证同一个文件再次选择时仍会触发 change
+          e.target.value = "";
         } catch (error) {
           console.error("导入失败：", error);
           alert(`导入失败：${error.message}，请检查文件内容！`);
@@ -9537,42 +12705,25 @@ export default {
       this.openAlert(1, this.$t("repeater.tsc03"));
     },
 
-    alertTranslatorUrl() {
+    alertTranslatorUrl1() {
       this.openAlert(
         1,
-        this.$t("repeater.alertTranslatorUrl", { targetLine: this.targetLine })
+        "翻译功能默认使用阿里云机器翻译引擎，并自带默认设置（ali-translator:default）。默认设置仅供测试，请勿大量使用，以免造成超过每月免费限额。 用户也可自己申请阿里云账户，并开通机器翻译服务（在实名认证后通用版每月有100万字符免费额度，超额部分将扣费），填写格式为：ali-translator:AccessKey ID,AccessKey Secret。字幕翻译功能还可以使用微软azure的翻译服务。用户可自行申请免费的azure账户，需visa,mastercard国际信用卡（如中信银行颜卡标准万事达金卡，免年费）或学生邮箱，并开通azure AI service下的translator免费(F0)服务,区域请选择global（每月免费额度为100万字符，超额部分将扣费），填写格式为:azure-translator:subscription-Key,global,endpoint。如：azure-translator:d5da5b312758xxxxxxxxxxxxxxxx,global,https://api.cognitive.microsofttranslator.com/"
       );
     },
-    alertTranslatorUrl1() {
-      this.openAlert(1, this.$t("repeater.alertTranslatorUrl1"));
-    },
-    alertMoveAll() {
-      this.openAlert(1, this.$t("repeater.alertMoveAll"));
-    },
-    alertShrinkAll() {
-      this.openAlert(1, this.$t("repeater.alertShrinkAll"));
-    },
-
-    helpCss() {
-      this.openAlert(1, this.$t("repeater.helpCss"));
-    },
-
-    helpLoadingMedia() {
-      this.openAlert(1, this.$t("repeater.helpLoadingMedia"));
-    },
-
-    alertOriginTTS() {
-      this.openAlert(1, this.$t("repeater.alertOriginTTS"));
-    },
-
-    recording() {
+    async recording() {
       this.showSpell = false;
       this.showCloze = false;
       this.cleanUp();
       if (this.isRecording) {
-        this.stopRecording();
-        if (!this.isFromLocal) this.transcribe();
-        else this.stopRecognition();
+        if (!this.isFromLocal) {
+          // 等 onstop 落盘 audioBlob 后再转写，不用固定延时
+          await this.stopRecording();
+          await this.transcribe();
+        } else {
+          await this.stopRecording();
+          this.stopRecognition();
+        }
       } else {
         this.transcriptionResult = "";
         this.startRecording();
@@ -9586,6 +12737,7 @@ export default {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: true,
         });
+        this.mediaStream = stream;
         this.mediaRecorder = new MediaRecorder(stream);
         this.mediaRecorder.start();
         this.isRecording = true;
@@ -9606,7 +12758,30 @@ export default {
     },
 
     stopRecording() {
-      if (this.mediaRecorder) this.mediaRecorder.stop();
+      return new Promise((resolve) => {
+        const recorder = this.mediaRecorder;
+        if (!recorder || recorder.state === "inactive") {
+          resolve();
+          return;
+        }
+        const prevOnStop = recorder.onstop;
+        recorder.onstop = (event) => {
+          if (prevOnStop) prevOnStop(event);
+          // 录音已落盘，释放麦克风轨道
+          if (this.mediaStream) {
+            this.mediaStream.getTracks().forEach((track) => track.stop());
+            this.mediaStream = null;
+          }
+          resolve();
+        };
+        try {
+          recorder.stop();
+        } catch (e) {
+          // stop 抛错时也要 resolve，避免调用方一直等待
+          console.warn("停止录音失败", e);
+          resolve();
+        }
+      });
     },
 
     playRecording() {
@@ -9693,20 +12868,126 @@ export default {
       }
     },
 
-    saveToWordList() {
-      if (this.addBatchWord && this.fromBuildIn) {
-        this.wordList.push(...this.batchNewList);
-        this.addBatchWord = false;
-        this.prFilterLevel = "";
-        alert("批量添加成功!");
-      } else if (this.addBatchWord && !this.fromBuildIn) {
-        this.allSet = false;
-        this.addSelfBatch();
-      } else this.saveToWordList1();
+    async saveToWordList() {
+      if (this.batchSaving) return;
+      if (this.addBatchWord) {
+        // 批量添加可能耗时较长：先立即置灰保存按钮并显示"正在添加..."，
+        // 让出一帧等界面刷新后再执行，避免按钮长时间保持可点击状态
+        this.batchSaving = true;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      try {
+        // 添加新词各入口默认先对总词表去重（各分类顺序表由对账机制同步清理）
+        this.dedupeWordList();
+        if (this.addBatchWord && this.fromBuildIn) {
+          const level = (this.prFilterLevel || "").trim();
+          if (!level) {
+            this.batchSaving = false;
+            this.batchAlertMsg = "请先填写要添加的内置分类";
+            return;
+          }
+          const levelTokens = level.split(/\s+/).filter(Boolean);
+          // 快照本次添加前已在词表中的词（忽略大小写），避免把新加入的词当作已有单词处理
+          const beforeSet = new Set(
+            this.wordList.map((w) => w.word && w.word.toLowerCase())
+          );
+          // 小写词 -> 单词对象 的查找表，避免对内置词库每个词都线性扫描总词表
+          const byWord = new Map();
+          for (const w of this.wordList) {
+            if (w.word) byWord.set(w.word.toLowerCase(), w);
+          }
+          const dictRefs = new Set(this.dictionary);
+          // 1. 新单词：深拷贝后追加到总词表末尾（不共享内置词库对象，
+          //    否则学习进度、释义修改会写回词库；对账机制会自动把它们
+          //    追加到该分级顺序表末尾）
+          for (const item of this.batchNewList) {
+            const copy = JSON.parse(JSON.stringify(item));
+            this.wordList.push(copy);
+            byWord.set(copy.word.toLowerCase(), copy);
+          }
+          // 2. 该分级中已在词表里的单词：只补分级标签，
+          //    不改变释义内容、掌握程度等学习进度、总词表位置
+          for (const item of this.dictionary) {
+            if (!this.levelHasAllTags(item, level)) continue;
+            if (!beforeSet.has(item.word.toLowerCase())) continue;
+            let existing = byWord.get(item.word.toLowerCase());
+            if (!existing) continue;
+            // 防御：历史数据里若仍引用着词库对象，先脱离引用再修改
+            if (dictRefs.has(existing)) {
+              const idx = this.wordList.indexOf(existing);
+              if (idx !== -1) {
+                existing = JSON.parse(JSON.stringify(existing));
+                this.wordList.splice(idx, 1, existing);
+                byWord.set(existing.word.toLowerCase(), existing);
+              }
+            }
+            // 补上所选分级标签（保留原有标签及中文分号后缀）
+            const parts = String(existing.level || "").split("；");
+            const tags = String(parts[0] || "")
+              .trim()
+              .split(/\s+/)
+              .filter(Boolean);
+            let changed = false;
+            levelTokens.forEach((token) => {
+              if (!tags.includes(token)) {
+                tags.push(token);
+                changed = true;
+              }
+            });
+            if (changed) {
+              parts[0] = tags.join(" ");
+              existing.level = parts.join("；");
+            }
+            // 未勾选"不改变已有单词的排列顺序"时，把它从该分级顺序表移除，
+            // 由对账机制重新追加到该分级末尾；勾选时保持原顺序不变
+            if (!this.batchKeepOrder) {
+              levelTokens.forEach((token) =>
+                this.removeOrderKeyFrom(
+                  { table: this.wordOrderTables.levels, name: token },
+                  existing.word
+                )
+              );
+            }
+          }
+          this.addBatchWord = false;
+          this.prFilterLevel = "";
+          // 两个同步赋值：Vue 会把它们合并成一次 re-render，
+          // 浏览器一次 paint 就把遮罩/提示消失 + Modal 出现同时画出来，
+          // 避免再用 $nextTick / requestAnimationFrame 引入额外等待。
+          this.batchSaving = false;
+          this.batchAlertMsg = "批量添加成功!";
+        } else if (this.addBatchWord && !this.fromBuildIn) {
+          this.allSet = false;
+          await this.addSelfBatch();
+        } else this.saveToWordList1();
+      } finally {
+        // 兜底：异常或提前返回时也要恢复保存按钮
+        this.batchSaving = false;
+        // 批量添加/批量补充分类等入口已改动词条数据，显式失效选词缓存
+        this.invalidateSegmentCache();
+      }
+    },
+
+    // 隐藏"正在添加..."提示（仅在需要单独隐藏时调用，
+    // 批量添加完成路径现在都用"同步赋值合并"方案，不再需要这个方法）
+    async hideBatchSavingTip() {
+      this.batchSaving = false;
+      await this.$nextTick();
     },
 
     async addSelfBatch() {
+      // 批量添加前默认先对总词表去重
+      this.dedupeWordList();
       let selfList = this.batchAddSelf.split(/\r?\n/);
+      // 粘贴的单词表也去重：忽略大小写与空行，保留首次出现的原始行，
+      // 避免重复查词/翻译请求与重复处理
+      const seenLines = new Set();
+      selfList = selfList.filter((line) => {
+        const key = line.trim().toLowerCase();
+        if (key === "" || seenLines.has(key)) return false;
+        seenLines.add(key);
+        return true;
+      });
       for (let i = 0; i < selfList.length; ++i) {
         window.localStorage.setItem("require", this.batchRequire);
         if (selfList[i] !== "" && this.newWord !== selfList[i]) {
@@ -9726,8 +13007,19 @@ export default {
         }
       }
       this.newWord = "";
-      alert("批量添加成功!");
+      // 清理临时分类：否则后续单个添加新词会误套用本次批量的分类
+      window.localStorage.removeItem("require");
+      // 立即落盘，不依赖 3 秒防抖定时器：避免用户随即刷新/关闭页面丢数据
+      if (this.batchSaveTimer) {
+        clearTimeout(this.batchSaveTimer);
+        this.batchSaveTimer = null;
+      }
+      this.saveToWordListFile();
       this.allSet = true;
+      // 两个同步赋值合并成一次 re-render，遮罩消失 + Modal 同时出现，
+      // Modal 的"确定"按钮随 Modal 一起被放进 DOM，点击立即生效。
+      this.batchSaving = false;
+      this.batchAlertMsg = "批量添加成功!";
     },
 
     getPromise() {
@@ -9741,36 +13033,290 @@ export default {
       }
     },
 
+    // —— 各等级/分类独立顺序表（3-lite）维护方法：开始 ——
+    getWordLevels(word) {
+      return String(word.level || "")
+        .split("；")[0]
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    },
+
+    getWordCategories(word) {
+      return String(word.require || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    },
+
+    // 把两个空格分隔的分类串合并去重；结果为空时返回约定值 "0"
+    mergeCategoryTokens(a, b) {
+      const set = new Set();
+      for (const src of [a, b]) {
+        String(src || "")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((token) => set.add(token));
+      }
+      const arr = [...set];
+      return arr.length ? arr.join(" ") : "0";
+    },
+
+    // 单词是否包含指定的全部分级 token（空格分隔、精确匹配；未指定分级视为不匹配）
+    levelHasAllTags(word, wantStr) {
+      const want = String(wantStr || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      if (!want.length) return false;
+      const tags = this.getWordLevels(word || {});
+      return want.every((token) => tags.includes(token));
+    },
+
+    // 把单词插到当前学习队列的当前词之后（保持其余词既有顺序，不重新洗牌）
+    insertWordIntoSession(word) {
+      if (!word || !word.word) return;
+      const cur = this.studyWordList[this.wordIndex - 1];
+      if (word === cur) return;
+      const existIdx = this.studyWordList.indexOf(word);
+      if (existIdx !== -1) this.studyWordList.splice(existIdx, 1);
+      const curIdx = this.studyWordList.indexOf(cur);
+      if (curIdx !== -1) this.studyWordList.splice(curIdx + 1, 0, word);
+      else this.studyWordList.push(word);
+    },
+
+    // 新插入的词默认并入当前查看的自建分类/内置分级，避免保存后从当前词表消失
+    inheritActiveTags(word) {
+      if (!word) return;
+      const cats = String(this.requireLevel || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      if (cats.length) {
+        word.require = this.mergeCategoryTokens(word.require, cats.join(" "));
+      }
+      const levels = String(this.filterLevel || "")
+        .split("；")[0]
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      if (levels.length) {
+        const parts = String(word.level || "").split("；");
+        const tags = String(parts[0] || "")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean);
+        levels.forEach((token) => {
+          if (!tags.includes(token)) tags.push(token);
+        });
+        parts[0] = tags.join(" ");
+        word.level = parts.length > 1 ? parts.join("；") : parts[0];
+      }
+    },
+
+    // 对账：把顺序表与 wordList 当前的隶属关系对齐。
+    // 已在表中的词保持原位；缺失的按数组顺序追加到末尾；失效/重复的 key 被清除。
+    reconcileOrderTables() {
+      const tables = this.wordOrderTables;
+      if (!tables || !tables.levels || !tables.categories) return;
+      const info = new Map(); // 词文本 -> { levels:Set, cats:Set }，按数组顺序
+      for (const w of this.wordList) {
+        if (!w || !w.word) continue;
+        if (!info.has(w.word)) {
+          info.set(w.word, {
+            levels: new Set(this.getWordLevels(w)),
+            cats: new Set(this.getWordCategories(w)),
+          });
+        }
+      }
+      const ensure = (tableName, memberSetName) => {
+        const table = tables[tableName];
+        for (const [wordText, meta] of info) {
+          for (const name of meta[memberSetName]) {
+            if (!Object.prototype.hasOwnProperty.call(table, name))
+              this.$set(table, name, []);
+            if (!table[name].includes(wordText)) table[name].push(wordText);
+          }
+        }
+        for (const name of Object.keys(table)) {
+          const seen = new Set();
+          const kept = [];
+          for (const key of table[name]) {
+            const meta = info.get(key);
+            if (!meta || !meta[memberSetName].has(name) || seen.has(key))
+              continue;
+            seen.add(key);
+            kept.push(key);
+          }
+          if (kept.length !== table[name].length) {
+            if (kept.length === 0) this.$delete(table, name);
+            else this.$set(table, name, kept);
+          }
+        }
+      };
+      ensure("levels", "levels");
+      ensure("categories", "cats");
+    },
+
+    // 总词表去重：忽略大小写保留首次出现的单词，移除后面的重复项；
+    // 各分类顺序表由对账机制自动同步清理
+    dedupeWordList() {
+      const seen = new Set();
+      const kept = [];
+      let removed = 0;
+      for (const w of this.wordList) {
+        if (!w || !w.word) continue;
+        const key = w.word.toLowerCase();
+        if (seen.has(key)) {
+          removed++;
+          continue;
+        }
+        seen.add(key);
+        kept.push(w);
+      }
+      if (removed > 0) {
+        // 整体替换（不用展开参数，避免词表过大时超出参数上限）
+        console.warn(
+          "总词表中存在重复单词（忽略大小写），已保留首次出现的条目：" +
+            removed +
+            " 个"
+        );
+        this.wordList = kept;
+        this.invalidateSegmentCache();
+      }
+      return removed;
+    },
+
+    // 改词名时在所有顺序表中原位替换 key，保持位置不变
+    renameOrderKey(oldKey, newKey) {
+      if (!oldKey || oldKey === newKey) return;
+      const rename = (table) => {
+        for (const name of Object.keys(table)) {
+          const arr = table[name];
+          const i = arr.indexOf(oldKey);
+          if (i === -1) continue;
+          if (arr.includes(newKey)) arr.splice(i, 1);
+          else arr.splice(i, 1, newKey);
+        }
+      };
+      rename(this.wordOrderTables.levels);
+      rename(this.wordOrderTables.categories);
+    },
+
+    // 当前筛选恰好是单个分类或单个等级时，返回对应的顺序表引用 { table, name }，否则返回 null
+    getActiveOrderRef(reqStr, levStr) {
+      const reqs = String(reqStr || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      if (reqs.length === 1)
+        return { table: this.wordOrderTables.categories, name: reqs[0] };
+      const levs = String(levStr || "")
+        .split("；")[0]
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      if (levs.length === 1)
+        return { table: this.wordOrderTables.levels, name: levs[0] };
+      return null;
+    },
+
+    // 仅从指定顺序表中移除 key（主动调序只影响当前查看的等级/分类，不波及其他分类）
+    removeOrderKeyFrom(ref, key) {
+      if (!ref || !key) return;
+      const arr = ref.table[ref.name];
+      if (!arr) return;
+      const i = arr.indexOf(key);
+      if (i !== -1) arr.splice(i, 1);
+    },
+
+    // 把词插入到指定顺序表中：尽量插在 afterKey 之后，否则追加到末尾
+    insertOrderKeyAfterIn(ref, word, afterKey) {
+      if (!ref || !word || !word.word) return;
+      if (!Object.prototype.hasOwnProperty.call(ref.table, ref.name))
+        this.$set(ref.table, ref.name, []);
+      const arr = ref.table[ref.name];
+      const exist = arr.indexOf(word.word);
+      if (exist !== -1) arr.splice(exist, 1);
+      const at = afterKey ? arr.indexOf(afterKey) : -1;
+      if (at !== -1) arr.splice(at + 1, 0, word.word);
+      else arr.push(word.word);
+    },
+
+    // 构建排序桶：按"分类输入项里的先后顺序"排列
+    // 1) 先内置分类（filterLevel 里按书写顺序）
+    // 2) 再自建分类（requireLevel 里按书写顺序）
+    // 每个桶对应一个分类自己的顺序表；单词归入第一个包含它的桶
+    buildOrderBuckets(reqStr, levStr) {
+      const levs = String(levStr || "")
+        .split("；")[0]
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      const reqs = String(reqStr || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      const buckets = [];
+      const push = (table, name) => {
+        const order = table && table[name];
+        if (!order || !order.length) return;
+        buckets.push({
+          name,
+          pos: new Map(order.map((w, i) => [w, i])),
+        });
+      };
+      levs.forEach((name) => push(this.wordOrderTables.levels, name));
+      reqs.forEach((name) => push(this.wordOrderTables.categories, name));
+      return buckets;
+    },
+
+    // 按各分类顺序表对过滤结果做稳定排序：
+    // 先按"命中哪个桶"（内置分类按输入顺序优先，其次自建分类），
+    // 桶内按该分类自己的顺序表；哪个桶都没命中的词保持原相对顺序排在最后
+    applyOrder(list, reqStr, levStr) {
+      const buckets = this.buildOrderBuckets(reqStr, levStr);
+      if (!buckets.length) return list;
+      const cache = new Map();
+      const keyOf = (word) => {
+        if (cache.has(word.word)) return cache.get(word.word);
+        let key = [buckets.length, 0];
+        for (let b = 0; b < buckets.length; b++) {
+          const p = buckets[b].pos.get(word.word);
+          if (p !== undefined) {
+            key = [b, p];
+            break;
+          }
+        }
+        cache.set(word.word, key);
+        return key;
+      };
+      // 注意 Infinity 相减会得到 NaN，这里统一用三态比较
+      const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
+      return list.slice().sort((a, b) => {
+        const ka = keyOf(a);
+        const kb = keyOf(b);
+        return cmp(ka[0], kb[0]) || cmp(ka[1], kb[1]);
+      });
+    },
+    // —— 各等级/分类独立顺序表维护方法：结束 ——
+
     async saveToWordList1() {
       const date = Date.now();
       let newW = null;
-      if (this.listWord && !this.addWord && !this.insertWord) {
-        this.listWord.word = this.addNewWord.word;
-        this.listWord.pronunciation = this.addNewWord.pronunciation;
-        this.listWord.phoneticSplit = this.addNewWord.phoneticSplit;
-        this.listWord.syllable = this.addNewWord.syllable;
-        this.listWord.roots = this.addNewWord.roots;
-        this.listWord.partOfSpeech = this.addNewWord.partOfSpeech;
-        this.listWord.collocation = this.addNewWord.collocation;
-        this.listWord.exampleSentence = this.addNewWord.exampleSentence;
-        this.listWord.exampleTranslation = this.addNewWord.exampleTranslation;
-        this.listWord.level = this.addNewWord.level;
-        this.listWord.wordNote = this.addNewWord.wordNote;
-        this.listWord.user1 = "0,0," + date;
-        this.listWord.date = date;
-        this.listWord.require = this.addNewWord.require;
-        this.listWord.favorite = 0;
-        this.listWord.user2 = "0,0," + date;
-        this.listWord.temp3 = "0,0";
-        this.studyWordList = this.getStudyWordList(1);
-      } else if (this.insertWord) {
-        if (this.listWord && this.insertWord) {
-          const index = this.wordList.findIndex(
+      if (this.insertWord) {
+        // 总词表负责单词内容：先判断该单词是否已在总词表中
+        let existingIndex = -1;
+        if (this.listWord) {
+          existingIndex = this.wordList.findIndex(
             (item) => item === this.listWord
           );
-          if (index !== -1) {
-            this.wordList.splice(index, 1);
-          }
+        }
+        // 防御：listWord 可能因去重等操作成为游离对象，按词文本再查一次
+        if (existingIndex === -1 && this.addNewWord.word) {
+          const twin = this.findWord(this.wordList, this.addNewWord.word);
+          if (twin) existingIndex = this.wordList.indexOf(twin);
         }
         newW = {
           number: this.addNewWord.number,
@@ -9793,53 +13339,140 @@ export default {
           temp3: "0,0",
         };
 
-        const index = this.wordList.findIndex(
-          (item) => item.word === this.studyWordList[this.wordIndex - 1].word
+        if (existingIndex !== -1) {
+          // 已存在：只更新释义等内容（掌握程度等学习进度保持不变），
+          // 总词表位置不动——显示顺序由各分类词表负责
+          const existing = this.wordList[existingIndex];
+          const oldKey = existing.word;
+          existing.number = newW.number;
+          existing.word = newW.word;
+          existing.pronunciation = newW.pronunciation;
+          existing.phoneticSplit = newW.phoneticSplit;
+          existing.syllable = newW.syllable;
+          existing.roots = newW.roots;
+          existing.partOfSpeech = newW.partOfSpeech;
+          existing.collocation = newW.collocation;
+          existing.exampleSentence = newW.exampleSentence;
+          existing.exampleTranslation = newW.exampleTranslation;
+          existing.level = newW.level;
+          existing.wordNote = newW.wordNote;
+          existing.require = newW.require;
+          // 与新词一致：并入当前查看的分类/分级，使其在当前分类中
+          // 真正排到当前词之后（否则对账会因"不属于该分类"把它从顺序表移除）
+          this.inheritActiveTags(existing);
+          // 词文本仅大小写变化时，其余顺序表原位改名以保持位置
+          this.renameOrderKey(oldKey, existing.word);
+          this.insertWordIntoSession(existing);
+        } else {
+          // 不存在：内容追加到总词表末尾，并并入当前查看的分类/分级，
+          // 避免保存后从当前词表中消失
+          this.inheritActiveTags(newW);
+          this.wordList.push(newW);
+          this.insertWordIntoSession(newW);
+        }
+        // 各分类词汇表负责显示顺序：只在当前查看的等级/分类内，
+        // 先删除该词以免重复，再插入到当前词之后；其他分类/等级中的顺序不受影响
+        const targetWord =
+          this.studyWordList[this.wordIndex - 1] &&
+          this.studyWordList[this.wordIndex - 1].word;
+        const insertRef = this.getActiveOrderRef(
+          this.requireLevel,
+          this.filterLevel
         );
-
-        if (index !== -1) {
-          this.wordList.splice(index + 1, 0, newW);
+        // 插入的就是当前词时无需调序（否则会把当前词挤到分类末尾）
+        if (insertRef && newW.word !== targetWord) {
+          this.removeOrderKeyFrom(insertRef, newW.word);
+          this.insertOrderKeyAfterIn(insertRef, newW, targetWord);
         }
-        this.studyWordList = this.getUpdate();
       } else {
-        if (this.listWord && this.addWord && !this.toEditWord) {
-          const index = this.wordList.findIndex(
+        // 判断所添加的单词是否已在词表中
+        let existingIndex = -1;
+        let oldKey = null;
+        if (this.listWord && this.addWord) {
+          existingIndex = this.wordList.findIndex(
             (item) => item === this.listWord
           );
-          if (index !== -1) {
-            this.wordList.splice(index, 1);
-          }
         }
-        newW = {
-          number: this.addNewWord.number,
-          word: this.addNewWord.word,
-          pronunciation: this.addNewWord.pronunciation,
-          phoneticSplit: this.addNewWord.phoneticSplit,
-          syllable: this.addNewWord.syllable,
-          roots: this.addNewWord.roots,
-          partOfSpeech: this.addNewWord.partOfSpeech,
-          collocation: this.addNewWord.collocation,
-          exampleSentence: this.addNewWord.exampleSentence,
-          exampleTranslation: this.addNewWord.exampleTranslation,
-          level: this.addNewWord.level,
-          wordNote: this.addNewWord.wordNote,
-          user1: "0,0," + date,
-          date: date,
-          require: this.addNewWord.require,
-          favorite: 0,
-          user2: "0,0," + date,
-          temp3: "0,0",
-        };
-        if (this.listWord && this.addWord && this.toEditWord) {
-          const index = this.wordList.findIndex(
-            (item) => item === this.listWord
-          );
-          if (index !== -1) {
-            this.$set(this.wordList, index, newW);
+        // 防御：listWord 可能因去重等操作成为游离对象，按词文本再查一次
+        if (existingIndex === -1 && this.addWord && this.addNewWord.word) {
+          const twin = this.findWord(this.wordList, this.addNewWord.word);
+          if (twin) existingIndex = this.wordList.indexOf(twin);
+        }
+        if (existingIndex !== -1) oldKey = this.wordList[existingIndex].word;
+        if (existingIndex !== -1) {
+          // 已在词表中：原位更新释义等内容与分类/等级标签，
+          // 掌握程度等学习进度（user1/user2/temp3）、收藏状态与检测日期保持不变
+          const existing = this.wordList[existingIndex];
+          existing.number = this.addNewWord.number;
+          existing.word = this.addNewWord.word;
+          existing.pronunciation = this.addNewWord.pronunciation;
+          existing.phoneticSplit = this.addNewWord.phoneticSplit;
+          existing.syllable = this.addNewWord.syllable;
+          existing.roots = this.addNewWord.roots;
+          existing.partOfSpeech = this.addNewWord.partOfSpeech;
+          existing.collocation = this.addNewWord.collocation;
+          existing.exampleSentence = this.addNewWord.exampleSentence;
+          existing.exampleTranslation = this.addNewWord.exampleTranslation;
+          existing.level = this.addNewWord.level;
+          existing.wordNote = this.addNewWord.wordNote;
+          existing.require = this.addNewWord.require;
+          if (this.addBatchWord) {
+            // 批量添加：未勾选"不改变已有单词的排列顺序"时，
+            // 把该词从各指定分类顺序表中移除，由对账机制重新追加到各指定分类末尾；
+            // 勾选时保持其在各分类中的原有顺序不变
+            if (!this.batchKeepOrder) {
+              const cats = String(this.batchRequire || "")
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean);
+              for (const c of cats) {
+                this.removeOrderKeyFrom(
+                  { table: this.wordOrderTables.categories, name: c },
+                  oldKey
+                );
+              }
+            }
+          } else if (!this.toEditWord) {
+            // 单个添加且点击"确定"：位置更新到词表末尾
+            //（总词表末尾；当前查看的分类/等级顺序表末尾由对账机制补回）
+            this.wordList.splice(existingIndex, 1);
+            this.wordList.push(existing);
+            const moveRef = this.getActiveOrderRef(
+              this.requireLevel,
+              this.filterLevel
+            );
+            if (moveRef) this.removeOrderKeyFrom(moveRef, oldKey);
           }
+          // 词文本被修改时，在其余顺序表中原位改名以保持位置
+          this.renameOrderKey(oldKey, existing.word);
           this.toEditWord = false;
-        } else this.wordList.push(newW);
-        this.studyWordList = this.getStudyWordList(1);
+        } else {
+          // 不在词表中的新单词：按正常逻辑添加到词表末尾
+          newW = {
+            number: this.addNewWord.number,
+            word: this.addNewWord.word,
+            pronunciation: this.addNewWord.pronunciation,
+            phoneticSplit: this.addNewWord.phoneticSplit,
+            syllable: this.addNewWord.syllable,
+            roots: this.addNewWord.roots,
+            partOfSpeech: this.addNewWord.partOfSpeech,
+            collocation: this.addNewWord.collocation,
+            exampleSentence: this.addNewWord.exampleSentence,
+            exampleTranslation: this.addNewWord.exampleTranslation,
+            level: this.addNewWord.level,
+            wordNote: this.addNewWord.wordNote,
+            user1: "0,0," + date,
+            date: date,
+            require: this.addNewWord.require,
+            favorite: 0,
+            user2: "0,0," + date,
+            temp3: "0,0",
+          };
+          this.wordList.push(newW);
+        }
+        // 插入单词后队列重建，索引复位到首词（原先由 getStudyWordList 内部完成）
+        this.wordIndex = 1;
+        this.studyWordList = this.getStudyWordList(1).slice();
       }
       if (this.addWord && !this.addBatchWord) {
         this.addWord = false;
@@ -9852,6 +13485,81 @@ export default {
       } else if (this.insertWord) {
         this.insertWord = false;
       }
+      // 单词内容/分类标签/词表成员已改变，显式失效选词缓存
+      this.invalidateSegmentCache();
+    },
+
+    // 助记&笔记字段编解码：词表文件是"一行一条记录、字段用 || 分隔"的纯文本，
+    // 所以把真实换行编码为字面 "\n"，并把反斜杠、竖线一并转义，避免破坏行/字段分隔。
+    // 空内容（含仅空白、仅空行）统一落盘为哨兵 "-"，与历史格式保持一致。
+    encodeWordNote(value) {
+      const s = String(value == null ? "" : value);
+      if (s.trim() === "") return "-";
+      return s
+        .replace(/\r\n?/g, "\n")
+        .replace(/[\\\n|]/g, (m) =>
+          m === "\\" ? "\\\\" : m === "\n" ? "\\n" : "\\p"
+        );
+    },
+
+    // 与 encodeWordNote 对称的解码。历史单行数据不含转义序列，会原样返回，因此兼容旧词表。
+    decodeWordNote(value) {
+      const s = String(value == null ? "" : value);
+      if (s === "-" || s === "") return "";
+      return s.replace(/\\([\\np])/g, (m, c) =>
+        c === "\\" ? "\\" : c === "n" ? "\n" : "|"
+      );
+    },
+
+    // 导出字段清洗：换行归一为空格，半角 | 转全角 ｜，避免破坏 || 分隔与“每行一个单词”
+    cleanExportField(value) {
+      return String(value == null ? "" : value)
+        .replace(/\r\n?/g, "\n")
+        .replace(/\n/g, " ")
+        .replace(/\|/g, "｜");
+    },
+
+    // 导出当前词表单词为 TXT：勾选项用 || 分隔，每行一个单词
+    exportCurrentWordList() {
+      const fields = this.exportWordFields.filter((f) => f.checked);
+      if (!fields.length) {
+        alert("请至少勾选一个导出项目。");
+        return;
+      }
+      const list = this.exportCurrentList;
+      if (!list || !list.length) {
+        alert("当前词表为空，没有可导出的单词。");
+        return;
+      }
+      const lines = list.map((item) =>
+        fields
+          .map((f) => {
+            let v = item[f.field];
+            if (f.key === "wordNote") v = this.decodeWordNote(v);
+            return this.cleanExportField(v);
+          })
+          .join("||")
+      );
+      const text = lines.join("\n");
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const stamp =
+        now.getFullYear() +
+        pad(now.getMonth() + 1) +
+        pad(now.getDate()) +
+        pad(now.getHours()) +
+        pad(now.getMinutes());
+      const fileName = "PDJ-WordList-export_" + stamp + ".txt";
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      alert("已下载到本地：" + fileName);
     },
 
     saveToLocal() {
@@ -9869,7 +13577,7 @@ export default {
             item.exampleSentence != "" ? item.exampleSentence : "-",
             item.exampleTranslation != "" ? item.exampleTranslation : "-",
             item.level || "0",
-            item.wordNote != "" ? item.wordNote : "-",
+            this.encodeWordNote(item.wordNote),
             item.user1 || "0,0,0",
             item.date || 0,
             item.require || "0",
@@ -9879,7 +13587,15 @@ export default {
           ];
           return parts.join("||");
         });
-        const textContent = lines.join("\n");
+        // 首行写入顺序表头，导出后再导入可恢复各等级/分类的展示顺序；
+        // 第二行写入设置头，使恢复备份时同时还原所有设置
+        const orderHeader =
+          "##WORD_ORDER||" + JSON.stringify(this.wordOrderTables);
+        const settingsHeader =
+          "##WORD_SETTINGS||" +
+          (window.localStorage.getItem("wordReciterSettings") || "[]");
+        const textContent =
+          orderHeader + "\n" + settingsHeader + "\n" + lines.join("\n");
         const blob = new Blob([textContent], { type: "text/plain" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -9905,7 +13621,25 @@ export default {
       }
     },
 
-    async saveToWordListFile() {
+    saveToWordListFile() {
+      // 词表未成功加载时禁止保存：此时 wordList 可能为空或不完整，
+      // 直接写入会覆盖服务器上的完整词表
+      if (!this.wordListLoaded) {
+        alert(
+          "单词表尚未成功加载，为避免覆盖服务器上的词表，本次改动未保存。请刷新页面或恢复网络后重试。"
+        );
+        return Promise.resolve();
+      }
+      // 串行化写入：上一次写完再执行下一次，执行时读取当时最新的 wordList，
+      // 保证快速连续修改时最后一次修改是最终内容；存储格式不变
+      const run = () => this.writeWordListFile();
+      this._wordListSaveChain = (
+        this._wordListSaveChain || Promise.resolve()
+      ).then(run, run);
+      return this._wordListSaveChain;
+    },
+
+    async writeWordListFile() {
       try {
         const lines = this.wordList.map((item) => {
           const parts = [
@@ -9920,7 +13654,7 @@ export default {
             item.exampleSentence != "" ? item.exampleSentence : "-",
             item.exampleTranslation != "" ? item.exampleTranslation : "-",
             item.level || "0",
-            item.wordNote != "" ? item.wordNote : "-",
+            this.encodeWordNote(item.wordNote),
             item.user1 || "0,0,0",
             item.date || 0,
             item.require || "0",
@@ -9930,8 +13664,18 @@ export default {
           ];
           return parts.join("||");
         });
-
-        const textContent = lines.join("\n");
+        // 首行写入顺序表头，第二行写入设置头，保证展示顺序与设置均可持久化；
+        // 词表为空时仍保留这两行头，确保“清空单词表”后设置不丢失
+        const orderHeader =
+          "##WORD_ORDER||" + JSON.stringify(this.wordOrderTables);
+        const settingsHeader =
+          "##WORD_SETTINGS||" +
+          (window.localStorage.getItem("wordReciterSettings") || "[]");
+        const textContent =
+          orderHeader +
+          "\n" +
+          settingsHeader +
+          (lines.length === 0 ? "" : "\n" + lines.join("\n"));
         await localforage.setItem(
           this.user.username + "/PDJ-WordList.txt",
           textContent
@@ -9956,22 +13700,109 @@ export default {
       }
     },
     resetAll() {
+      const rawTarget = this.resetMasteryTarget;
+      const targetLevel = Number(rawTarget);
+      // 非数字、负数或超出掌握程度合法上限（0 ~ maxLevel-1）时拒绝写入
+      if (
+        rawTarget === "" ||
+        rawTarget === null ||
+        rawTarget === undefined ||
+        !Number.isInteger(targetLevel) ||
+        targetLevel < 0 ||
+        targetLevel > this.resetTargetMax
+      ) {
+        window.alert(
+          "掌握程度必须为 0 到 " + this.resetTargetMax + " 之间的整数。"
+        );
+        return;
+      }
+      // 单词范围本身无效时不重置，避免误把全量当成范围结果
+      if (this.wordRangeEnabled && this.wordRangeInvalid) {
+        window.alert(
+          "单词范围无效（需满足 1 ≤ 起始序号 < 结束序号），本次未做任何修改。"
+        );
+        return;
+      }
+      // 与学习取词共用 getSelectedSegmentList：日期/分类/分类排除筛选 + 单词范围截取
+      // 都在同一条链路上完成，重置范围与学习范围保持一致
+      const targetList = this.getSelectedSegmentList();
+      if (targetList.length === 0) {
+        window.alert(
+          this.wordRangeEnabled
+            ? "当前「单词范围」第 " +
+                this.wordRangeStart +
+                "–" +
+                this.wordRangeEnd +
+                " 个内没有符合筛选条件的单词，本次未做任何修改。"
+            : "当前筛选条件下没有符合条件的单词，本次未做任何修改。"
+        );
+        return;
+      }
+      const rangeText = this.wordRangeEnabled
+        ? "当前词表中按「单词范围」截取的第 " +
+          this.wordRangeStart +
+          "–" +
+          this.wordRangeEnd +
+          " 个（共 " +
+          targetList.length +
+          " 个）单词"
+        : "当前词表中的所有单词";
       const isConfirm = window.confirm(
-        "所有单词掌握程度将重置为0，检测日期重置为当前日期，但不会改变收藏状态。确定吗？"
+        rangeText +
+          "，其掌握程度将重置为" +
+          targetLevel +
+          "，收藏状态将一并清空，检测日期重置为当前日期；今日新词学习已完成数也将清零。确定吗？"
       );
       if (!isConfirm) return;
       const date = Date.now();
-      for (let i = 0; i < this.wordList.length; i++) {
+      let resetCount = 0;
+      for (let i = 0; i < targetList.length; i++) {
+        const obj = targetList[i];
         if (!this.isUser2) {
-          this.wordList[i].user1 =
-            "0," + this.wordList[i].user1.split(",")[1] + "," + date;
-          this.wordList[i].temp3 = "0," + this.wordList[i].temp3.split(",")[1];
+          // user1 格式为"掌握程度,收藏状态,检测日期"，第二段是收藏状态(0未收藏/1已收藏)
+          obj.user1 = targetLevel + ",0," + date;
+          obj.temp3 = "0," + obj.temp3.split(",")[1];
         } else {
-          this.wordList[i].user2 =
-            "0," + this.wordList[i].user2.split(",")[1] + "," + date;
-          this.wordList[i].temp3 = this.wordList[i].temp3.split(",")[0] + ",0";
+          obj.user2 = targetLevel + ",0," + date;
+          obj.temp3 = obj.temp3.split(",")[0] + ",0";
         }
+        resetCount++;
       }
+      // 掌握程度/收藏/检测日期已被整体改写，显式失效选词缓存
+      this.invalidateSegmentCache();
+      // 同步清零今日新词学习已完成数（内存态 + 本地记录）
+      this.awarenessTodayCount = 0;
+      this.awarenessDate = this.beijingStartOfDay();
+      try {
+        window.localStorage.removeItem(
+          "wordReciterAwareness::" + this.user.username
+        );
+      } catch (e) {
+        console.warn("新词学习进度清除失败", e);
+      }
+      const rangeSuffix = this.wordRangeEnabled
+        ? "（已按「单词范围」第 " +
+          this.wordRangeStart +
+          "–" +
+          this.wordRangeEnd +
+          " 个执行）"
+        : "";
+      window.alert(
+        "重置完成：" +
+          resetCount +
+          "个单词的掌握程度已重置为" +
+          targetLevel +
+          "，收藏状态已清除，今日新词学习已完成数已清零" +
+          rangeSuffix +
+          "。"
+      );
+    },
+
+    // 显式失效选词计算（selectedBaseOrderedList 依赖本版本号，递增即强制重算）：
+    // 只在真正改动词条数据的操作里调用；答题只更新 user1/user2（computed 自身会跟踪），
+    // 不调用本方法，避免列表重算时重新乱序
+    invalidateSegmentCache() {
+      this.segmentCacheVersion++;
     },
 
     updateWordProperty(targetWord, newProperties) {
@@ -9984,6 +13815,7 @@ export default {
         return;
       }
       Object.assign(target, newProperties);
+      this.invalidateSegmentCache();
     },
 
     initUtter() {
@@ -10000,9 +13832,9 @@ export default {
       this.testDone = [];
       this.showNewWordList = !this.showNewWordList;
       setTimeout(() => {
-        document
-          .getElementById(this.wordIndex)
-          .scrollIntoView({ block: "start", behavior: "smooth" });
+        // 关闭列表时元素已随 v-if 卸载，需判空避免 TypeError
+        const el = document.getElementById(this.wordIndex);
+        if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
       }, 100);
     },
 
@@ -10178,20 +14010,20 @@ export default {
             .then((response) => response.blob())
             .then((blob) => {
               if (blob.size == 0) {
+                console.log("too many requests to azure TTS!!!!");
                 if (type == 1) {
                   this.ttsWrong = true;
                   if (this.timeOutId4) clearTimeout(this.timeOutId4);
                   this.timeOutId4 = setTimeout(() => {
                     this.ttsWrong = false;
                   }, 1000);
-                  return;
-                } else {
-                  console.log("too many requests to azure TTS!!!!");
-                  return;
                 }
+                // 空音频不能直接卡住，跳过当前项继续后续朗读
+                if (this.readCount != 0) this.handleRead();
+                return;
               }
               localforage
-                .setItem(this.TTSurl + text, blob)
+                .setItem(this.TTSurl + text, { ttsBlob: blob })
                 .then(() => {})
                 .catch(() => {});
 
@@ -10232,6 +14064,7 @@ export default {
             this.timeOutId4 = setTimeout(() => {
               this.ttsWrong = false;
             }, 1000);
+            if (this.readCount != 0) this.handleRead();
             return;
           } else {
             this.openAlert(1, this.$t("repeater.alert010"));
@@ -10308,11 +14141,13 @@ export default {
             .then((blob) => {
               if (blob.size == 0) {
                 console.log("too many requests to azure TTS");
+                // 空音频跳过当前项，继续后续朗读
+                if (this.readCount != 0) this.handleRead();
                 return;
               }
 
               localforage
-                .setItem(this.TTSurlO + text, blob)
+                .setItem(this.TTSurlO + text, { ttsBlob: blob })
                 .then(() => {})
                 .catch(() => {});
 
@@ -10339,6 +14174,7 @@ export default {
         })
         .catch(() => {
           this.openAlert(1, this.$t("repeater.alert010"));
+          if (this.readCount != 0) this.handleRead();
           return;
         });
     },
@@ -10440,12 +14276,19 @@ export default {
       this.translatorUrl = "ali-translator:default";
     },
     cleanUp() {
+      this.showLevelMemoBox = false;
+      // 正常清理即解除答题锁定，避免只能等 6 秒兜底
+      if (this.timeOutId7) clearTimeout(this.timeOutId7);
+      this.timeOutId7 = null;
+      this.answerLocked = false;
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       if (this.audio) this.audio.pause();
       if (this.currentAudio) this.currentAudio.pause();
       if (this.audioRecorded) this.audioRecorded.pause();
       if (this.timeOutId2) clearTimeout(this.timeOutId2);
       if (this.timeOutId4) clearTimeout(this.timeOutId4);
+      if (this.timeOutId5) clearTimeout(this.timeOutId5);
+      if (this.timeOutId6) clearTimeout(this.timeOutId6);
       if (this.timeOutId3) clearTimeout(this.timeOutId3);
       if (this.onRecPlay) this.onRecPlay = false;
       if (this.intervalId) clearInterval(this.intervalId);
@@ -10617,21 +14460,37 @@ export default {
     },
 
     key(event) {
-      if (this.isSetting || this.isInstruction || this.showReadAll) return;
+      // 自然拼读规则编辑弹窗打开期间，禁用方向键切词与朗读、回车跳词
+      if (
+        this.isSetting ||
+        this.isInstruction ||
+        this.showReadAll ||
+        this.showLevelMemoEditor
+      )
+        return;
       if (event.which === 39 || event.key === "Enter" || event.keyCode === 13) {
         if (this.editWord || this.addWord) return;
         if (
           (event.key === "Enter" || event.keyCode === 13) &&
           (this.showDic || this.showRead || this.showSpell || this.showCloze)
         ) {
-          if (this.showSpell && !this.isCorrect) event.preventDefault();
-          if (
-            ((this.showDic || this.showRead) &&
-              (!this.realCheck || !this.isRight)) ||
-            (this.showSpell && !this.isCorrect) ||
-            (this.showCloze && !this.isClozeRight)
-          ) {
+          // 可提交条件：听写输满、拼写字母填满、填空已完成作答
+          const answerReady = this.showSpell
+            ? this.isStudying
+              ? this.currentSpelling.length === this.originalItems.length &&
+                this.originalItems.length > 0
+              : this.isCorrect
+            : this.showCloze
+            ? this.showFeedback
+            : this.isDictationReady;
+          if (!answerReady) {
+            if (this.showSpell) event.preventDefault();
             this.readTestWord();
+            return;
+          }
+          // 学习/测试模式先提交判题，避免直接跳词；判过一次后不再重复
+          if (!this.isAnswered) {
+            this.checkAnswser();
             return;
           }
         } else if (
@@ -10655,12 +14514,7 @@ export default {
         if (this.isTesting && !this.isAnswered) {
           return;
         }
-        if (this.editWord) {
-          this.blurActiveInput();
-          setTimeout(() => {
-            this.toLastWord();
-          }, 100);
-        } else this.toLastWord();
+        this.toLastWord();
       } else if (event.which === 40) {
         this.readTestWord();
       } else if (event.which === 38) {
@@ -10670,6 +14524,7 @@ export default {
     },
 
     handleResize() {
+      this.viewportWidth = window.innerWidth;
       this.mobileScreen = this.checkMobileScreen();
       this.resized = true;
     },
@@ -10677,6 +14532,8 @@ export default {
       this.cleanUp();
       if (this.toMedia) {
         this.itemName = "";
+        // 后缀状态也要复位，否则下次进入媒体浏览会从上次的 -1/-2 变体继续
+        this.suf = "";
         this.cleanUp();
         this.playCount = 0;
         if (
@@ -10686,6 +14543,7 @@ export default {
           this.isAnswered = false;
           this.answerWord = "";
           this.isCorrect = false;
+          this.combineLetterCorrect = false;
         }
         if (this.showSelect || this.showSelectT) this.clzGenerateOptions();
 
@@ -10742,6 +14600,9 @@ export default {
         return;
       }
       if (this.showFav) {
+        // 从收藏列表退出时恢复进入前的学习全集与位置
+        this.studyWordList = this.testAllList;
+        this.wordIndex = this.tempIndex;
         this.showFav = false;
         return;
       }
@@ -10771,6 +14632,15 @@ export default {
 </script>
 
 <style scoped>
+/* 顶部单词信息（掌握程度/序号/等级/分类）：最宽不超过网页的一半，超出用 ... 省略 */
+.head-word-info {
+  display: inline-block;
+  max-width: 50vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
 .radio-item {
   font-weight: 300;
   color: beige;
@@ -11362,19 +15232,19 @@ input:checked + .clz-slider:before {
   flex-wrap: wrap;
   gap: 5px;
   justify-content: center;
-  min-height: 85px;
+  min-height: 65px;
   align-items: center;
   border-radius: 0 0 8px 0;
 }
 .spelled-letter {
-  width: 35px;
-  height: 35px;
+  width: 50px;
+  height: 50px;
   background-color: #f1f5f9;
   border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
+  font-size: 35px;
   font-weight: 600;
   color: #2c3e50;
   transition: all 0.3s ease;
@@ -11521,6 +15391,17 @@ input:checked + .clz-slider:before {
   overflow: hidden;
 }
 
+/* 分类多选列表（可选分类/已有分类/排除分类）：固定两行高，超出纵向滚动 */
+.category-chips {
+  /* 行高固定为 1.2，行高 + 上下内边距(0.25em×0.9em)≈1.53em，两行加间距 0.5em ≈ 3.56em */
+  line-height: 1.2;
+  max-height: 3.56em;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 #repeater .repeater {
   text-align: center;
   height: 100%;
@@ -11544,7 +15425,8 @@ input:checked + .clz-slider:before {
   background-color: white;
 }
 
-input.input.input--repeater {
+input.input.input--repeater,
+textarea.input.input--repeater {
   margin: 0.3em 0;
   display: inline;
   width: 8em;
@@ -11588,6 +15470,17 @@ header {
   user-select: text;
 }
 
+/* 设置框背后的全屏透明遮罩：点击框外关闭设置框 */
+.setting-box-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1009;
+  background: transparent;
+}
+
 .settingBox {
   position: relative;
   color: white;
@@ -11601,6 +15494,124 @@ header {
   overflow-x: hidden;
   padding: 0 10px;
   box-sizing: border-box;
+}
+
+.rename-category-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+}
+
+.rename-category-modal {
+  background: #2d3748;
+  color: white;
+  padding: 1.5em;
+  border-radius: 10px;
+  width: 90%;
+  max-width: 30em;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+.rename-category-tabs {
+  display: flex;
+  gap: 0.5em;
+  margin-bottom: 1em;
+}
+.rename-category-tab {
+  flex: 1;
+  padding: 0.5em;
+  border: none;
+  border-radius: 6px;
+  background: #4a5568;
+  color: white;
+  font-size: 1em;
+  cursor: pointer;
+}
+.rename-category-tab.active {
+  background: springgreen;
+  color: #1a202c;
+  font-weight: bold;
+}
+
+/* 旧词复习中拼读练习弹窗 */
+.phonics-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 3000;
+}
+
+.phonics-modal-close {
+  position: fixed;
+  top: 0.5em;
+  right: 0.5em;
+  color: #fff;
+  font-size: 2em;
+  cursor: pointer;
+  z-index: 3001;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 50%;
+  padding: 0.2em;
+}
+
+.phonics-modal-card {
+  max-height: 85vh;
+}
+
+/* 自然拼读规则提醒框：悬浮固定在屏幕左侧，宽 30%、高 100% */
+.levelMemoBox {
+  position: fixed;
+  left: 0;
+  top: 0em;
+  width: 20%;
+  height: 100%;
+  margin: 0;
+  padding: 0.5em 0.8em;
+  background-color: #2d3748;
+  border: 1px solid #4a5568;
+  border-radius: 0.5em;
+  box-sizing: border-box;
+  color: white;
+  font-size: 1rem;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 1008;
+}
+
+.levelMemoContent {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  white-space: pre-line;
+  line-height: 1.5;
+}
+
+.levelMemoPart + .levelMemoPart {
+  margin-top: 0.6em;
+  padding-top: 0.6em;
+  border-top: 1px dashed #4a5568;
+}
+
+/* 自然拼读规则中成对 # 标记的关键词：放大加粗显示 */
+.levelMemoKey {
+  font-size: 1.28em;
+  font-weight: bold;
+  color: yellow;
 }
 
 .showMsg {
@@ -11753,6 +15764,10 @@ input:disabled {
   #repeater .repeater {
     margin: 0;
   }
+  /* 手机端屏幕过窄，拼读规则提醒框显示不下，仅电脑端显示 */
+  .levelMemoBox {
+    display: none;
+  }
   .layout2-container {
     flex-direction: column;
   }
@@ -11791,7 +15806,8 @@ input:disabled {
     width: 100%;
   }
 
-  input.input.input--repeater {
+  input.input.input--repeater,
+  textarea.input.input--repeater {
     width: 7em;
     margin: 0.3em 0;
     border-radius: 3px;
@@ -12265,5 +16281,15 @@ input:disabled {
 }
 .fullscreen-video::-moz-media-controls {
   display: none !important;
+}
+/* 答题朗读期间的全屏点击锁定层 */
+.answer-lock-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6000;
+  background: transparent;
 }
 </style>

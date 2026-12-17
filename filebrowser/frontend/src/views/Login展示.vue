@@ -24,7 +24,11 @@
           "
           :style="{
             border:
-              isReminder || isMistakeBook || isWordReciter
+              isReminder ||
+              isMistakeBook ||
+              isWordReciter ||
+              isReading ||
+              isMindmap
                 ? '1px solid #efefef'
                 : '1px solid #2196f3',
           }"
@@ -41,11 +45,11 @@
             text-align: center;
           "
           :style="{
-            border: !isReminder ? '1px solid #efefef' : '1px solid #2196f3',
+            border: !isMistakeBook ? '1px solid #efefef' : '1px solid #2196f3',
           }"
-          @click="clickReminder"
+          @click="clickMistakeBook"
         >
-          {{ $t("reminder.nameReminder") }}
+          {{ $t("reminder.nameMistakeBook") }}
         </span>
       </div>
       <div
@@ -80,11 +84,50 @@
             text-align: center;
           "
           :style="{
-            border: !isMistakeBook ? '1px solid #efefef' : '1px solid #2196f3',
+            border: !isReminder ? '1px solid #efefef' : '1px solid #2196f3',
           }"
-          @click="clickMistakeBook"
+          @click="clickReminder"
         >
-          {{ $t("reminder.nameMistakeBook") }}
+          {{ $t("reminder.nameReminder") }}
+        </span>
+      </div>
+      <div
+        style="
+          display: flex;
+          justify-content: space-between;
+          margin: 0 0 8px 0;
+          gap: 5px;
+        "
+      >
+        <span
+          style="
+            padding: 10px 20px;
+            background-color: white;
+            cursor: pointer;
+            width: 50%;
+            text-align: center;
+          "
+          :style="{
+            border: isReading ? '1px solid #2196f3' : '1px solid #efefef',
+          }"
+          @click="clickReading"
+        >
+          {{ $t("login.readingDayDayUp") }}
+        </span>
+        <span
+          style="
+            padding: 10px 20px;
+            background-color: white;
+            cursor: pointer;
+            width: 50%;
+            text-align: center;
+          "
+          :style="{
+            border: isMindmap ? '1px solid #2196f3' : '1px solid #efefef',
+          }"
+          @click="clickMindmap"
+        >
+          {{ $t("login.mindmap") }}
         </span>
       </div>
       <input
@@ -137,9 +180,19 @@
         class="input input--block"
         style="margin-top: 8px"
       >
-        <option value="">单行版</option>
-        <option value="https://niubility000.github.io/a/">PDJ计算天天练</option>
-        <option value="https://niubility000.github.io/b/">PDJ阅读天天练</option>
+        <option value="">{{ $t("login.singleLineVersion") }}</option>
+        <option :value="`${staticURL}/f.html`">
+          {{ $t("login.pdjIpaPhonics") }}
+        </option>
+        <option :value="`${staticURL}/a.html`">
+          {{ $t("login.pdjCalcDayDayUp") }}
+        </option>
+        <option :value="`${staticURL}/b.html`">
+          {{ $t("login.pdjReadingDayDayUp") }}
+        </option>
+        <option :value="`${staticURL}/c.html`">
+          {{ $t("login.pdjMindmap") }}
+        </option>
       </select>
 
       <p @click="toggleMode" v-if="signup">
@@ -159,7 +212,7 @@
           >delete</i
         >
       </button>
-      <button class="action" @click="showAlert">
+      <button class="action" @click="openHelp">
         <i style="color: red; font-size: 1.5em" class="material-icons">help</i>
       </button>
     </div>
@@ -234,19 +287,97 @@
         </button>
       </div>
     </div>
+    <div
+      v-if="showHelp"
+      @click.self="showHelp = false"
+      @touchmove.stop
+      style="
+        position: fixed;
+        inset: 0;
+        background-color: rgba(0, 0, 0, 0.45);
+        z-index: 1012;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1em;
+      "
+    >
+      <div
+        style="
+          background-color: white;
+          color: #333;
+          border-radius: 10px;
+          max-width: 34em;
+          width: 100%;
+          max-height: 82%;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+        "
+      >
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.8em 1em;
+            border-bottom: 1px solid #eee;
+          "
+        >
+          <strong>{{ $t("login.instructions") }}</strong>
+          <span
+            style="cursor: pointer; font-size: 1.4em; line-height: 1"
+            @click="showHelp = false"
+            >×</span
+          >
+        </div>
+        <div
+          style="
+            padding: 1em;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            line-height: 1.7;
+            font-size: 14px;
+            user-select: text;
+            -webkit-user-select: text;
+          "
+          v-text="helpText"
+        ></div>
+        <div
+          style="
+            padding: 0.8em 1em;
+            border-top: 1px solid #eee;
+            text-align: right;
+          "
+        >
+          <button @click="showHelp = false">{{ $t("buttons.ok") }}</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script>
 import * as auth from "@/utils/auth";
 import localforage from "localforage";
-import { logoURL, recaptcha, recaptchaKey, signup } from "@/utils/constants";
+import {
+  logoURL,
+  recaptcha,
+  recaptchaKey,
+  signup,
+  staticURL,
+} from "@/utils/constants";
 
 export default {
   name: "login",
   computed: {
     signup: () => signup,
     logoURL: () => logoURL,
+    staticURL: () => staticURL,
+    helpText: function () {
+      return this.$t("login.helpText");
+    },
   },
   data: function () {
     return {
@@ -260,6 +391,8 @@ export default {
       isReminder: Number(window.localStorage.getItem("isReminder")) == 1,
       isWordReciter: Number(window.localStorage.getItem("isWordReciter")) == 1,
       isMistakeBook: Number(window.localStorage.getItem("isMistakeBook")) == 1,
+      isReading: Number(window.localStorage.getItem("isReading")) == 1,
+      isMindmap: Number(window.localStorage.getItem("isMindmap")) == 1,
       firstLogin: window.localStorage.getItem("lastRawToken") == null,
       noCachedMedia: false,
       noCachedOther: false,
@@ -268,6 +401,7 @@ export default {
       cleanMedia: false,
       cleanSrtandSettings: false,
       showCleanUp: false,
+      showHelp: false,
       selectedApp: "",
     };
   },
@@ -295,6 +429,14 @@ export default {
       if (this.isWordReciter) window.localStorage.setItem("isWordReciter", 1);
       else window.localStorage.setItem("isWordReciter", 0);
     },
+    isReading() {
+      if (this.isReading) window.localStorage.setItem("isReading", 1);
+      else window.localStorage.setItem("isReading", 0);
+    },
+    isMindmap() {
+      if (this.isMindmap) window.localStorage.setItem("isMindmap", 1);
+      else window.localStorage.setItem("isMindmap", 0);
+    },
   },
 
   mounted() {
@@ -319,17 +461,16 @@ export default {
       if (this.selectedApp) {
         const url = this.selectedApp;
         window.localStorage.setItem("selectedApp", url);
-        window.open(url, "_blank");
+        // 手机浏览器会拦截 change 事件里的 window.open，改为同标签页跳转
+        window.location.href = url;
         this.selectedApp = "";
       }
     },
     cleanUp() {
       this.showCleanUp = true;
     },
-    showAlert() {
-      alert(
-        "本套学习软件永久开源、免费，不定期更新。\n\n离线APP模式使用方法：可先将当前登录页加入浏览器书签(或收藏)，再正常登录，并浏览所有需要在离线状态下访问的资源，然后退出后改为离线登录。以后在断网时可直接从书签或 IP地址:端口 进入离线登陆页面。离线APP模式下，当无法连接服务器时，请勿使用浏览器刷新按钮，否则会强行从服务器更新内容，造成页面无法显示，在此情况下可关闭页面，重新从书签或 IP地址:端口 进入。"
-      );
+    openHelp() {
+      this.showHelp = true;
     },
     cleanUpNow() {
       if (this.cleanSrtandSettings) {
@@ -369,6 +510,8 @@ export default {
       if (this.isReminder) this.clickReminder();
       else if (this.isMistakeBook) this.clickMistakeBook();
       else if (this.isWordReciter) this.clickWordReciter();
+      else if (this.isReading) this.clickReading();
+      else if (this.isMindmap) this.clickMindmap();
       else this.clickRepeater();
       this.showResult();
       this.showCleanUp = false;
@@ -414,23 +557,45 @@ export default {
       this.isReminder = false;
       this.isMistakeBook = false;
       this.isWordReciter = false;
+      this.isReading = false;
+      this.isMindmap = false;
     },
 
     clickReminder() {
       this.isReminder = true;
       this.isMistakeBook = false;
       this.isWordReciter = false;
+      this.isReading = false;
+      this.isMindmap = false;
     },
 
     clickMistakeBook() {
       this.isReminder = false;
       this.isMistakeBook = true;
       this.isWordReciter = false;
+      this.isReading = false;
+      this.isMindmap = false;
     },
     clickWordReciter() {
       this.isReminder = false;
       this.isMistakeBook = false;
       this.isWordReciter = true;
+      this.isReading = false;
+      this.isMindmap = false;
+    },
+    clickReading() {
+      this.isReminder = false;
+      this.isMistakeBook = false;
+      this.isWordReciter = false;
+      this.isReading = true;
+      this.isMindmap = false;
+    },
+    clickMindmap() {
+      this.isReminder = false;
+      this.isMistakeBook = false;
+      this.isWordReciter = false;
+      this.isReading = false;
+      this.isMindmap = true;
     },
 
     showResult() {
@@ -478,6 +643,8 @@ export default {
         if (this.isWordReciter) this.$router.push("/files-WordReciter");
         else if (this.isReminder) this.$router.push("/files-Reminder");
         else if (this.isMistakeBook) this.$router.push("/files-MistakeBook");
+        else if (this.isReading) this.$router.push("/files-Reading");
+        else if (this.isMindmap) this.$router.push("/files-Mindmap");
         else this.$router.push({ path: redirect });
       } catch (e) {
         if (e.message == 409) {

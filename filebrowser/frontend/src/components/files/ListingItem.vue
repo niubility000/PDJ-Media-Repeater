@@ -122,7 +122,9 @@ export default {
       if (this.readOnly == undefined && this.user.dateFormat) {
         return moment(this.modified).format("L LT");
       }
-      return moment(this.modified).fromNow();
+      // 服务器时钟比客户端快时，文件时间戳会落在“未来”而显示“几秒后”。
+      // 这里对服务器时间人为减 30 秒，使其回到过去，显示为“几秒前”。
+      return moment(this.modified).subtract(30, "seconds").fromNow();
     },
     dragStart: function () {
       clearTimeout(this.timeOutEvent);

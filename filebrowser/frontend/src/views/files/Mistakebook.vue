@@ -40,7 +40,7 @@
             <span style="margin: 0">
               题号：{{ showItem?.id }}: {{ showItem?.user }}-{{
                 showItem?.subject
-              }}-{{ showItem?.subClass }}-{{ showItem?.questionType }}
+              }}-{{ showItem?.subClass }}
             </span>
             <div style="display: flex; align-items: center">
               <button
@@ -98,7 +98,7 @@
               @click="handleLinkClick"
               style="
                 min-height: 158px;
-                padding: 0 8px;
+                padding: 8px;
                 margin: 0.25em 0;
                 border: 1px solid lightblue;
               "
@@ -132,7 +132,7 @@
               @click="handleLinkClick"
               style="
                 min-height: 55px;
-                padding: 0 8px;
+                padding: 8px;
                 margin: 0.25em 0;
                 border: 1px solid lightblue;
               "
@@ -167,7 +167,7 @@
                 @click="handleLinkClick"
                 style="
                   min-height: 55px;
-                  padding: 0 8px;
+                  padding: 8px;
                   margin: 0.25em 0;
                   border: 1px solid lightblue;
                 "
@@ -184,35 +184,37 @@
             </div>
           </div>
 
-          <!-- 可编辑原始错题 -->
+          <!-- 可编辑完整试卷 -->
           <div
             style="margin-top: 1em"
             @dblclick="openQuestionEditor(showItem, 55)"
           >
-            <strong style="color: blue">原始错题：</strong>
+            <strong style="color: blue">完整试卷：</strong>
             <div>
               <div
                 v-html="
                   !(
-                    showItem.originalText.replace(/<[^>]*>/g, '').trim()
-                      .length == 0 &&
-                    !/(img|video|audio)/i.test(showItem.originalText || '')
+                    getOriginalText(showItem)
+                      .replace(/<[^>]*>/g, '')
+                      .trim().length == 0 &&
+                    !/(img|video|audio)/i.test(getOriginalText(showItem) || '')
                   )
-                    ? ex(showItem.originalText)
+                    ? ex(getOriginalText(showItem))
                     : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
                 "
                 @click="handleLinkClick"
                 style="
                   min-height: 55px;
-                  padding: 0 8px;
+                  padding: 8px;
                   margin: 0.25em 0;
                   border: 1px solid lightblue;
                 "
                 :style="{
                   background: !(
-                    showItem.originalText.replace(/<[^>]*>/g, '').trim()
-                      .length == 0 &&
-                    !/(img|video|audio)/i.test(showItem.originalText || '')
+                    getOriginalText(showItem)
+                      .replace(/<[^>]*>/g, '')
+                      .trim().length == 0 &&
+                    !/(img|video|audio)/i.test(getOriginalText(showItem) || '')
                   )
                     ? 'white'
                     : '#d4edda',
@@ -222,7 +224,7 @@
           </div>
 
           <div style="margin: 16px 0">
-            <strong style="color: green">题型总结：</strong>
+            <strong style="color: green">考点总结：</strong>
             <div
               class="v-html-content"
               v-html="
@@ -230,8 +232,7 @@
                   finalQuestionTypeSummary.find(
                     (i) =>
                       i.subject === showItem.subject?.trim() &&
-                      i.subClass === showItem.subClass?.trim() &&
-                      i.questionType === showItem.questionType?.trim()
+                      i.subClass === showItem.subClass?.trim()
                   )?.questionTypeSummary || '无'
                 )
               "
@@ -242,8 +243,7 @@
                 v-for="(url, idx) in mistaker.find(
                   (i) =>
                     i.subject === showItem.subject?.trim() &&
-                    i.subClass === showItem.subClass?.trim() &&
-                    i.questionType === showItem.questionType?.trim()
+                    i.subClass === showItem.subClass?.trim()
                 )?.questionTypeImgUrls || []"
                 :key="idx"
                 :src="url"
@@ -317,16 +317,19 @@
       </button>
 
       <span style="flex-grow: 1; white-space: nowrap; padding: 0; height: 16px">
-        PDJ错题本(共{{ mistaker.length }}题)
+        PDJ错题本(共{{ mistakerCount }}题)
       </span>
       <span style="display: flex; gap: 6px">
         <button v-if="currentView == 'add'" @click="cancelNow">取消</button>
+        <button v-if="currentView == 'paperAdd'" @click="cancelPaperAdd">
+          取消
+        </button>
         <button v-if="currentView == 'add'" @click="saveNow">
           {{
             showQuestionTypeSummaryModal
-              ? "保存题型总结"
+              ? "保存考点总结"
               : isEditing
-              ? "更新题目"
+              ? "保存"
               : batchAdd
               ? "批量保存"
               : "保存题目"
@@ -380,9 +383,14 @@
     </header-bar>
     <div class="main-content">
       <!-- 首页视图 -->
-      <div v-if="currentView === 'home'" style="margin-top: 16vh">
+      <div v-if="currentView === 'home'" style="margin-top: 10vh">
         <div class="home-view">
-          <button class="home-btn" @click="switchView('add')">添加题目</button>
+          <button class="home-btn" @click="openPaperAdd">
+            从试卷批量添加题目
+          </button>
+          <button class="home-btn" @click="switchView('add')">
+            添加单独题目
+          </button>
         </div>
 
         <div class="home-view">
@@ -395,7 +403,7 @@
         <div class="home-view">
           <button class="home-btn" @click="switchView('task')">任务列表</button>
           <button class="home-btn" @click="switchView('questionTypeSummary')">
-            题型总结
+            考点总结
           </button>
           <!--
           <button class="home-btn" @click="switchView('printPaper')">
@@ -416,6 +424,9 @@
           <button class="home-btn" @click="switchView('cheatSheet')">
             CheatSheet
           </button>
+          <button class="home-btn" @click="switchView('paperList')">
+            试卷列表
+          </button>
           <button class="home-btn" @click="switchView('mindMaps')">
             思维导图
           </button>
@@ -432,7 +443,7 @@
         "
       >
         <span style="background-color: green; color: white; font-size: 1.8em">
-          正在传输中......
+          正在传输...
         </span>
       </div>
       <div
@@ -520,15 +531,15 @@
                   v-model="testFilterForm.keyword"
                   @change="applyTestFilter"
                   type="text"
-                  placeholder="多个关键字用空格分开，搜索考点、题型、题目、答案、解析等"
+                  placeholder="多个关键字用空格分开，搜索考点、题目、答案、解析等"
                 />
-                <!-- 题型候选列表（去重） -->
-                <div class="candidate-list" v-if="uniqueQuestionType?.length">
+                <!-- 考点候选列表（去重） -->
+                <div class="candidate-list" v-if="uniqueAllSubClasses?.length">
                   <span class="candidate-label">如：</span>
                   <span
                     class="candidate-item"
-                    v-for="item in uniqueQuestionType"
-                    :key="`questionType-${item}`"
+                    v-for="item in uniqueAllSubClasses"
+                    :key="`subClass-${item}`"
                     @click="append2('keyword', item)"
                   >
                     {{ item }}
@@ -723,15 +734,20 @@
               class="original-question"
               @dblclick="openQuestionEditor(currentTestIndex, 4)"
             >
-              <strong>
-                题目{{ currentTestIndex + 1 }} ( 题号：{{
-                  filteredTestMistaker[currentTestIndex]?.id
-                }}) {{ filteredTestMistaker[currentTestIndex]?.user }}-{{
-                  filteredTestMistaker[currentTestIndex]?.subject
-                }}-{{ filteredTestMistaker[currentTestIndex]?.subClass }}-{{
-                  filteredTestMistaker[currentTestIndex]?.questionType
-                }}:
-              </strong>
+              <div style="display: flex; align-items: center; gap: 10px">
+                <audio-clips
+                  :target="filteredTestMistaker[currentTestIndex]"
+                  field="questionAudios"
+                  label="题目"
+                />
+                <strong>
+                  题目{{ currentTestIndex + 1 }} ( 题号：{{
+                    filteredTestMistaker[currentTestIndex]?.id
+                  }}) {{ filteredTestMistaker[currentTestIndex]?.user }}-{{
+                    filteredTestMistaker[currentTestIndex]?.subject
+                  }}-{{ filteredTestMistaker[currentTestIndex]?.subClass }}:
+                </strong>
+              </div>
               <div
                 v-html="
                   !(
@@ -748,7 +764,7 @@
                 @click="handleLinkClick"
                 style="
                   min-height: 158px;
-                  padding: 0 8px;
+                  padding: 8px;
                   margin: 0.25em 0;
                   border: 1px solid lightblue;
                 "
@@ -791,7 +807,7 @@
                 @click="handleLinkClick"
                 style="
                   min-height: 55px;
-                  padding: 0 8px;
+                  padding: 8px;
                   margin: 0.25em 0;
                   border: 1px solid lightblue;
                 "
@@ -834,7 +850,7 @@
                   @click="handleLinkClick"
                   style="
                     min-height: 55px;
-                    padding: 0 8px;
+                    padding: 8px;
                     margin: 0.25em 0;
                     border: 1px solid lightblue;
                   "
@@ -854,43 +870,49 @@
               </div>
             </div>
 
-            <!-- 可编辑原始错题 -->
+            <!-- 可编辑完整试卷 -->
             <div
               style="margin-top: 1em"
               v-if="showAnswer"
               @dblclick="openQuestionEditor(currentTestIndex, 5)"
             >
-              <strong style="color: blue">原始错题：</strong>
+              <strong style="color: blue">完整试卷：</strong>
               <div>
                 <div
                   v-html="
                     !(
-                      filteredTestMistaker[currentTestIndex].originalText
+                      getOriginalText(filteredTestMistaker[currentTestIndex])
                         .replace(/<[^>]*>/g, '')
                         .trim().length == 0 &&
                       !/(img|video|audio)/i.test(
-                        filteredTestMistaker[currentTestIndex].originalText ||
-                          ''
+                        getOriginalText(
+                          filteredTestMistaker[currentTestIndex]
+                        ) || ''
                       )
                     )
-                      ? ex(filteredTestMistaker[currentTestIndex].originalText)
+                      ? ex(
+                          getOriginalText(
+                            filteredTestMistaker[currentTestIndex]
+                          )
+                        )
                       : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
                   "
                   @click="handleLinkClick"
                   style="
                     min-height: 55px;
-                    padding: 0 8px;
+                    padding: 8px;
                     margin: 0.25em 0;
                     border: 1px solid lightblue;
                   "
                   :style="{
                     background: !(
-                      filteredTestMistaker[currentTestIndex].originalText
+                      getOriginalText(filteredTestMistaker[currentTestIndex])
                         .replace(/<[^>]*>/g, '')
                         .trim().length == 0 &&
                       !/(img|video|audio)/i.test(
-                        filteredTestMistaker[currentTestIndex].originalText ||
-                          ''
+                        getOriginalText(
+                          filteredTestMistaker[currentTestIndex]
+                        ) || ''
                       )
                     )
                       ? 'white'
@@ -901,7 +923,7 @@
             </div>
 
             <div v-if="showAnswer" style="margin: 16px 0">
-              <strong style="color: green">题型总结：</strong>
+              <strong style="color: green">考点总结：</strong>
               <div
                 class="v-html-content"
                 v-html="
@@ -915,11 +937,7 @@
                         i.subClass ===
                           filteredTestMistaker[
                             currentTestIndex
-                          ].subClass?.trim() &&
-                        i.questionType ===
-                          filteredTestMistaker[
-                            currentTestIndex
-                          ].questionType?.trim()
+                          ].subClass?.trim()
                     )?.questionTypeSummary || '无'
                   )
                 "
@@ -934,13 +952,7 @@
                           currentTestIndex
                         ].subject?.trim() &&
                       i.subClass ===
-                        filteredTestMistaker[
-                          currentTestIndex
-                        ].subClass?.trim() &&
-                      i.questionType ===
-                        filteredTestMistaker[
-                          currentTestIndex
-                        ].questionType?.trim()
+                        filteredTestMistaker[currentTestIndex].subClass?.trim()
                   )?.questionTypeImgUrls || []"
                   :key="idx"
                   :src="url"
@@ -1294,6 +1306,12 @@
                     alt="文档汇总图片剪裁"
                     @click="toCropOriginalImage(4, url, index)"
                   />
+                  <span
+                    class="img-erase-btn"
+                    title="手动擦除笔迹"
+                    @click="toEraseImage(4, url, index)"
+                    >擦</span
+                  >
                   <span
                     class="img-delete-btn"
                     @click="deleteImg('subject', index)"
@@ -1830,6 +1848,20 @@
                   />
                 </svg>
               </button>
+              <audio-clips
+                ref="dtRecorder"
+                class="dt-toolbar-recorder"
+                :class="{ 'is-disabled': !dtRecordTarget }"
+                :target="dtRecordTarget"
+                field="audios"
+                :label="dtAudioTargetKind === 'note' ? '笔记' : '节点'"
+                :missing-target-hint="'请先选中要录音的节点，或点击笔记标题栏以录音到笔记。'"
+                name-prefix=""
+                mic-only
+                hide-caption
+                @change="dtSaveCurrentMindMap"
+                @recording-change="dtRecordingHint = $event"
+              />
               <button
                 v-if="
                   dtSelectedNode &&
@@ -2139,6 +2171,10 @@
               </button>
             </div>
           </div>
+          <div v-if="dtRecordingHint" class="dt-recording-hint">
+            <i class="material-icons">fiber_manual_record</i>
+            <span>录音中...</span>
+          </div>
           <div class="dt-mind-map-name-bar">
             <span
               v-if="!dtIsEditingName"
@@ -2295,6 +2331,20 @@
                   ></span>
                 </div>
                 <div
+                  v-if="summary.audios && summary.audios.length > 0"
+                  class="dt-node-audios"
+                  @mousedown.stop
+                  @touchstart.stop
+                >
+                  <audio-clips
+                    :target="summary"
+                    field="audios"
+                    hide-mic
+                    hide-caption
+                    @change="dtSaveCurrentMindMap"
+                  />
+                </div>
+                <div
                   class="dt-resize-handle"
                   @mousedown.stop="dtStartSummaryResize($event, summary)"
                   @touchstart.stop.prevent="
@@ -2368,6 +2418,20 @@
                     "
                     class="dt-drop-indicator dt-drop-indicator-vertical"
                   ></div>
+                </div>
+                <div
+                  v-if="node.audios && node.audios.length > 0"
+                  class="dt-node-audios"
+                  @mousedown.stop
+                  @touchstart.stop
+                >
+                  <audio-clips
+                    :target="node"
+                    field="audios"
+                    hide-mic
+                    hide-caption
+                    @change="dtSaveCurrentMindMap"
+                  />
                 </div>
                 <div
                   v-if="(node.tags && node.tags.length > 0) || node.isFavorite"
@@ -2474,6 +2538,7 @@
                 height: dtNoteCollapsed ? '' : dtNoteNode.height + 'px',
               }"
               @dblclick.stop="dtStartEditNote"
+              @click="dtSelectNoteForAudio"
               @mousedown.stop
               @touchstart.stop
             >
@@ -2486,6 +2551,24 @@
                 >
                   {{ dtNoteCollapsed ? "»" : "«" }}
                 </span>
+              </div>
+              <div
+                v-if="
+                  !dtNoteCollapsed &&
+                  dtNoteNode.audios &&
+                  dtNoteNode.audios.length > 0
+                "
+                class="dt-node-audios dt-note-audios"
+                @mousedown.stop
+                @touchstart.stop
+              >
+                <audio-clips
+                  :target="dtNoteNode"
+                  field="audios"
+                  hide-mic
+                  hide-caption
+                  @change="dtSaveCurrentMindMap"
+                />
               </div>
               <div
                 v-if="!dtNoteCollapsed"
@@ -2946,7 +3029,7 @@
                   <span class="dt-quiz-option-label"
                     >{{ String.fromCharCode(65 + idx) }}.</span
                   >
-                  <span class="dt-quiz-option-text">{{ option }}</span>
+                  <span class="dt-quiz-option-text" v-html="option"></span>
                 </div>
               </div>
               <div
@@ -3071,7 +3154,7 @@
                   </label>
                   <div style="margin-bottom: 16px">
                     <div style="color: #303133; margin-bottom: 8px">
-                      题型选择：
+                      考点选择：
                     </div>
                     <label
                       style="
@@ -3700,15 +3783,15 @@
                 <input
                   v-model="testFilterForm.keyword"
                   type="text"
-                  placeholder="多个关键字用空格分开，搜索考点、题型、题目、答案、解析等"
+                  placeholder="多个关键字用空格分开，搜索考点、题目、答案、解析等"
                 />
-                <!-- 题型候选列表（去重） -->
-                <div class="candidate-list" v-if="uniqueQuestionType?.length">
+                <!-- 考点候选列表（去重） -->
+                <div class="candidate-list" v-if="uniqueAllSubClasses?.length">
                   <span class="candidate-label">如：</span>
                   <span
                     class="candidate-item"
-                    v-for="item in uniqueQuestionType"
-                    :key="`questionType-${item}`"
+                    v-for="item in uniqueAllSubClasses"
+                    :key="`subClass-${item}`"
                     @click="append2('keyword', item)"
                   >
                     {{ item }}
@@ -3839,7 +3922,7 @@
                     >
                     <span class="group-name">
                       {{ group.user }} - {{ group.subject }} -
-                      {{ group.subClass }} - {{ group.questionType }}
+                      {{ group.subClass }}
                     </span>
                     <span class="group-count"
                       >（共 {{ group.cards.length }} 题）</span
@@ -4080,9 +4163,6 @@
                   <div class="similar-meta">
                     <span class="subject-tag">{{ item.subject }}</span>
                     <span class="subclass-tag">{{ item.subClass }}</span>
-                    <span class="question-type-tag">{{
-                      item.questionType
-                    }}</span>
                   </div>
                   <div
                     class="similar-actions"
@@ -4116,10 +4196,10 @@
                     class="similar-images"
                   ></div>
 
-                  <div v-if="item.originalText" class="original-reference">
+                  <div v-if="getOriginalText(item)" class="original-reference">
                     <strong>原题参考：</strong>
                     <span
-                      v-html="ex(item.originalText)"
+                      v-html="ex(getOriginalText(item))"
                       @click="handleLinkClick"
                     ></span>
                   </div>
@@ -4188,10 +4268,418 @@
         </div>
       </div>
 
+      <!-- 从试卷添加题目视图 -->
+      <div
+        v-if="currentView === 'paperAdd'"
+        class="add-view paper-add-view"
+        @dblclick="onPaperImageDblClick"
+      >
+        <div class="paper-add-title-row">
+          <h3>从试卷添加题目</h3>
+          <label class="paper-auto-add-toggle">
+            <input v-model="paperAutoAdd" type="checkbox" />
+            将截图自动填入题卡题目和答案（适合于已订正的试卷）
+          </label>
+        </div>
+
+        <div class="form-section basic-info-section paper-basic-section">
+          <div class="form-group paper-date-group">
+            <span class="paper-inline-label">日期</span>
+            <span class="paper-date-text">{{
+              formatDateWithWeek(paperAddForm.addDate)
+            }}</span>
+            <input
+              style="width: 15em"
+              v-model="paperAddForm.addDate"
+              type="date"
+            />
+          </div>
+        </div>
+
+        <div
+          class="form-section detailed-content-section paper-upload-section"
+          style="background-color: #f0f8ff"
+        >
+          <div class="form-group">
+            <label>添加试卷</label>
+            <input
+              type="file"
+              style="display: none"
+              accept="image/*"
+              multiple
+              ref="paperOriginal"
+              @change="previewPaperImages"
+            />
+            <button
+              type="button"
+              :disabled="paperImageUploading"
+              @click="$refs.paperOriginal.click()"
+            >
+              {{
+                paperImageUploading
+                  ? `正在转换 ${paperUploadProgress.current}/${paperUploadProgress.total}...`
+                  : "选择并上传试卷"
+              }}
+            </button>
+            <span class="paper-upload-tip"
+              >可同时上传多张不同用户和科目的试卷，各题目的完整试卷将根据截图来源自动匹配。</span
+            >
+            <div v-if="paperAddForm.originalImgUrls.length" class="paper-rows">
+              <div
+                class="paper-row"
+                v-for="(paper, index) in paperAddForm.originalImgUrls"
+                :key="paper.id"
+              >
+                <div class="paper-thumb">
+                  <img
+                    :src="paper.url"
+                    alt="试卷预览"
+                    @click="openImageViewer(paper.url)"
+                  />
+                  <span
+                    class="img-edit-btn"
+                    title="裁剪试卷图片"
+                    @click="toCropOriginalImage(11, paper.url, index)"
+                    >✎</span
+                  >
+                  <span
+                    class="img-delete-btn"
+                    @click="deletePaperImage(paper.id)"
+                    >×</span
+                  >
+                </div>
+                <div class="paper-meta">
+                  <div class="paper-meta-line">
+                    <span>第 {{ index + 1 }} 张</span>
+                    <audio-clips :target="paper" field="audios" label="试卷" />
+                  </div>
+                  <div class="paper-meta-line">
+                    <span class="paper-meta-label">用户：</span>
+                    <div class="paper-meta-combo">
+                      <input
+                        v-model="paper.user"
+                        type="text"
+                        placeholder="选择或输入用户"
+                        class="paper-meta-input"
+                        autocomplete="off"
+                        @focus="openPaperMetaMenu(paper, 'user')"
+                        @click="openPaperMetaMenu(paper, 'user')"
+                      />
+                      <span
+                        class="paper-meta-caret"
+                        @mousedown.prevent
+                        @click.stop="togglePaperMetaMenu(paper, 'user')"
+                        >▾</span
+                      >
+                      <div
+                        v-if="isPaperMetaMenuOpen(paper, 'user')"
+                        class="paper-meta-menu"
+                        @mousedown.prevent
+                      >
+                        <div
+                          v-for="opt in paperMetaOptions(paper, 'user')"
+                          :key="`paper-user-${paper.id}-${opt}`"
+                          class="paper-meta-menu-item"
+                          :class="{ active: paper.user === opt }"
+                          @click.stop="selectPaperMeta(paper, 'user', opt)"
+                        >
+                          {{ opt }}
+                        </div>
+                        <div
+                          v-if="!paperMetaOptions(paper, 'user').length"
+                          class="paper-meta-menu-empty"
+                        >
+                          无可选项，直接输入即可
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="paper-meta-line">
+                    <span class="paper-meta-label">科目：</span>
+                    <div class="paper-meta-combo">
+                      <input
+                        v-model="paper.subject"
+                        type="text"
+                        placeholder="选择或输入科目"
+                        class="paper-meta-input"
+                        autocomplete="off"
+                        @focus="openPaperMetaMenu(paper, 'subject')"
+                        @click="openPaperMetaMenu(paper, 'subject')"
+                      />
+                      <span
+                        class="paper-meta-caret"
+                        @mousedown.prevent
+                        @click.stop="togglePaperMetaMenu(paper, 'subject')"
+                        >▾</span
+                      >
+                      <div
+                        v-if="isPaperMetaMenuOpen(paper, 'subject')"
+                        class="paper-meta-menu"
+                        @mousedown.prevent
+                      >
+                        <div
+                          v-for="opt in paperMetaOptions(paper, 'subject')"
+                          :key="`paper-subject-${paper.id}-${opt}`"
+                          class="paper-meta-menu-item"
+                          :class="{ active: paper.subject === opt }"
+                          @click.stop="selectPaperMeta(paper, 'subject', opt)"
+                        >
+                          {{ opt }}
+                        </div>
+                        <div
+                          v-if="!paperMetaOptions(paper, 'subject').length"
+                          class="paper-meta-menu-empty"
+                        >
+                          无可选项，直接输入即可
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          v-for="(question, index) in paperAddForm.questions"
+          :key="question.uid"
+          :id="`paper-question-${question.uid}`"
+          class="form-section detailed-content-section paper-question-card"
+        >
+          <div class="paper-question-heading">
+            <h4>题号：{{ paperExpectedIds(question, index) }}</h4>
+            <audio-clips :target="question" field="audios" label="题目" />
+            <span style="flex: 1"></span>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span>第 {{ index + 1 }} 道新题</span>
+              <button
+                type="button"
+                class="paper-question-delete-btn"
+                title="删除此题"
+                @click.stop="deletePaperQuestion(index)"
+              >
+                删除
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>考点（可不填）</label>
+            <input
+              v-model.lazy="question.subClass"
+              type="text"
+              placeholder="请输入考点（如：阅读理解）"
+            />
+            <div
+              class="candidate-list"
+              v-if="paperSubClassCandidates(question).length"
+            >
+              <span
+                @click="editHave(3)"
+                class="candidate-label paper-candidate-edit"
+                >已有</span
+              >
+              <span
+                class="candidate-item"
+                v-for="item in paperSubClassCandidates(question)"
+                :key="`paper-subClass-${question.uid}-${item}`"
+                @click="question.subClass = item"
+              >
+                {{ item }}
+              </span>
+            </div>
+          </div>
+
+          <div class="form-group collapsible-section">
+            <div
+              class="section-header"
+              @click="togglePaperQuestionSection(question, 'questionCard')"
+            >
+              <label>题卡题目</label>
+              <button
+                type="button"
+                @click="openPaperQuestionCrop(question, 'question')"
+                style="margin-left: 1em"
+              >
+                从试卷截取
+              </button>
+              <span style="flex-grow: 1"></span>
+              <span
+                class="collapse-arrow"
+                :class="{ rotated: !question.sections.questionCard }"
+                >▼</span
+              >
+            </div>
+            <div v-if="question.sections.questionCard">
+              <div
+                class="paper-wangeditor"
+                v-paper-editor="{ question, field: 'question' }"
+              ></div>
+            </div>
+          </div>
+
+          <div class="form-group collapsible-section">
+            <div
+              class="section-header"
+              @click="togglePaperQuestionSection(question, 'answerAnalysis')"
+            >
+              <label>答案</label>
+              <button
+                type="button"
+                @click="openPaperQuestionCrop(question, 'answer')"
+                style="margin-left: 1em"
+              >
+                从试卷截取
+              </button>
+              <span style="flex-grow: 1"></span>
+              <span
+                class="collapse-arrow"
+                :class="{ rotated: !question.sections.answerAnalysis }"
+                >▼</span
+              >
+            </div>
+            <div v-if="question.sections.answerAnalysis">
+              <div
+                class="paper-wangeditor"
+                v-paper-editor="{ question, field: 'answer' }"
+              ></div>
+            </div>
+          </div>
+
+          <div class="form-group collapsible-section">
+            <div
+              class="section-header"
+              @click="togglePaperQuestionSection(question, 'analysis')"
+            >
+              <label>解析</label>
+              <span
+                class="collapse-arrow"
+                :class="{ rotated: !question.sections.analysis }"
+                >▼</span
+              >
+            </div>
+            <div v-if="question.sections.analysis">
+              <div
+                class="paper-wangeditor paper-wangeditor-answer"
+                v-paper-editor="{ question, field: 'correctIdea' }"
+              ></div>
+            </div>
+          </div>
+
+          <div class="form-group collapsible-section">
+            <div
+              class="section-header"
+              @click="togglePaperQuestionSection(question, 'marks')"
+            >
+              <label>标识</label>
+              <span
+                class="collapse-arrow"
+                :class="{ rotated: !question.sections.marks }"
+                >▼</span
+              >
+            </div>
+            <div v-if="question.sections.marks">
+              <div>
+                <label>标签：</label>
+                <input
+                  v-model="question.errorType"
+                  type="text"
+                  placeholder="请输入标签（多值用空格分割）"
+                />
+                <div
+                  class="candidate-list"
+                  v-if="paperErrorTypeCandidates(question).length"
+                >
+                  <span class="candidate-label">已有：</span>
+                  <span
+                    class="candidate-item"
+                    v-for="item in paperErrorTypeCandidates(question)"
+                    :key="`paper-errorType-${question.uid}-${item}`"
+                    @click="appendPaperErrorType(question, item)"
+                  >
+                    {{ item }}
+                  </span>
+                </div>
+              </div>
+
+              <p style="display: flex; align-items: center">
+                <span>收藏：</span>
+                <button
+                  type="button"
+                  style="background: transparent; color: black"
+                  class="read-btn"
+                  @click.stop="switchFav1(question)"
+                >
+                  <i
+                    class="material-icons"
+                    :style="{
+                      color:
+                        Number(String(question.reviewDate).split(',')[1]) === 1
+                          ? 'blue'
+                          : 'black',
+                    }"
+                    >{{
+                      Number(String(question.reviewDate).split(",")[1]) === 1
+                        ? "star"
+                        : "star_border"
+                    }}</i
+                  >
+                </button>
+              </p>
+
+              <p style="display: flex; align-items: center">
+                <span>掌握程度：</span>&nbsp;&nbsp;&nbsp;&nbsp;
+                <span
+                  @click="changePaperLevel(question, 0)"
+                  class="paper-level-btn"
+                  >&#10134;</span
+                >&nbsp;
+                <span class="candidate-label paper-level-value">{{
+                  question.importantLevel
+                }}</span
+                >&nbsp;
+                <span
+                  @click="changePaperLevel(question, 1)"
+                  class="paper-level-btn"
+                  >&#10133;</span
+                >
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="paper-add-footer">
+          <button
+            type="button"
+            class="paper-add-question-btn"
+            @click="addPaperQuestion"
+          >
+            添加新题
+          </button>
+          <button
+            type="button"
+            class="paper-draft-btn"
+            :disabled="paperDraftSaving || paperImageUploading"
+            @click="savePaperAddDraft"
+          >
+            {{ paperDraftSaving ? "保存中..." : "存为草稿" }}
+          </button>
+          <button
+            type="button"
+            class="paper-save-all-btn"
+            :disabled="paperAddSaving || paperImageUploading"
+            @click="savePaperQuestions"
+          >
+            {{ paperAddSaving ? "正在保存..." : "全部保存" }}
+          </button>
+        </div>
+      </div>
+
       <!-- 添加错题视图 -->
       <div v-if="currentView === 'add'" class="add-view">
         <h3 v-if="isEditing">
-          {{ showQuestionTypeSummaryModal ? "编辑题型总结" : "编辑题目" }}
+          {{ showQuestionTypeSummaryModal ? "编辑考点总结" : "编辑题目" }}
           <span
             v-show="!showQuestionTypeSummaryModal"
             style="font-size: 0.8em; margin-left: 10px; color: #666"
@@ -4205,7 +4693,7 @@
           </span>
         </h3>
         <h3 v-if="!isEditing" style="align-items: center">
-          {{ showQuestionTypeSummaryModal ? "添加题型总结" : "添加题目" }}
+          {{ showQuestionTypeSummaryModal ? "添加考点总结" : "添加题目" }}
           <span
             v-show="!showQuestionTypeSummaryModal"
             style="font-size: 0.8em; margin-left: 10px; color: #666"
@@ -4297,7 +4785,7 @@
               style="display: flex; gap: 10px; justify-content: space-between"
             >
               <!-- 考点（单值） -->
-              <div class="form-group" style="width: 50%">
+              <div class="form-group" style="width: 100%">
                 <label>考点：<span class="required">*</span></label>
                 <input
                   v-model.lazy="form.subClass"
@@ -4322,37 +4810,6 @@
                     v-for="item in uniqueSubClasses"
                     :key="`subClass-${item}`"
                     @click="appendCandidate('subClass', item)"
-                  >
-                    {{ item }}
-                  </span>
-                </div>
-              </div>
-              <!-- 新增：题型总结 -->
-              <div class="form-group" style="width: 50%">
-                <label>题型：<span class="required">*</span> </label>
-                <input
-                  v-model.lazy="form.questionType"
-                  type="text"
-                  placeholder="请输入题型（如：求极值 等）"
-                  required
-                />
-                <!-- 题型候选列表（去重） -->
-                <div class="candidate-list" v-if="uniqueQuestionTypes?.length">
-                  <span
-                    @click="editHave(4)"
-                    class="candidate-label"
-                    style="
-                      cursor: pointer;
-                      color: blue;
-                      text-decoration: underline;
-                    "
-                    >已有</span
-                  >
-                  <span
-                    class="candidate-item"
-                    v-for="item in uniqueQuestionTypes"
-                    :key="`questionType-${item}`"
-                    @click="appendCandidate('questionType', item)"
                   >
                     {{ item }}
                   </span>
@@ -4419,12 +4876,12 @@
         </div>
 
         <div v-if="currentView == 'add' && !batchAdd">
-          <!-- 题型总结编辑框（当题型不为空时显示） -->
+          <!-- 考点总结编辑框（当考点不为空时显示） -->
           <div v-if="showQuestionTypeSummaryModal">
             <div class="form-section detailed-content-section">
               <!-- 原题照片（多图上传 + 文字描述） -->
               <div class="form-group">
-                <label>题型总结 - {{ form.questionType }}</label>
+                <label>考点总结 - {{ form.subClass }}</label>
                 <div style="border: 1px solid #ccc">
                   <!-- 工具栏 -->
                   <Toolbar
@@ -4445,10 +4902,10 @@
                 </div>
               </div>
 
-              <!-- 题型总结图片上传 -->
+              <!-- 考点总结图片上传 -->
               <div class="form-group">
                 <div>
-                  题型总结图片：
+                  考点总结图片：
                   <span>
                     <input
                       type="file"
@@ -4480,9 +4937,15 @@
                   >
                     <img
                       :src="url"
-                      alt="题型总结图片预览"
+                      alt="考点总结图片预览"
                       @click="toCropOriginalImage(2, url, index)"
                     />
+                    <span
+                      class="img-erase-btn"
+                      title="手动擦除笔迹"
+                      @click="toEraseImage(2, url, index)"
+                      >擦</span
+                    >
                     <span
                       class="img-delete-btn"
                       @click="deleteImg('questionType', index)"
@@ -4501,7 +4964,14 @@
                   class="section-header"
                   @click="toggleSection('mistakeItem')"
                 >
-                  <label>原始错题</label>
+                  <label>完整试卷</label>
+                  <audio-clips
+                    style="margin-left: 12px"
+                    :target="form"
+                    field="originalAudios"
+                    label="试卷"
+                  />
+                  <span style="flex: 1"></span>
                   <span
                     class="collapse-arrow"
                     :class="{ rotated: !sections.mistakeItem }"
@@ -4528,65 +4998,6 @@
                       :defaultConfig="editorConfig4"
                       @onCreated="onCreated4"
                     />
-                  </div>
-
-                  <div>
-                    错题截图：
-                    <span>
-                      <input
-                        type="file"
-                        style="display: none"
-                        accept="image/*"
-                        @change="previewImg('original', $event)"
-                        multiple
-                        ref="original"
-                      />
-                      <button class="action" @click="uploadFile(3)">
-                        <i
-                          style="color: blue; font-size: 1.2em"
-                          class="material-icons"
-                          >attachment</i
-                        >
-                      </button>
-                    </span>
-                  </div>
-
-                  <!-- 多图预览 + 删除按钮 -->
-                  <div v-if="form.originalImgUrls?.length" class="imgs-preview">
-                    <div
-                      class="img-preview-item"
-                      v-for="(url, index) in form.originalImgUrls"
-                      :key="`original-${index}`"
-                    >
-                      <img
-                        :src="url"
-                        alt="原题预览"
-                        @click="toCropOriginalImage(0, url, index)"
-                      />
-                      <span
-                        class="img-delete-btn"
-                        @click="deleteImg('original', index)"
-                        >×</span
-                      >
-                    </div>
-                  </div>
-
-                  <!-- 新增：拆分图片按钮 -->
-                  <div
-                    v-if="!isEditing && form.originalImgUrls.length > 1"
-                    class="split-button-container"
-                  >
-                    <button
-                      type="button"
-                      @click="splitImagesToNewQuestions"
-                      class="split-btn"
-                      :disabled="isSplitting"
-                    >
-                      {{ isSplitting ? "正在拆分..." : "每张图片拆分成新题" }}
-                    </button>
-                    <p class="split-tip">
-                      点击后将根据图片数量创建多道错题，共用相同的日期、用户和科目
-                    </p>
                   </div>
                 </div>
               </div>
@@ -4695,6 +5106,15 @@
                 </div>
               </div>
 
+              <!-- 题目音频笔记：位于解析下方 -->
+              <div class="card-audio-row">
+                <audio-clips
+                  :target="form"
+                  field="questionAudios"
+                  label="题目"
+                />
+              </div>
+
               <div class="form-group collapsible-section">
                 <div class="section-header" @click="toggleSection('marks')">
                   <label>标识</label>
@@ -4777,8 +5197,8 @@
                   @click="toggleSection('questionTypeSum')"
                 >
                   <label>
-                    题型总结
-                    {{ form.questionType ? "- " + form.questionType : "" }}
+                    考点总结
+                    {{ form.subClass ? "- " + form.subClass : "" }}
                   </label>
                   <span
                     class="collapse-arrow"
@@ -4808,7 +5228,7 @@
                     />
                   </div>
                   <div>
-                    题型总结图片：
+                    考点总结图片：
                     <span>
                       <input
                         type="file"
@@ -4840,9 +5260,15 @@
                     >
                       <img
                         :src="url"
-                        alt="题型总结图片预览"
+                        alt="考点总结图片预览"
                         @click="toCropOriginalImage(2, url, index)"
                       />
+                      <span
+                        class="img-erase-btn"
+                        title="手动擦除笔迹"
+                        @click="toEraseImage(2, url, index)"
+                        >擦</span
+                      >
                       <span
                         class="img-delete-btn"
                         @click="deleteImg('questionType', index)"
@@ -5025,33 +5451,237 @@
 
       <!-- 裁剪界面 -->
       <div class="image-viewer-modal" v-if="imgSrc">
+        <div v-if="paperAutoFlow" class="paper-auto-crop-title">
+          第{{ paperAutoQuestionNo }}题：{{
+            cropMode === "crop" ? "答案截图" : "题卡题目截图(擦除手写答案)"
+          }}
+        </div>
         <!-- 图片预览区域 -->
-        <div>
+        <div v-show="cropMode === 'crop'" class="crop-stage">
           <img ref="image" :src="imgSrc" alt="Image to crop" />
+        </div>
+        <!-- 擦除模式画布 -->
+        <div v-show="cropMode === 'erase'" class="eraser-stage">
+          <canvas
+            ref="eraserCanvas"
+            :class="{ 'ers-moving': eraserMoveMode }"
+            @pointerdown="erStart"
+            @pointermove="erMove"
+            @pointerup="erEnd"
+            @pointerleave="erEnd"
+            @pointercancel="erEnd"
+            @wheel.prevent="erWheel"
+          ></canvas>
+        </div>
+        <div class="copy-toast" v-if="eraserToastMessage">
+          {{ eraserToastMessage }}
         </div>
 
         <!-- 操作按钮 -->
-        <div style="margin: 8px; display: flex; gap: 10px; align-items: center">
-          <span style="color: wheat">角度</span>
-          <input
-            v-model.number="angle"
-            type="number"
-            style="width: 3em"
-            placeholder="90"
-            min="1"
-          />
-          <button @click="rotate(angle)">旋转</button>
-          <button @click="reset">重置</button>
-          <button @click="closeCrop" class="zoom-btn">取消</button>
-          <button @click="crop" style="background: wheat">裁剪</button>
+        <div class="crop-toolbar">
+          <div class="crop-toolbar-row" v-if="cropMode === 'crop'">
+            <select
+              v-if="fromPic === 10 && paperAddForm.originalImgUrls.length > 1"
+              :value="tempIndex"
+              @change="selectPaperCropPage($event.target.value)"
+              title="选择要截取的试卷图片"
+            >
+              <option
+                v-for="(paper, index) in paperAddForm.originalImgUrls"
+                :key="`paper-crop-page-${paper.id}`"
+                :value="index"
+              >
+                试卷第 {{ index + 1 }} 张
+                <template v-if="paper.user || paper.subject">
+                  （{{ paper.user || "—" }} · {{ paper.subject || "—" }}）
+                </template>
+              </option>
+            </select>
+            <span style="color: wheat">角度</span>
+            <button
+              type="button"
+              title="左旋（逆时针）"
+              @click="rotate(-angle)"
+            >
+              ↺
+            </button>
+            <button
+              type="button"
+              class="crop-angle-btn"
+              title="减小角度"
+              @pointerdown="startAngleStep(-1)"
+              @pointerup="stopAngleStep"
+              @pointerleave="stopAngleStep"
+              @pointercancel="stopAngleStep"
+            >
+              ▼
+            </button>
+            <input
+              v-model.number="angle"
+              type="number"
+              style="width: 3em"
+              placeholder="90"
+              min="1"
+              readonly
+            />
+            <button
+              type="button"
+              class="crop-angle-btn"
+              title="增大角度"
+              @pointerdown="startAngleStep(1)"
+              @pointerup="stopAngleStep"
+              @pointerleave="stopAngleStep"
+              @pointercancel="stopAngleStep"
+            >
+              ▲
+            </button>
+            <button type="button" title="右旋（顺时针）" @click="rotate(angle)">
+              ↻
+            </button>
+            <button @click="reset">重置</button>
+          </div>
+          <div class="crop-toolbar-row eraser-toolbar-row" v-else>
+            <span style="color: wheat">笔刷</span>
+            <input
+              v-model.number="eraserBrushSize"
+              type="range"
+              min="8"
+              max="120"
+              step="2"
+              style="flex: 1 1 auto"
+            />
+            <span style="color: wheat; min-width: 3em"
+              >{{ eraserBrushSize }}px</span
+            >
+            <button
+              type="button"
+              class="eraser-shape-btn"
+              :title="
+                '笔尖形状：' +
+                (eraserBrushShape === 'square' ? '方块' : '圆形') +
+                '（点击切换）'
+              "
+              @click="toggleEraserBrushShape"
+            >
+              <span
+                class="eraser-shape-icon"
+                :class="{ 'is-round': eraserBrushShape === 'round' }"
+              ></span>
+            </button>
+            <label
+              class="eraser-color-btn"
+              title="选择擦除颜色（将记住此颜色）"
+            >
+              <span
+                class="eraser-color-swatch"
+                :style="{ backgroundColor: eraserColor }"
+              ></span>
+              <input
+                type="color"
+                :value="eraserColor"
+                @input="onEraserColorChange"
+                @change="onEraserColorCommit"
+              />
+            </label>
+            <button
+              type="button"
+              class="eraser-reset-color-btn"
+              title="恢复默认：自动取当前图片的纸张颜色"
+              @click="resetEraserColor"
+            >
+              <i class="material-icons" style="font-size: 18px; line-height: 1"
+                >restart_alt</i
+              >
+            </button>
+            <button
+              type="button"
+              class="eraser-move-btn"
+              :class="{ 'is-active': eraserMoveMode }"
+              :title="
+                eraserMoveMode
+                  ? '恢复涂抹（保留当前缩放与位置）'
+                  : '移动/缩放图片（拖拽移动，滚轮或双指缩放）'
+              "
+              @click="toggleEraserMoveMode"
+            >
+              <i class="material-icons" style="font-size: 18px; line-height: 1"
+                >pan_tool</i
+              >
+            </button>
+          </div>
+          <div class="crop-toolbar-row crop-toolbar-actions">
+            <template v-if="cropMode === 'crop'">
+              <button @click="closeCrop" class="zoom-btn">取消</button>
+              <button @click="crop" style="background: wheat">
+                {{ paperAutoFlow ? "下一步" : "完成" }}
+              </button>
+              <button
+                v-if="(fromPic === 10 || fromPic === 12) && !paperAutoFlow"
+                type="button"
+                title="先截取当前区域，再手动擦除笔迹"
+                @click="enterEraserMode"
+              >
+                擦除
+              </button>
+            </template>
+            <template v-else>
+              <button v-if="!eraserFromCrop" @click="erCancel" class="zoom-btn">
+                取消
+              </button>
+              <button
+                @click="erRedo"
+                class="zoom-btn"
+                title="撤回最后一笔擦除（连按可逐笔回退）"
+              >
+                重做
+              </button>
+              <button @click="erDone" style="background: wheat">完成</button>
+            </template>
+          </div>
         </div>
-        <div v-if="fromPic == 0" class="checkbox-label" style="color: wheat">
-          <input v-model="cropAsNewImage" type="checkbox" />
-          截图作为新图片添加（不替换原图）。若当前图片为完整试卷，可反复剪裁出多道错题图片，之后点击“每张图片拆分为新题”，可批量添加为新题。然后可在错题列表中编辑每道题的详细信息。
-        </div>
-        <div v-if="fromPic != 0" class="checkbox-label" style="color: wheat">
+        <div
+          v-if="
+            cropMode === 'crop' &&
+            fromPic != 10 &&
+            fromPic != 11 &&
+            fromPic != 12
+          "
+          class="checkbox-label"
+          style="color: wheat"
+        >
           <input v-model="cropAsNewImage" type="checkbox" />
           截图作为新图片添加（不替换原图）。
+        </div>
+        <div
+          v-if="cropMode === 'crop' && fromPic == 10 && !paperAutoFlow"
+          class="checkbox-label"
+          style="color: wheat"
+        >
+          裁剪完成后，截图将自动放入当前题目的对应输入框。
+        </div>
+        <div
+          v-if="cropMode === 'crop' && fromPic == 11"
+          class="checkbox-label"
+          style="color: wheat"
+        >
+          裁剪完成后，将替换当前试卷图片。
+        </div>
+        <div
+          v-if="cropMode === 'crop' && fromPic == 12"
+          class="checkbox-label"
+          style="color: wheat"
+        >
+          裁剪完成后，将替换编辑器中的当前图片。
+        </div>
+        <div
+          v-if="cropMode === 'erase'"
+          class="checkbox-label eraser-hint"
+          style="color: wheat"
+          title="用手指/鼠标擦除答案笔迹，颜色默认为纸色。"
+        >
+          {{
+            eraserFromCrop ? "在已截取题目答案上，" : ""
+          }}用手指/鼠标擦除答案笔迹，颜色默认为纸色。
         </div>
       </div>
 
@@ -5132,7 +5762,10 @@
         v-if="currentView === 'list'"
         class="list-view"
         ref="listViewRef"
-        @click="stopReading()"
+        @click="
+          stopReading();
+          stopVoiceReading();
+        "
         style="
           white-space: pre-wrap; /* 关键：保留换行 + 自动换行 */
           word-wrap: break-word;
@@ -5174,7 +5807,7 @@
             </div>
             <div>
               <button
-                @click="printCurrentTreeList"
+                @click="openPrintOptionsModal"
                 class="print-btn1"
                 :disabled="currentTreeMistaker.length === 0"
               >
@@ -5233,15 +5866,15 @@
                 <input
                   v-model="filterForm.keyword"
                   type="text"
-                  placeholder="多个关键字用空格分开，搜索考点、题型、题目、答案、解析等"
+                  placeholder="多个关键字用空格分开，搜索考点、题目、答案、解析等"
                 />
-                <!-- 题型候选列表（去重） -->
-                <div class="candidate-list" v-if="uniqueQuestionType?.length">
+                <!-- 考点候选列表（去重） -->
+                <div class="candidate-list" v-if="uniqueAllSubClasses?.length">
                   <span class="candidate-label">如：</span>
                   <span
                     class="candidate-item"
-                    v-for="item in uniqueQuestionType"
-                    :key="`questionType-${item}`"
+                    v-for="item in uniqueAllSubClasses"
+                    :key="`subClass-${item}`"
                     @click="append1('keyword', item)"
                   >
                     {{ item }}
@@ -5435,36 +6068,6 @@
                         <span class="tree-label">{{ subClass.name }}</span>
                         <span class="tree-count">({{ subClass.count }})</span>
                       </div>
-
-                      <!-- 题型子节点 -->
-                      <div
-                        v-if="
-                          isTreeNodeExpanded(`${subject.name}|${subClass.name}`)
-                        "
-                        class="tree-children"
-                      >
-                        <div
-                          v-for="questionType in subClass.children"
-                          :key="questionType.path"
-                          class="tree-node"
-                        >
-                          <div
-                            class="tree-item questiontype"
-                            :class="{
-                              active: selectedTreePath === questionType.path,
-                            }"
-                            @click="selectTreeNode(questionType.path)"
-                          >
-                            <span class="tree-icon">🔍</span>
-                            <span class="tree-label">{{
-                              questionType.name
-                            }}</span>
-                            <span class="tree-count"
-                              >({{ questionType.count }})</span
-                            >
-                          </div>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -5497,7 +6100,7 @@
                       <strong>{{ item.user }}</strong
                       >&nbsp;-&nbsp;{{ item.subject }}&nbsp;-&nbsp;{{
                         item.subClass
-                      }}&nbsp;-&nbsp;{{ item.questionType }}
+                      }}
                     </span>
                     <span v-if="!isMobile" class="error-date">{{
                       formatDateWithWeek(item.addDate)
@@ -5513,22 +6116,26 @@
                           align-items: center;
                         "
                       >
-                        <div>
+                        <div
+                          style="display: flex; align-items: center; gap: 8px"
+                        >
                           <strong
-                            style="color: blue"
+                            style="color: blue; cursor: pointer"
                             @dblclick="openQuestionEditor(item.id, 15)"
-                            >原始错题：</strong
+                            @click="togglePaperText(item.id)"
+                            >完整试卷：
+                            <span
+                              v-if="hasRichContent(getOriginalText(item))"
+                              class="filter-arrow"
+                              :class="{ up: isPaperTextOpen(item.id) }"
+                              >↓</span
+                            ></strong
                           >
-                          <span
-                            v-if="
-                              item?.originalText.replace(/<[^>]*>/g, '').trim()
-                                .length == 0 &&
-                              !/(img|video|audio)/i.test(
-                                item.originalText || ''
-                              )
-                            "
-                            >无</span
-                          >
+                          <audio-clips
+                            :target="resolveOriginalTextHolder(item)"
+                            field="originalAudios"
+                            label="试卷"
+                          />
                         </div>
                         <div v-if="!isMobile" class="error-actions">
                           <button
@@ -5603,28 +6210,54 @@
                           >
                             朗读
                           </button>
+                          <button
+                            class="read-btn"
+                            @click.stop="toggleVoiceReading(item)"
+                          >
+                            语音
+                          </button>
                         </div>
                       </div>
                       <div
                         v-if="
+                          isPaperTextOpen(item.id) &&
                           !(
-                            item?.originalText.replace(/<[^>]*>/g, '').trim()
-                              .length == 0 &&
-                            !/(img|video|audio)/i.test(item.originalText || '')
+                            getOriginalText(item)
+                              .replace(/<[^>]*>/g, '')
+                              .trim().length == 0 &&
+                            !/(img|video|audio)/i.test(
+                              getOriginalText(item) || ''
+                            )
                           )
                         "
                         class="v-html-content"
-                        v-html="ex(item.originalText)"
+                        v-html="ex(getOriginalText(item))"
                         @click="handleLinkClick"
                         style="
                           min-height: 60px;
-                          padding: 0 8px;
+                          padding: 8px;
                           background: white;
                           border: 1px solid lightblue;
                         "
                         :style="{ margin: isMobile ? '0.5em 0' : '0' }"
                         @dblclick="openQuestionEditor(item.id, 15)"
                       ></div>
+                      <div
+                        v-if="
+                          isPaperTextOpen(item.id) &&
+                          !hasRichContent(getOriginalText(item))
+                        "
+                        class="v-html-content"
+                        style="
+                          min-height: 60px;
+                          padding: 8px;
+                          background: white;
+                          border: 1px solid lightblue;
+                        "
+                        :style="{ margin: isMobile ? '0.5em 0' : '0' }"
+                      >
+                        无
+                      </div>
                       <br />
                       <div
                         class="small-imgs-wrap"
@@ -5653,7 +6286,7 @@
                         @click="handleLinkClick"
                         style="
                           min-height: 60px;
-                          padding: 0 8px;
+                          padding: 8px;
                           margin: 0.5em 0;
                           background: white;
                           border: 1px solid lightblue;
@@ -5686,8 +6319,12 @@
 
                     <!-- 可编辑题卡题目 -->
                     <div @dblclick="openQuestionEditor(item.id, 14)">
-                      <strong style="color: blue">题卡题目：</strong>
-                      <div>
+                      <strong
+                        style="color: blue; cursor: pointer"
+                        @click.stop="toggleCardQuestion(item)"
+                        >题卡题目：</strong
+                      >
+                      <div v-if="isCardQuestionOpen(item)">
                         <div
                           v-html="
                             !(
@@ -5701,7 +6338,7 @@
                           @click="handleLinkClick"
                           style="
                             min-height: 55px;
-                            padding: 0 8px;
+                            padding: 8px;
                             margin: 0.25em 0 1em 0;
                             border: 1px solid lightblue;
                           "
@@ -5719,94 +6356,96 @@
                     </div>
 
                     <!-- 可编辑答案 -->
-                    <p
-                      v-if="!showAllAnswer"
-                      @click="toggleFilter1(item.id)"
-                      style="display: flex; cursor: pointer"
-                    >
-                      <strong style="color: green">答案：</strong>
-                      <span class="filter-header">
-                        <span
-                          class="filter-arrow"
-                          :class="{ up: isAnswerOpen[item.id] == 1 }"
-                          >↓</span
-                        >
-                      </span>
-                    </p>
-                    <p v-else>
-                      <strong style="color: green">答案：</strong>
-                    </p>
-                    <div v-if="isAnswerOpen[item.id] == 1 || showAllAnswer">
-                      <div @dblclick="openQuestionEditor(item.id, 12)">
-                        <div>
-                          <div
-                            v-html="
-                              !(
-                                item.answer.replace(/<[^>]*>/g, '').trim()
-                                  .length == 0 &&
-                                !/(img|video|audio)/i.test(item.answer || '')
-                              )
-                                ? ex(item.answer)
-                                : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
-                            "
-                            @click="handleLinkClick"
-                            style="
-                              min-height: 55px;
-                              padding: 0 8px;
-                              margin: 0.25em 0 1em 0;
-                              border: 1px solid lightblue;
-                            "
-                            :style="{
-                              background: !(
-                                item.answer.replace(/<[^>]*>/g, '').trim()
-                                  .length == 0 &&
-                                !/(img|video|audio)/i.test(item.answer || '')
-                              )
-                                ? 'white'
-                                : '#d4edda',
-                            }"
-                          ></div>
+                    <div style="padding: 6px 0">
+                      <p
+                        @click="toggleFilter1(item)"
+                        style="display: flex; cursor: pointer"
+                      >
+                        <strong style="color: green">答案：</strong>
+                      </p>
+                      <div v-if="isAnswerTextOpen(item)">
+                        <div @dblclick="openQuestionEditor(item.id, 12)">
+                          <div>
+                            <div
+                              v-html="
+                                !(
+                                  item.answer.replace(/<[^>]*>/g, '').trim()
+                                    .length == 0 &&
+                                  !/(img|video|audio)/i.test(item.answer || '')
+                                )
+                                  ? ex(item.answer)
+                                  : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
+                              "
+                              @click="handleLinkClick"
+                              style="
+                                min-height: 55px;
+                                padding: 8px;
+                                margin: 0.25em 0 1em 0;
+                                border: 1px solid lightblue;
+                              "
+                              :style="{
+                                background: !(
+                                  item.answer.replace(/<[^>]*>/g, '').trim()
+                                    .length == 0 &&
+                                  !/(img|video|audio)/i.test(item.answer || '')
+                                )
+                                  ? 'white'
+                                  : '#d4edda',
+                              }"
+                            ></div>
+                          </div>
                         </div>
                       </div>
+                    </div>
 
-                      <!-- 可编辑解析 -->
-                      <div @dblclick="openQuestionEditor(item.id, 13)">
-                        <strong style="color: green">解析：</strong>
-                        <div>
-                          <div
-                            v-html="
-                              !(
-                                item.correctIdea.replace(/<[^>]*>/g, '').trim()
-                                  .length == 0 &&
-                                !/(img|video|audio)/i.test(
-                                  item.correctIdea || ''
-                                )
-                              )
-                                ? ex(item.correctIdea)
-                                : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
-                            "
-                            @click="handleLinkClick"
-                            style="
-                              min-height: 55px;
-                              padding: 0 8px;
-                              margin: 0.25em 0;
-                              border: 1px solid lightblue;
-                            "
-                            :style="{
-                              background: !(
-                                item.correctIdea.replace(/<[^>]*>/g, '').trim()
-                                  .length == 0 &&
-                                !/(img|video|audio)/i.test(
-                                  item.correctIdea || ''
-                                )
-                              )
-                                ? 'white'
-                                : '#d4edda',
-                            }"
-                          ></div>
-                        </div>
+                    <!-- 可编辑解析 -->
+                    <div @dblclick="openQuestionEditor(item.id, 13)">
+                      <strong
+                        style="color: green; cursor: pointer"
+                        @click.stop="toggleAnalysis(item)"
+                        >解析：</strong
+                      >
+                      <div v-if="isAnalysisOpen(item)">
+                        <div
+                          v-html="
+                            !(
+                              item.correctIdea.replace(/<[^>]*>/g, '').trim()
+                                .length == 0 &&
+                              !/(img|video|audio)/i.test(item.correctIdea || '')
+                            )
+                              ? ex(item.correctIdea)
+                              : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
+                          "
+                          @click="handleLinkClick"
+                          style="
+                            min-height: 55px;
+                            padding: 8px;
+                            margin: 0.25em 0;
+                            border: 1px solid lightblue;
+                          "
+                          :style="{
+                            background: !(
+                              item.correctIdea.replace(/<[^>]*>/g, '').trim()
+                                .length == 0 &&
+                              !/(img|video|audio)/i.test(item.correctIdea || '')
+                            )
+                              ? 'white'
+                              : '#d4edda',
+                          }"
+                        ></div>
                       </div>
+                    </div>
 
+                    <!-- 题目音频笔记：位于解析下方 -->
+                    <div class="card-audio-row">
+                      <audio-clips
+                        :target="item"
+                        field="questionAudios"
+                        label="题目"
+                      />
+                    </div>
+
+                    <div v-if="isAnswerTextOpen(item)">
                       <!-- 备用 -->
                       <p v-if="item.trap && item.trap.trim()">
                         <strong style="color: blue">备用：</strong
@@ -5821,7 +6460,7 @@
 
                       <div style="margin: 16px 0">
                         <div style="align-items: center; display: flex">
-                          <strong style="color: green">题型总结：</strong>
+                          <strong style="color: green">考点总结：</strong>
                           <button
                             class="read-btn"
                             style="font-size: 10px"
@@ -5838,8 +6477,7 @@
                               finalQuestionTypeSummary.find(
                                 (i) =>
                                   i.subject === item.subject?.trim() &&
-                                  i.subClass === item.subClass?.trim() &&
-                                  i.questionType === item.questionType?.trim()
+                                  i.subClass === item.subClass?.trim()
                               )?.questionTypeSummary || '无'
                             )
                           "
@@ -5850,8 +6488,7 @@
                             v-for="(url, idx) in finalQuestionTypeSummary.find(
                               (i) =>
                                 i.subject === item.subject?.trim() &&
-                                i.subClass === item.subClass?.trim() &&
-                                i.questionType === item.questionType?.trim()
+                                i.subClass === item.subClass?.trim()
                             )?.questionTypeImgUrls || []"
                             :key="idx"
                             :src="url"
@@ -5917,18 +6554,20 @@
         <div v-if="listViewMode === 'flat'" class="error-list">
           <div
             class="error-item"
-            v-for="(item, index) in showMistaker"
+            v-for="(item, index) in pagedMistaker"
             :key="item.id"
             :data-id="item.id"
           >
             <div class="error-header">
-              <span>{{ index + 1 }}/{{ showMistaker.length }}</span>
+              <span
+                >{{ (listPage - 1) * listPageSize + index + 1 }}/{{
+                  showMistaker.length
+                }}</span
+              >
               <span class="error-id">题号：{{ item.id }}</span>
               <span>
                 <strong>{{ item.user }}</strong
-                >&nbsp;-&nbsp;{{ item.subject }}&nbsp;-&nbsp;{{
-                  item.subClass
-                }}&nbsp;-&nbsp;{{ item.questionType }}
+                >&nbsp;-&nbsp;{{ item.subject }}&nbsp;-&nbsp;{{ item.subClass }}
               </span>
               <span v-if="!isMobile" class="error-date">{{
                 formatDateWithWeek(item.addDate)
@@ -5944,20 +6583,24 @@
                     align-items: center;
                   "
                 >
-                  <div>
+                  <div style="display: flex; align-items: center; gap: 8px">
                     <strong
-                      style="color: blue"
+                      style="color: blue; cursor: pointer"
                       @dblclick="openQuestionEditor(item.id, 15)"
-                      >原始错题：</strong
+                      @click="togglePaperText(item.id)"
+                      >完整试卷：
+                      <span
+                        v-if="hasRichContent(getOriginalText(item))"
+                        class="filter-arrow"
+                        :class="{ up: isPaperTextOpen(item.id) }"
+                        >↓</span
+                      ></strong
                     >
-                    <span
-                      v-if="
-                        item?.originalText.replace(/<[^>]*>/g, '').trim()
-                          .length == 0 &&
-                        !/(img|video|audio)/i.test(item.originalText || '')
-                      "
-                      >无</span
-                    >
+                    <audio-clips
+                      :target="resolveOriginalTextHolder(item)"
+                      field="originalAudios"
+                      label="试卷"
+                    />
                   </div>
                   <div v-if="!isMobile" class="error-actions">
                     <button
@@ -6023,31 +6666,58 @@
                     <button class="read-btn" @click="deleteError(item.id)">
                       删除
                     </button>
-                    <button class="read-btn" @click.stop="startReading(index)">
+                    <button
+                      class="read-btn"
+                      @click.stop="startReading(getGlobalIndex(item.id))"
+                    >
                       朗读
+                    </button>
+                    <button
+                      class="read-btn"
+                      @click.stop="toggleVoiceReading(item)"
+                    >
+                      语音
                     </button>
                   </div>
                 </div>
                 <div
                   v-if="
+                    isPaperTextOpen(item.id) &&
                     !(
-                      item?.originalText.replace(/<[^>]*>/g, '').trim()
-                        .length == 0 &&
-                      !/(img|video|audio)/i.test(item.originalText || '')
+                      getOriginalText(item)
+                        .replace(/<[^>]*>/g, '')
+                        .trim().length == 0 &&
+                      !/(img|video|audio)/i.test(getOriginalText(item) || '')
                     )
                   "
                   class="v-html-content"
-                  v-html="ex(item.originalText)"
+                  v-html="ex(getOriginalText(item))"
                   @click="handleLinkClick"
                   style="
                     min-height: 60px;
-                    padding: 0 8px;
+                    padding: 8px;
                     background: white;
                     border: 1px solid lightblue;
                   "
                   :style="{ margin: isMobile ? '0.5em 0' : '0' }"
                   @dblclick="openQuestionEditor(item.id, 15)"
                 ></div>
+                <div
+                  v-if="
+                    isPaperTextOpen(item.id) &&
+                    !hasRichContent(getOriginalText(item))
+                  "
+                  class="v-html-content"
+                  style="
+                    min-height: 60px;
+                    padding: 8px;
+                    background: white;
+                    border: 1px solid lightblue;
+                  "
+                  :style="{ margin: isMobile ? '0.5em 0' : '0' }"
+                >
+                  无
+                </div>
                 <br />
                 <div
                   class="small-imgs-wrap"
@@ -6058,6 +6728,7 @@
                     :key="`item-original-${item.id}-${idx}`"
                     :src="url"
                     alt="原题"
+                    loading="lazy"
                     class="small-img"
                     @click="openImageViewer(url)"
                   />
@@ -6076,7 +6747,7 @@
                   @click="handleLinkClick"
                   style="
                     min-height: 60px;
-                    padding: 0 8px;
+                    padding: 8px;
                     margin: 0.5em 0;
                     background: white;
                     border: 1px solid lightblue;
@@ -6092,6 +6763,7 @@
                     :key="`item-errorReason-${item.id}-${idx}`"
                     :src="url"
                     alt="原题"
+                    loading="lazy"
                     class="small-img"
                     @click="openImageViewer(url)"
                   />
@@ -6149,6 +6821,7 @@
                       :key="`item-similar-${item.id}-${idx}`"
                       :src="url"
                       alt="举一反三"
+                      loading="lazy"
                       class="small-img"
                       @click="openImageViewer(url)"
                     />
@@ -6158,8 +6831,12 @@
 
               <!-- 可编辑题卡题目 -->
               <div @dblclick="openQuestionEditor(item.id, 14)">
-                <strong style="color: blue">题卡题目：</strong>
-                <div>
+                <strong
+                  style="color: blue; cursor: pointer"
+                  @click.stop="toggleCardQuestion(item)"
+                  >题卡题目：</strong
+                >
+                <div v-if="isCardQuestionOpen(item)">
                   <div
                     v-html="
                       !(
@@ -6172,7 +6849,7 @@
                     @click="handleLinkClick"
                     style="
                       min-height: 55px;
-                      padding: 0 8px;
+                      padding: 8px;
                       margin: 0.25em 0 1em 0;
                       border: 1px solid lightblue;
                     "
@@ -6189,91 +6866,98 @@
               </div>
 
               <!-- 可编辑答案与解析 -->
-              <p
-                v-if="!showAllAnswer"
-                @click="toggleFilter1(item.id)"
-                style="display: flex; cursor: pointer"
-              >
-                <strong style="color: green">答案：</strong>
-                <span class="filter-header">
-                  <span
-                    class="filter-arrow"
-                    :class="{ up: isAnswerOpen[item.id] == 1 }"
-                    >↓</span
-                  >
-                </span>
-              </p>
-              <p v-else>
-                <strong style="color: green">答案：</strong>
-              </p>
+              <div style="padding: 6px 0">
+                <p
+                  @click="toggleFilter1(item)"
+                  style="display: flex; cursor: pointer"
+                >
+                  <strong style="color: green">答案：</strong>
+                </p>
 
-              <div v-if="isAnswerOpen[item.id] == 1 || showAllAnswer">
-                <div @dblclick="openQuestionEditor(item.id, 12)">
-                  <div>
-                    <div
-                      v-html="
-                        !(
-                          item.answer.replace(/<[^>]*>/g, '').trim().length ==
-                            0 && !/(img|video|audio)/i.test(item.answer || '')
-                        )
-                          ? ex(item.answer)
-                          : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
-                      "
-                      @click="handleLinkClick"
-                      style="
-                        min-height: 55px;
-                        padding: 0 8px;
-                        margin: 0.25em 0 1em 0;
-                        border: 1px solid lightblue;
-                      "
-                      :style="{
-                        background: !(
-                          item.answer.replace(/<[^>]*>/g, '').trim().length ==
-                            0 && !/(img|video|audio)/i.test(item.answer || '')
-                        )
-                          ? 'white'
-                          : '#d4edda',
-                      }"
-                    ></div>
+                <div v-if="isAnswerTextOpen(item)">
+                  <div @dblclick="openQuestionEditor(item.id, 12)">
+                    <div>
+                      <div
+                        v-html="
+                          !(
+                            item.answer.replace(/<[^>]*>/g, '').trim().length ==
+                              0 && !/(img|video|audio)/i.test(item.answer || '')
+                          )
+                            ? ex(item.answer)
+                            : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
+                        "
+                        @click="handleLinkClick"
+                        style="
+                          min-height: 55px;
+                          padding: 8px;
+                          margin: 0.25em 0 1em 0;
+                          border: 1px solid lightblue;
+                        "
+                        :style="{
+                          background: !(
+                            item.answer.replace(/<[^>]*>/g, '').trim().length ==
+                              0 && !/(img|video|audio)/i.test(item.answer || '')
+                          )
+                            ? 'white'
+                            : '#d4edda',
+                        }"
+                      ></div>
+                    </div>
                   </div>
                 </div>
-                <!-- 可编辑解析 -->
-                <div @dblclick="openQuestionEditor(item.id, 13)">
-                  <strong style="color: green">解析：</strong>
-                  <div>
-                    <div
-                      v-html="
-                        !(
-                          item.correctIdea.replace(/<[^>]*>/g, '').trim()
-                            .length == 0 &&
-                          !/(img|video|audio)/i.test(item.correctIdea || '')
-                        )
-                          ? ex(item.correctIdea)
-                          : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
-                      "
-                      @click="handleLinkClick"
-                      style="
-                        min-height: 55px;
-                        padding: 0 8px;
-                        margin: 0.25em 0;
-                        border: 1px solid lightblue;
-                      "
-                      :style="{
-                        background: !(
-                          item.correctIdea.replace(/<[^>]*>/g, '').trim()
-                            .length == 0 &&
-                          !/(img|video|audio)/i.test(item.correctIdea || '')
-                        )
-                          ? 'white'
-                          : '#d4edda',
-                      }"
-                    ></div>
-                  </div>
-                </div>
+              </div>
 
+              <!-- 可编辑解析 -->
+              <div @dblclick="openQuestionEditor(item.id, 13)">
+                <strong
+                  style="color: green; cursor: pointer"
+                  @click.stop="toggleAnalysis(item)"
+                  >解析：</strong
+                >
+                <div v-if="isAnalysisOpen(item)">
+                  <div
+                    v-html="
+                      !(
+                        item.correctIdea.replace(/<[^>]*>/g, '').trim()
+                          .length == 0 &&
+                        !/(img|video|audio)/i.test(item.correctIdea || '')
+                      )
+                        ? ex(item.correctIdea)
+                        : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
+                    "
+                    @click="handleLinkClick"
+                    style="
+                      min-height: 55px;
+                      padding: 8px;
+                      margin: 0.25em 0;
+                      border: 1px solid lightblue;
+                    "
+                    :style="{
+                      background: !(
+                        item.correctIdea.replace(/<[^>]*>/g, '').trim()
+                          .length == 0 &&
+                        !/(img|video|audio)/i.test(item.correctIdea || '')
+                      )
+                        ? 'white'
+                        : '#d4edda',
+                    }"
+                  ></div>
+                </div>
+              </div>
+
+              <!-- 题目音频笔记：位于解析下方 -->
+              <div class="card-audio-row">
+                <audio-clips
+                  :target="item"
+                  field="questionAudios"
+                  label="题目"
+                />
+              </div>
+
+              <div v-if="isAnswerTextOpen(item)">
                 <div style="margin: 16px 0">
                   <div style="align-items: center; display: flex">
-                    <strong style="color: green">题型总结：</strong>
+                    <strong style="color: green">考点总结：</strong>
                     <button
                       class="read-btn"
                       style="font-size: 10px"
@@ -6290,8 +6974,7 @@
                         finalQuestionTypeSummary.find(
                           (i) =>
                             i.subject === item.subject?.trim() &&
-                            i.subClass === item.subClass?.trim() &&
-                            i.questionType === item.questionType?.trim()
+                            i.subClass === item.subClass?.trim()
                         )?.questionTypeSummary || '无'
                       )
                     "
@@ -6302,8 +6985,7 @@
                       v-for="(url, idx) in finalQuestionTypeSummary.find(
                         (i) =>
                           i.subject === item.subject?.trim() &&
-                          i.subClass === item.subClass?.trim() &&
-                          i.questionType === item.questionType?.trim()
+                          i.subClass === item.subClass?.trim()
                       )?.questionTypeImgUrls || []"
                       :key="idx"
                       :src="url"
@@ -6363,16 +7045,58 @@
                 @click="addReview(item)"
                 style="background-color: blue"
               >
-                掌握程度: {{ item.importantLevel }}级
+                {{ item.importantLevel }}级
               </span>
               <button class="read-btn" @click="editError(item, 2)">编辑</button>
               <button class="read-btn" @click="deleteError(item.id)">
                 删除
               </button>
-              <button class="read-btn" @click.stop="startReading(index)">
+              <button
+                class="read-btn"
+                @click.stop="startReading(getGlobalIndex(item.id))"
+              >
                 朗读
               </button>
+              <button class="read-btn" @click.stop="toggleVoiceReading(item)">
+                语音
+              </button>
             </div>
+          </div>
+
+          <!-- 分页：一次只渲染一页，避免题目过多时卡顿或崩溃 -->
+          <div v-if="listTotalPages > 1" class="list-pager">
+            <button
+              class="read-btn"
+              :disabled="listPage <= 1"
+              @click="listPage = 1"
+            >
+              首页
+            </button>
+            <button
+              class="read-btn"
+              :disabled="listPage <= 1"
+              @click="listPage = Math.max(1, listPage - 1)"
+            >
+              上一页
+            </button>
+            <span class="list-pager-info">
+              第 {{ Math.min(listPage, listTotalPages) }} /
+              {{ listTotalPages }} 页（共 {{ showMistaker.length }} 题）
+            </span>
+            <button
+              class="read-btn"
+              :disabled="listPage >= listTotalPages"
+              @click="listPage = Math.min(listTotalPages, listPage + 1)"
+            >
+              下一页
+            </button>
+            <button
+              class="read-btn"
+              :disabled="listPage >= listTotalPages"
+              @click="listPage = listTotalPages"
+            >
+              末页
+            </button>
           </div>
         </div>
 
@@ -6453,320 +7177,341 @@
                   class="group-content"
                 >
                   <div
-                    v-for="questionTypeGroup in subClassGroup.questionTypes"
-                    :key="`${subjectGroup.subject}-${subClassGroup.subClass}-${questionTypeGroup.questionType}`"
-                    class="questiontype-group"
+                    class="error-item"
+                    v-for="item in subClassGroup.errors"
+                    :key="item.id"
+                    :data-id="item.id"
                   >
-                    <!-- 题型标题 -->
-                    <div
-                      class="group-header questiontype-header"
-                      @click="
-                        toggleCollapse(
-                          'questionType',
-                          `${subjectGroup.subject}-${subClassGroup.subClass}-${questionTypeGroup.questionType}`
-                        )
-                      "
-                    >
-                      <div class="header-content">
-                        <h5>题型：{{ questionTypeGroup.questionType }}</h5>
-                        <span class="group-count"
-                          >（共{{ questionTypeGroup.errors.length }}题）</span
-                        >
-                      </div>
+                    <div class="error-header">
+                      <span class="error-id">题号：{{ item.id }}</span>
                       <span
-                        class="collapse-icon"
-                        :class="{
-                          collapsed: isCollapsed(
-                            'questionType',
-                            `${subjectGroup.subject}-${subClassGroup.subClass}-${questionTypeGroup.questionType}`
-                          ),
-                        }"
+                        ><strong>{{ item.user }}</strong></span
                       >
-                        ▼
-                      </span>
+                      <span class="error-date">{{
+                        formatDateWithWeek(item.addDate)
+                      }}</span>
                     </div>
 
-                    <!-- 错题项列表 -->
-                    <div
-                      v-show="
-                        !isCollapsed(
-                          'questionType',
-                          `${subjectGroup.subject}-${subClassGroup.subClass}-${questionTypeGroup.questionType}`
-                        )
-                      "
-                      class="group-content"
-                    >
-                      <div
-                        class="error-item"
-                        v-for="item in questionTypeGroup.errors"
-                        :key="item.id"
-                        :data-id="item.id"
-                      >
-                        <div class="error-header">
-                          <span class="error-id">题号：{{ item.id }}</span>
-                          <span
-                            ><strong>{{ item.user }}</strong></span
+                    <div class="error-content">
+                      <!-- 原题 -->
+                      <div>
+                        <div
+                          style="
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                          "
+                        >
+                          <div
+                            style="display: flex; align-items: center; gap: 8px"
                           >
-                          <span class="error-date">{{
-                            formatDateWithWeek(item.addDate)
-                          }}</span>
-                        </div>
-
-                        <div class="error-content">
-                          <!-- 原题 -->
-                          <div>
-                            <div
-                              style="
-                                display: flex;
-                                justify-content: space-between;
-                                align-items: center;
-                              "
-                            >
-                              <div>
-                                <strong
-                                  style="color: blue"
-                                  @dblclick="openQuestionEditor(item.id, 15)"
-                                  >原始错题：</strong
-                                >
-                                <span
-                                  v-if="
-                                    item?.originalText
-                                      .replace(/<[^>]*>/g, '')
-                                      .trim().length == 0 &&
-                                    !/(img|video|audio)/i.test(
-                                      item.originalText || ''
-                                    )
-                                  "
-                                  >无</span
-                                >
-                              </div>
-                              <div v-if="!isMobile" class="error-actions">
-                                <button
-                                  style="
-                                    background: transparent;
-                                    color: black;
-                                    align-items: center;
-                                    justify-content: center;
-                                    gap: 2px;
-                                  "
-                                  v-if="
-                                    !String(item.reviewDate).split(',')[1] ||
-                                    Number(
-                                      String(item.reviewDate).split(',')[1]
-                                    ) == 0
-                                  "
-                                  class="read-btn"
-                                  @click="switchFav(item)"
-                                >
-                                  <i
-                                    class="material-icons"
-                                    style="
-                                      font-size: 1.88em;
-                                      color: blue;
-                                      vertical-align: middle;
-                                    "
-                                    >star_border</i
-                                  >收藏
-                                </button>
-                                <button
-                                  style="
-                                    background: transparent;
-                                    color: black;
-                                    align-items: center;
-                                    justify-content: center;
-                                    gap: 2px;
-                                  "
-                                  v-if="
-                                    String(item.reviewDate).split(',')[1] &&
-                                    Number(
-                                      String(item.reviewDate).split(',')[1]
-                                    ) == 1
-                                  "
-                                  class="read-btn"
-                                  @click="switchFav(item)"
-                                >
-                                  <i
-                                    class="material-icons"
-                                    style="
-                                      font-size: 1.88em;
-                                      color: blue;
-                                      vertical-align: middle;
-                                    "
-                                    >star</i
-                                  >收藏
-                                </button>
-                                <span
-                                  class="read-btn"
-                                  @click="addReview(item)"
-                                  style="background-color: blue"
-                                >
-                                  掌握程度: {{ item.importantLevel }}级
-                                </span>
-                                <button
-                                  class="read-btn"
-                                  @click="editError(item, 2)"
-                                >
-                                  编辑
-                                </button>
-                                <button
-                                  class="read-btn"
-                                  @click="deleteError(item.id)"
-                                >
-                                  删除
-                                </button>
-                                <button
-                                  class="read-btn"
-                                  @click.stop="
-                                    startReading(getGlobalIndex(item.id))
-                                  "
-                                >
-                                  朗读
-                                </button>
-                              </div>
-                            </div>
-                            <div
-                              v-if="
-                                !(
-                                  item?.originalText
-                                    .replace(/<[^>]*>/g, '')
-                                    .trim().length == 0 &&
-                                  !/(img|video|audio)/i.test(
-                                    item.originalText || ''
-                                  )
-                                )
-                              "
-                              class="v-html-content"
-                              v-html="ex(item.originalText)"
-                              style="
-                                min-height: 60px;
-                                padding: 0 8px;
-                                background: white;
-                                border: 1px solid lightblue;
-                              "
-                              @click="handleLinkClick"
-                              :style="{ margin: isMobile ? '0.5em 0' : '0' }"
+                            <strong
+                              style="color: blue; cursor: pointer"
                               @dblclick="openQuestionEditor(item.id, 15)"
-                            ></div>
-                            <br />
-                            <div
-                              class="small-imgs-wrap"
-                              v-if="item.originalImgUrls?.length"
+                              @click="togglePaperText(item.id)"
+                              >完整试卷：
+                              <span
+                                v-if="hasRichContent(getOriginalText(item))"
+                                class="filter-arrow"
+                                :class="{ up: isPaperTextOpen(item.id) }"
+                                >↓</span
+                              ></strong
                             >
-                              <img
-                                v-for="(url, idx) in item.originalImgUrls"
-                                :key="`item-original-${item.id}-${idx}`"
-                                :src="url"
-                                alt="原题"
-                                class="small-img"
-                                @click="openImageViewer(url)"
-                              />
-                            </div>
+                            <audio-clips
+                              :target="resolveOriginalTextHolder(item)"
+                              field="originalAudios"
+                              label="试卷"
+                            />
                           </div>
-
-                          <!-- 标签 -->
-                          <p
-                            v-if="item.errorType && item.errorType.trim()"
-                            style="margin-bottom: 1em"
-                          >
-                            <strong style="color: blue">标签：</strong
-                            >{{ item.errorType }}
-                          </p>
-
-                          <!-- 错题解析 -->
-                          <div
-                            v-if="item.errorReason && item.errorReason.trim()"
-                            style="margin: 16px 0"
-                          >
-                            <strong style="color: blue">错题解析：</strong>
-                            <div
-                              class="v-html-content"
-                              v-html="ex(item.errorReason)"
+                          <div v-if="!isMobile" class="error-actions">
+                            <button
                               style="
-                                min-height: 60px;
-                                padding: 0 8px;
-                                margin: 0.5em 0;
-                                background: white;
-                                border: 1px solid lightblue;
+                                background: transparent;
+                                color: black;
+                                align-items: center;
+                                justify-content: center;
+                                gap: 2px;
                               "
-                              @click="handleLinkClick"
-                            ></div>
-                            <div
-                              v-if="item.errorReasonImgUrls?.length"
-                              class="small-imgs-wrap"
-                            ></div>
-                          </div>
-
-                          <!-- 备用 -->
-                          <p v-if="item.trap && item.trap.trim()">
-                            <strong style="color: blue">备用：</strong
-                            >{{ item.trap }}
-                            <span
-                              v-if="item.trapDetail && item.trapDetail.trim()"
-                              style="color: #666; margin-left: 10px"
+                              v-if="
+                                !String(item.reviewDate).split(',')[1] ||
+                                Number(String(item.reviewDate).split(',')[1]) ==
+                                  0
+                              "
+                              class="read-btn"
+                              @click="switchFav(item)"
                             >
-                              | 详解：{{ item.trapDetail }}
+                              <i
+                                class="material-icons"
+                                style="
+                                  font-size: 1.88em;
+                                  color: blue;
+                                  vertical-align: middle;
+                                "
+                                >star_border</i
+                              >收藏
+                            </button>
+                            <button
+                              style="
+                                background: transparent;
+                                color: black;
+                                align-items: center;
+                                justify-content: center;
+                                gap: 2px;
+                              "
+                              v-if="
+                                String(item.reviewDate).split(',')[1] &&
+                                Number(String(item.reviewDate).split(',')[1]) ==
+                                  1
+                              "
+                              class="read-btn"
+                              @click="switchFav(item)"
+                            >
+                              <i
+                                class="material-icons"
+                                style="
+                                  font-size: 1.88em;
+                                  color: blue;
+                                  vertical-align: middle;
+                                "
+                                >star</i
+                              >收藏
+                            </button>
+                            <span
+                              class="read-btn"
+                              @click="addReview(item)"
+                              style="background-color: blue"
+                            >
+                              掌握程度: {{ item.importantLevel }}级
                             </span>
-                          </p>
-
-                          <!-- 完善方法 -->
-                          <p
-                            v-if="
-                              item.improveMethod && item.improveMethod.trim()
-                            "
-                          >
-                            <strong style="color: blue">本题型提高方法：</strong
-                            >{{ item.improveMethod }}
-                          </p>
-
-                          <!-- 举一反三 -->
-                          <div
-                            v-if="
-                              (item.similarText && item.similarText.trim()) ||
-                              (item.similarImgUrls &&
-                                item.similarImgUrls.length > 0)
-                            "
-                          >
-                            <strong style="color: blue">举一反三：</strong>
-                            <div
-                              class="v-html-content"
-                              v-html="ex(item.similarText)"
-                              @click="handleLinkClick"
-                            ></div>
-                            <br />
-                            <template v-if="item.similarImgUrls?.length">
-                              <div class="small-imgs-wrap"></div>
-                            </template>
+                            <button
+                              class="read-btn"
+                              @click="editError(item, 2)"
+                            >
+                              编辑
+                            </button>
+                            <button
+                              class="read-btn"
+                              @click="deleteError(item.id)"
+                            >
+                              删除
+                            </button>
+                            <button
+                              class="read-btn"
+                              @click.stop="
+                                startReading(getGlobalIndex(item.id))
+                              "
+                            >
+                              朗读
+                            </button>
+                            <button
+                              class="read-btn"
+                              @click.stop="toggleVoiceReading(item)"
+                            >
+                              语音
+                            </button>
                           </div>
+                        </div>
+                        <div
+                          v-if="
+                            isPaperTextOpen(item.id) &&
+                            !(
+                              getOriginalText(item)
+                                .replace(/<[^>]*>/g, '')
+                                .trim().length == 0 &&
+                              !/(img|video|audio)/i.test(
+                                getOriginalText(item) || ''
+                              )
+                            )
+                          "
+                          class="v-html-content"
+                          v-html="ex(getOriginalText(item))"
+                          style="
+                            min-height: 60px;
+                            padding: 8px;
+                            background: white;
+                            border: 1px solid lightblue;
+                          "
+                          @click="handleLinkClick"
+                          :style="{ margin: isMobile ? '0.5em 0' : '0' }"
+                          @dblclick="openQuestionEditor(item.id, 15)"
+                        ></div>
+                        <div
+                          v-if="
+                            isPaperTextOpen(item.id) &&
+                            !hasRichContent(getOriginalText(item))
+                          "
+                          class="v-html-content"
+                          style="
+                            min-height: 60px;
+                            padding: 8px;
+                            background: white;
+                            border: 1px solid lightblue;
+                          "
+                          :style="{ margin: isMobile ? '0.5em 0' : '0' }"
+                        >
+                          无
+                        </div>
+                        <br />
+                        <div
+                          class="small-imgs-wrap"
+                          v-if="item.originalImgUrls?.length"
+                        >
+                          <img
+                            v-for="(url, idx) in item.originalImgUrls"
+                            :key="`item-original-${item.id}-${idx}`"
+                            :src="url"
+                            alt="原题"
+                            class="small-img"
+                            @click="openImageViewer(url)"
+                          />
+                        </div>
+                      </div>
 
-                          <!-- 可编辑题卡题目 -->
-                          <div @dblclick="openQuestionEditor(item.id, 14)">
-                            <strong style="color: blue">题卡题目：</strong>
+                      <!-- 标签 -->
+                      <p
+                        v-if="item.errorType && item.errorType.trim()"
+                        style="margin-bottom: 1em"
+                      >
+                        <strong style="color: blue">标签：</strong
+                        >{{ item.errorType }}
+                      </p>
+
+                      <!-- 错题解析 -->
+                      <div
+                        v-if="item.errorReason && item.errorReason.trim()"
+                        style="margin: 16px 0"
+                      >
+                        <strong style="color: blue">错题解析：</strong>
+                        <div
+                          class="v-html-content"
+                          v-html="ex(item.errorReason)"
+                          style="
+                            min-height: 60px;
+                            padding: 8px;
+                            margin: 0.5em 0;
+                            background: white;
+                            border: 1px solid lightblue;
+                          "
+                          @click="handleLinkClick"
+                        ></div>
+                        <div
+                          v-if="item.errorReasonImgUrls?.length"
+                          class="small-imgs-wrap"
+                        ></div>
+                      </div>
+
+                      <!-- 备用 -->
+                      <p v-if="item.trap && item.trap.trim()">
+                        <strong style="color: blue">备用：</strong
+                        >{{ item.trap }}
+                        <span
+                          v-if="item.trapDetail && item.trapDetail.trim()"
+                          style="color: #666; margin-left: 10px"
+                        >
+                          | 详解：{{ item.trapDetail }}
+                        </span>
+                      </p>
+
+                      <!-- 完善方法 -->
+                      <p v-if="item.improveMethod && item.improveMethod.trim()">
+                        <strong style="color: blue">本考点提高方法：</strong
+                        >{{ item.improveMethod }}
+                      </p>
+
+                      <!-- 举一反三 -->
+                      <div
+                        v-if="
+                          (item.similarText && item.similarText.trim()) ||
+                          (item.similarImgUrls &&
+                            item.similarImgUrls.length > 0)
+                        "
+                      >
+                        <strong style="color: blue">举一反三：</strong>
+                        <div
+                          class="v-html-content"
+                          v-html="ex(item.similarText)"
+                          @click="handleLinkClick"
+                        ></div>
+                        <br />
+                        <template v-if="item.similarImgUrls?.length">
+                          <div class="small-imgs-wrap"></div>
+                        </template>
+                      </div>
+
+                      <!-- 可编辑题卡题目 -->
+                      <div @dblclick="openQuestionEditor(item.id, 14)">
+                        <strong
+                          style="color: blue; cursor: pointer"
+                          @click.stop="toggleCardQuestion(item)"
+                          >题卡题目：</strong
+                        >
+                        <div v-if="isCardQuestionOpen(item)">
+                          <div
+                            v-html="
+                              !(
+                                item.question.replace(/<[^>]*>/g, '').trim()
+                                  .length == 0 &&
+                                !/(img|video|audio)/i.test(item.question || '')
+                              )
+                                ? ex(item.question)
+                                : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
+                            "
+                            @click="handleLinkClick"
+                            style="
+                              min-height: 55px;
+                              padding: 8px;
+                              margin: 0.25em 0 1em 0;
+                              border: 1px solid lightblue;
+                            "
+                            :style="{
+                              background: !(
+                                item.question.replace(/<[^>]*>/g, '').trim()
+                                  .length == 0 &&
+                                !/(img|video|audio)/i.test(item.question || '')
+                              )
+                                ? 'white'
+                                : '#d4edda',
+                            }"
+                          ></div>
+                        </div>
+                      </div>
+
+                      <!-- 可编辑答案 -->
+                      <div style="padding: 6px 0">
+                        <p
+                          @click="toggleFilter1(item)"
+                          style="display: flex; cursor: pointer"
+                        >
+                          <strong style="color: green">答案：</strong>
+                        </p>
+                        <div v-if="isAnswerTextOpen(item)">
+                          <div @dblclick="openQuestionEditor(item.id, 12)">
                             <div>
                               <div
                                 v-html="
                                   !(
-                                    item.question.replace(/<[^>]*>/g, '').trim()
+                                    item.answer.replace(/<[^>]*>/g, '').trim()
                                       .length == 0 &&
                                     !/(img|video|audio)/i.test(
-                                      item.question || ''
+                                      item.answer || ''
                                     )
                                   )
-                                    ? ex(item.question)
+                                    ? ex(item.answer)
                                     : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
                                 "
                                 @click="handleLinkClick"
                                 style="
                                   min-height: 55px;
-                                  padding: 0 8px;
+                                  padding: 8px;
                                   margin: 0.25em 0 1em 0;
                                   border: 1px solid lightblue;
                                 "
                                 :style="{
                                   background: !(
-                                    item.question.replace(/<[^>]*>/g, '').trim()
+                                    item.answer.replace(/<[^>]*>/g, '').trim()
                                       .length == 0 &&
                                     !/(img|video|audio)/i.test(
-                                      item.question || ''
+                                      item.answer || ''
                                     )
                                   )
                                     ? 'white'
@@ -6775,231 +7520,182 @@
                               ></div>
                             </div>
                           </div>
-
-                          <!-- 可编辑答案 -->
-                          <p
-                            v-if="!showAllAnswer"
-                            @click="toggleFilter1(item.id)"
-                            style="display: flex; cursor: pointer"
-                          >
-                            <strong style="color: green">答案：</strong>
-                            <span class="filter-header">
-                              <span
-                                class="filter-arrow"
-                                :class="{ up: isAnswerOpen[item.id] == 1 }"
-                                >↓</span
-                              >
-                            </span>
-                          </p>
-                          <p v-else>
-                            <strong style="color: green">答案：</strong>
-                          </p>
-                          <div
-                            v-if="isAnswerOpen[item.id] == 1 || showAllAnswer"
-                          >
-                            <div @dblclick="openQuestionEditor(item.id, 12)">
-                              <div>
-                                <div
-                                  v-html="
-                                    !(
-                                      item.answer.replace(/<[^>]*>/g, '').trim()
-                                        .length == 0 &&
-                                      !/(img|video|audio)/i.test(
-                                        item.answer || ''
-                                      )
-                                    )
-                                      ? ex(item.answer)
-                                      : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
-                                  "
-                                  @click="handleLinkClick"
-                                  style="
-                                    min-height: 55px;
-                                    padding: 0 8px;
-                                    margin: 0.25em 0 1em 0;
-                                    border: 1px solid lightblue;
-                                  "
-                                  :style="{
-                                    background: !(
-                                      item.answer.replace(/<[^>]*>/g, '').trim()
-                                        .length == 0 &&
-                                      !/(img|video|audio)/i.test(
-                                        item.answer || ''
-                                      )
-                                    )
-                                      ? 'white'
-                                      : '#d4edda',
-                                  }"
-                                ></div>
-                              </div>
-                            </div>
-
-                            <!-- 可编辑解析 -->
-                            <div @dblclick="openQuestionEditor(item.id, 13)">
-                              <strong style="color: green">解析：</strong>
-                              <div>
-                                <div
-                                  v-html="
-                                    !(
-                                      item.correctIdea
-                                        .replace(/<[^>]*>/g, '')
-                                        .trim().length == 0 &&
-                                      !/(img|video|audio)/i.test(
-                                        item.correctIdea || ''
-                                      )
-                                    )
-                                      ? ex(item.correctIdea)
-                                      : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
-                                  "
-                                  @click="handleLinkClick"
-                                  style="
-                                    min-height: 55px;
-                                    padding: 0 8px;
-                                    margin: 0.25em 0;
-                                    border: 1px solid lightblue;
-                                  "
-                                  :style="{
-                                    background: !(
-                                      item.correctIdea
-                                        .replace(/<[^>]*>/g, '')
-                                        .trim().length == 0 &&
-                                      !/(img|video|audio)/i.test(
-                                        item.correctIdea || ''
-                                      )
-                                    )
-                                      ? 'white'
-                                      : '#d4edda',
-                                  }"
-                                ></div>
-                              </div>
-                            </div>
-
-                            <div style="margin: 16px 0">
-                              <div style="align-items: center; display: flex">
-                                <strong style="color: green">题型总结：</strong>
-                                <button
-                                  class="read-btn"
-                                  style="font-size: 10px"
-                                  @click="switchQ(index)"
-                                >
-                                  {{ showQ[index] == 1 ? "关闭" : "查看" }}
-                                </button>
-                              </div>
-                              <div
-                                v-if="showQ[index] == 1"
-                                class="v-html-content"
-                                v-html="
-                                  ex(
-                                    finalQuestionTypeSummary.find(
-                                      (i) =>
-                                        i.subject === item.subject?.trim() &&
-                                        i.subClass === item.subClass?.trim() &&
-                                        i.questionType ===
-                                          item.questionType?.trim()
-                                    )?.questionTypeSummary || '无'
-                                  )
-                                "
-                                @click="handleLinkClick"
-                              ></div>
-                              <div
-                                class="small-imgs-wrap"
-                                v-if="showQ[index] == 1"
-                              >
-                                <img
-                                  v-for="(
-                                    url, idx
-                                  ) in finalQuestionTypeSummary.find(
-                                    (i) =>
-                                      i.subject === item.subject?.trim() &&
-                                      i.subClass === item.subClass?.trim() &&
-                                      i.questionType ===
-                                        item.questionType?.trim()
-                                  )?.questionTypeImgUrls || []"
-                                  :key="idx"
-                                  :src="url"
-                                  alt="原题"
-                                  class="small-img"
-                                  @click="openImageViewer(url)"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div v-if="isMobile" class="error-actions">
-                          <button
-                            style="
-                              background: transparent;
-                              color: black;
-                              align-items: center;
-                              justify-content: center;
-                              gap: 2px;
-                            "
-                            v-if="
-                              !String(item.reviewDate).split(',')[1] ||
-                              Number(String(item.reviewDate).split(',')[1]) == 0
-                            "
-                            class="read-btn"
-                            @click="switchFav(item)"
-                          >
-                            <i
-                              class="material-icons"
-                              style="
-                                font-size: 1.88em;
-                                color: blue;
-                                vertical-align: middle;
-                              "
-                              >star_border</i
-                            >收藏
-                          </button>
-                          <button
-                            style="
-                              background: transparent;
-                              color: black;
-                              align-items: center;
-                              justify-content: center;
-                              gap: 2px;
-                            "
-                            v-if="
-                              String(item.reviewDate).split(',')[1] &&
-                              Number(String(item.reviewDate).split(',')[1]) == 1
-                            "
-                            class="read-btn"
-                            @click="switchFav(item)"
-                          >
-                            <i
-                              class="material-icons"
-                              style="
-                                font-size: 1.88em;
-                                color: blue;
-                                vertical-align: middle;
-                              "
-                              >star</i
-                            >收藏
-                          </button>
-                          <button class="read-btn" @click="editError(item, 2)">
-                            编辑
-                          </button>
-                          <button
-                            class="read-btn"
-                            @click="deleteError(item.id)"
-                          >
-                            删除
-                          </button>
-                          <button
-                            class="read-btn"
-                            @click.stop="startReading(getGlobalIndex(item.id))"
-                          >
-                            朗读
-                          </button>
-                          <button
-                            class="action"
-                            @click="editCheatSheet(item.user, item.subject)"
-                            style="background-color: white; color: blue"
-                          >
-                            CS
-                          </button>
                         </div>
                       </div>
+
+                      <!-- 可编辑解析 -->
+                      <div @dblclick="openQuestionEditor(item.id, 13)">
+                        <strong
+                          style="color: green; cursor: pointer"
+                          @click.stop="toggleAnalysis(item)"
+                          >解析：</strong
+                        >
+                        <div v-if="isAnalysisOpen(item)">
+                          <div
+                            v-html="
+                              !(
+                                item.correctIdea.replace(/<[^>]*>/g, '').trim()
+                                  .length == 0 &&
+                                !/(img|video|audio)/i.test(
+                                  item.correctIdea || ''
+                                )
+                              )
+                                ? ex(item.correctIdea)
+                                : '<div style=&quot;color: #999;padding: 4px 0&quot;>无内容！双击可编辑，单击已有图片可放大浏览。</div>'
+                            "
+                            @click="handleLinkClick"
+                            style="
+                              min-height: 55px;
+                              padding: 8px;
+                              margin: 0.25em 0;
+                              border: 1px solid lightblue;
+                            "
+                            :style="{
+                              background: !(
+                                item.correctIdea.replace(/<[^>]*>/g, '').trim()
+                                  .length == 0 &&
+                                !/(img|video|audio)/i.test(
+                                  item.correctIdea || ''
+                                )
+                              )
+                                ? 'white'
+                                : '#d4edda',
+                            }"
+                          ></div>
+                        </div>
+                      </div>
+
+                      <!-- 题目音频笔记：位于解析下方 -->
+                      <div class="card-audio-row">
+                        <audio-clips
+                          :target="item"
+                          field="questionAudios"
+                          label="题目"
+                        />
+                      </div>
+
+                      <div v-if="isAnswerTextOpen(item)">
+                        <div style="margin: 16px 0">
+                          <div style="align-items: center; display: flex">
+                            <strong style="color: green">考点总结：</strong>
+                            <button
+                              class="read-btn"
+                              style="font-size: 10px"
+                              @click="switchQ(index)"
+                            >
+                              {{ showQ[index] == 1 ? "关闭" : "查看" }}
+                            </button>
+                          </div>
+                          <div
+                            v-if="showQ[index] == 1"
+                            class="v-html-content"
+                            v-html="
+                              ex(
+                                finalQuestionTypeSummary.find(
+                                  (i) =>
+                                    i.subject === item.subject?.trim() &&
+                                    i.subClass === item.subClass?.trim()
+                                )?.questionTypeSummary || '无'
+                              )
+                            "
+                            @click="handleLinkClick"
+                          ></div>
+                          <div class="small-imgs-wrap" v-if="showQ[index] == 1">
+                            <img
+                              v-for="(
+                                url, idx
+                              ) in finalQuestionTypeSummary.find(
+                                (i) =>
+                                  i.subject === item.subject?.trim() &&
+                                  i.subClass === item.subClass?.trim()
+                              )?.questionTypeImgUrls || []"
+                              :key="idx"
+                              :src="url"
+                              alt="原题"
+                              class="small-img"
+                              @click="openImageViewer(url)"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div v-if="isMobile" class="error-actions">
+                      <button
+                        style="
+                          background: transparent;
+                          color: black;
+                          align-items: center;
+                          justify-content: center;
+                          gap: 2px;
+                        "
+                        v-if="
+                          !String(item.reviewDate).split(',')[1] ||
+                          Number(String(item.reviewDate).split(',')[1]) == 0
+                        "
+                        class="read-btn"
+                        @click="switchFav(item)"
+                      >
+                        <i
+                          class="material-icons"
+                          style="
+                            font-size: 1.88em;
+                            color: blue;
+                            vertical-align: middle;
+                          "
+                          >star_border</i
+                        >收藏
+                      </button>
+                      <button
+                        style="
+                          background: transparent;
+                          color: black;
+                          align-items: center;
+                          justify-content: center;
+                          gap: 2px;
+                        "
+                        v-if="
+                          String(item.reviewDate).split(',')[1] &&
+                          Number(String(item.reviewDate).split(',')[1]) == 1
+                        "
+                        class="read-btn"
+                        @click="switchFav(item)"
+                      >
+                        <i
+                          class="material-icons"
+                          style="
+                            font-size: 1.88em;
+                            color: blue;
+                            vertical-align: middle;
+                          "
+                          >star</i
+                        >收藏
+                      </button>
+                      <button class="read-btn" @click="editError(item, 2)">
+                        编辑
+                      </button>
+                      <button class="read-btn" @click="deleteError(item.id)">
+                        删除
+                      </button>
+                      <button
+                        class="read-btn"
+                        @click.stop="startReading(getGlobalIndex(item.id))"
+                      >
+                        朗读
+                      </button>
+                      <button
+                        class="read-btn"
+                        @click.stop="toggleVoiceReading(item)"
+                      >
+                        语音
+                      </button>
+                      <button
+                        class="action"
+                        @click="editCheatSheet(item.user, item.subject)"
+                        style="background-color: white; color: blue"
+                      >
+                        CS
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -7077,7 +7773,6 @@
                     <span class="task-id">任务{{ index + 1 }}</span>
                     <span class="task-subject">: {{ task.subject }}</span>
                     <span class="task-subject">-{{ task.subClass }}</span>
-                    <span class="task-subject">-{{ task.questionType }}</span>
                   </div>
                   <div class="cal-task-content">{{ task.improveMethod }}</div>
                 </td>
@@ -7198,20 +7893,6 @@
                 {{ taskFormErrors.subClass }}
               </div>
             </div>
-            <!-- 新增：题型输入框 -->
-            <div class="form-group">
-              <label>题型：<span class="required">*</span></label>
-              <input
-                v-model="taskForm.questionType"
-                type="text"
-                placeholder="请输入题型"
-                :class="{ error: taskFormErrors.questionType }"
-              />
-              <div class="error-message" v-if="taskFormErrors.questionType">
-                {{ taskFormErrors.questionType }}
-              </div>
-            </div>
-
             <div class="form-group">
               <label>日积月累任务：</label>
               <textarea
@@ -7231,7 +7912,7 @@
         </div>
       </div>
 
-      <!-- 题型总结视图 -->
+      <!-- 考点总结视图 -->
       <div
         v-if="currentView === 'questionTypeSummary'"
         class="question-type-summary-view"
@@ -7246,7 +7927,7 @@
           "
         >
           <div style="display: flex; align-items: center; gap: 8px">
-            <h3 style="margin: 0">题型总结</h3>
+            <h3 style="margin: 0">考点总结</h3>
             <div class="filter-header" @click="toggleQuestionTypeSummaryFilter">
               <span
                 class="filter-arrow"
@@ -7395,7 +8076,7 @@
                     v-for="(url, idx) in summaryData.img"
                     :key="`item-questionType-${idx}`"
                     :src="url"
-                    alt="题型总结图片"
+                    alt="考点总结图片"
                     class="small-img"
                     @click="openImageViewer(url)"
                   />
@@ -7436,8 +8117,8 @@
           {{
             questionTypeMapFiltered.length === 0
               ? Object.keys(questionTypeMap).length === 0
-                ? "暂无题型总结数据，可在添加题目时填写题型总结"
-                : "未找到符合条件的题型总结"
+                ? "暂无考点总结数据，可在添加题目时填写考点总结"
+                : "未找到符合条件的考点总结"
               : ""
           }}
         </div>
@@ -7480,6 +8161,70 @@
       </div>
 
       <!-- CheatSheet视图 -->
+      <!-- 试卷列表视图 -->
+      <div v-if="currentView === 'paperList'" class="paper-list-view">
+        <div class="paper-list-header">
+          <h3 style="margin: 0">试卷列表（共 {{ totalPaperCount }} 张）</h3>
+          <button @click="switchView('home')" class="print-cards-btn">
+            <i class="material-icons">arrow_back</i>
+            返回
+          </button>
+        </div>
+        <div v-if="groupedPapers.length" class="paper-list-groups">
+          <div
+            v-for="group in groupedPapers"
+            :key="group.key"
+            class="paper-group"
+          >
+            <div
+              class="paper-group-header"
+              @click="togglePaperGroup(group.key)"
+            >
+              <span class="paper-group-title">
+                {{ group.user }} - {{ group.subject }}（{{
+                  group.papers.length
+                }}
+                张）
+              </span>
+              <span
+                class="collapse-icon"
+                :class="{ collapsed: !isPaperGroupOpen(group.key) }"
+                >▼</span
+              >
+            </div>
+            <div v-if="isPaperGroupOpen(group.key)" class="paper-group-body">
+              <div
+                v-for="paper in group.papers"
+                :key="paper.key"
+                class="paper-row"
+              >
+                <span class="paper-date">{{
+                  paper.addDate || "未填写日期"
+                }}</span>
+                <div class="paper-thumbs">
+                  <img
+                    v-for="(url, idx) in paper.urls"
+                    :key="idx"
+                    :src="url"
+                    alt="试卷缩略图"
+                    class="paper-thumb"
+                    @click="openImageViewer(url)"
+                  />
+                </div>
+                <div class="paper-row-audio">
+                  <audio-clips
+                    :target="paper.record"
+                    field="originalAudios"
+                    label="试卷"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p v-else class="paper-list-empty">暂无试卷</p>
+      </div>
+
       <div v-if="currentView === 'cheatSheet'" class="cheat-sheet-view">
         <div
           style="
@@ -7681,15 +8426,25 @@
         <!-- 错题本导入导出功能 -->
         <div class="data-manage-section">
           <h5>
-            <input
-              v-model="autoSync"
-              type="checkbox"
-              class="completion-checkbox"
-            />
-            在非离线APP模式下开启服务器自动同步功能
+            <label
+              class="setting-checkbox-row"
+              :class="{ 'is-disabled': isMobile }"
+            >
+              <input
+                v-model="autoSync"
+                type="checkbox"
+                class="completion-checkbox"
+                :disabled="isMobile"
+              />
+              在非离线APP模式下开启服务器自动同步功能
+            </label>
           </h5>
           <div style="color: white; text-align: justify">
-            为了方便用户备份错题本，所有文字和图片数据都保存在同一个.json文件中。因此，该文件可能较大。开启此项后，任何对错题本的修改都会自动上传到服务器(不会进行提示)，可能会消耗大量流量。在移动网络，请勿开启此项，可点击导航栏的上传图标进行手动同步。注：无论是否开启此项，每次登录或刷新浏览器后都会自动从服务器校验错题本更新时间。若有不同，将提示是否进行下载。(此设置仅对当前浏览器有效)
+            为了方便备份错题本，所有文字和图片数据都保存在同一个.json文件中。因此，该文件可能较大。开启此项后，任何对错题本的修改都会自动上传到服务器，可能会消耗大量流量。在移动端将自动禁止开启此项。(此设置仅对当前浏览器有效)
+          </div>
+          <div v-if="isMobile" style="color: #ffe9a8; text-align: justify">
+            mistakebook.json错题本文件建议不要超过500MB(约容纳3000道题和2000张卷子，足够一学期使用)，否则可能引起手机浏览器卡顿（受设备内存影响，老旧手机建议控制在更小体积）；
+            <br />移动端已禁用自动同步，请在修改后点击工具栏的云上传按钮手动上传到服务器，否则清除缓存或更换设备后这些修改会丢失。
           </div>
           <br />
           <br />
@@ -7727,15 +8482,58 @@
             </p>
           </div>
           <div class="setting-divider"></div>
+          <h5>图片压缩设置</h5>
+          <div class="setting-item">
+            <div style="color: white; margin-bottom: 0.6em">
+              图片最大边长(px)：
+              <input
+                class="input input--repeater"
+                type="number"
+                min="100"
+                max="5000"
+                step="50"
+                style="width: 6em; padding: 0.2em"
+                v-model.number.lazy="imageMaxSide"
+                @change="normalizeImageCompressionSettings"
+              />
+            </div>
+            <div style="color: white">
+              WebP 图片质量(0.1～1)：
+              <input
+                class="input input--repeater"
+                type="number"
+                min="0.1"
+                max="1"
+                step="0.1"
+                style="width: 5em; padding: 0.2em"
+                v-model.number.lazy="imageWebpQuality"
+                @change="normalizeImageCompressionSettings"
+              />
+            </div>
+            <div style="color: white; margin-top: 0.6em">
+              <input
+                v-model="imageAutoBrighten"
+                type="checkbox"
+                class="completion-checkbox"
+              />
+              自动增亮偏暗的拍照图片（推荐）
+            </div>
+            <p class="setting-tip">
+              上传的图片将被转换为WebP格式存储。默认最大边长 1800px、WebP质量
+              0.8。开启自动增亮后，纸面发灰、发黄的暗图会在转换时自动做白平衡和白点校正；仅对非
+              WebP 原图生效，已足够亮的图片不会被改动。
+            </p>
+          </div>
+          <div class="setting-divider"></div>
           <h5>错题本备份和还原</h5>
           <!-- 保存错题本 -->
           <div class="setting-item">
-            <label>备份错题本到本地：</label>
-            <button @click="saveErrorBook" class="data-btn save-btn">
+            <label>备份服务器错题本到本地：</label>
+            <button @click="downloadServerBackup" class="data-btn save-btn">
               导出错题本(JSON)
             </button>
             <p class="setting-tip">
-              将当前所有数据(含图片)导出为JSON文件保存到本地
+              直接下载服务器上的错题本文件mistakebook.json到本地（不导入）
             </p>
           </div>
 
@@ -7782,7 +8580,7 @@
         <div class="setting-item" style="color: white; text-align: justify">
           <div>
             <span style="color: springgreen; font-weight: bold">使用说明：</span
-            >本错题本支持记录原始错题，支持添加需反复记忆的题卡，支持添加答案和解析，并支持按自定义规律进行错题复习和题卡测试。同时还可对科目（CheatSheet）和题型进行知识总结，并可添加需定期完成的日积月累任务，还能存储各类综合汇总资料。可按需使用。
+            >本错题本支持记录完整试卷，支持添加需反复记忆的题卡，支持添加答案和解析，并支持按自定义规律进行错题复习和题卡测试。同时还可对科目（CheatSheet）和考点进行知识总结，并可添加需定期完成的日积月累任务，还能存储各类综合汇总资料。可按需使用。
           </div>
           <div>
             <span style="color: springgreen; font-weight: bold">学习方法：</span
@@ -7792,7 +8590,7 @@
             <span style="color: springgreen; font-weight: bold"
               >错题本最简整理过程：</span
             >每日把当天的所有错题在相应的卷子侧边（或卷子背面）写上分析，越透彻越好。然后在手机微信中拍照并上传卷子。在电脑版微信中打开卷子图片，用windows自带截图工具(Prt
-            Scr键)截取每道错题图片(包括卷子侧边的分析)，分别粘贴到'添加题目'的原始错题中，并填写相应分类信息，对字词等需反复记忆的知识可进行汇总添加。也可将错题图片粘贴入豆包等，生成原题或同类题，再粘贴入'题卡题目'中，并酌情填写'答案'、'解析'、'题型总结'等其他项。最后，每天花10分钟对以前的错题进行复习和测试。
+            Scr键)截取每道错题图片(包括卷子侧边的分析)，分别粘贴到'添加题目'的完整试卷中，并填写相应分类信息，对字词等需反复记忆的知识可进行汇总添加。也可将错题图片粘贴入豆包等，生成原题或同类题，再粘贴入'题卡题目'中，并酌情填写'答案'、'解析'、'考点总结'等其他项。最后，每天花10分钟对以前的错题进行复习和测试。
           </div>
           <div>
             <span style="color: springgreen; font-weight: bold"
@@ -7806,7 +8604,7 @@
           </div>
           <div>
             <span style="color: springgreen; font-weight: bold">考前复习：</span
-            >提前知道考试内容和题型对于考试非常有帮助。对于期中期末考试，可着重分析考前的期中期末复习卷，这常常是考试的内容和范围。对于中高考，一定要反复练习和透彻分析历年真题(同一套真题可以反复做，越多越好)，并根据每道题的常见考点(是固定的)、解题思路、出题人惯用伎俩等进行有目的的准备。可在平时观看'一数数学','学过石油的语文老师'等网课，以开拓思维方式和解题方法。
+            >提前知道考试内容和考点对于考试非常有帮助。对于期中期末考试，可着重分析考前的期中期末复习卷，这常常是考试的内容和范围。对于中高考，一定要反复练习和透彻分析历年真题(同一套真题可以反复做，越多越好)，并根据每道题的常见考点(是固定的)、解题思路、出题人惯用伎俩等进行有目的的准备。可在平时观看'一数数学','学过石油的语文老师'等网课，以开拓思维方式和解题方法。
           </div>
         </div>
       </div>
@@ -8062,6 +8860,95 @@
         </div>
       </div>
     </div>
+    <!-- 错题本体积过大提醒 -->
+    <div
+      class="modal"
+      v-if="showLargeErrorBookWarningModal"
+      @click.self="showLargeErrorBookWarningModal = false"
+    >
+      <div
+        class="modal-content large-errorbook-warning-modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="largeErrorBookWarningTitle"
+      >
+        <h3 id="largeErrorBookWarningTitle">错题本体积过大</h3>
+        <p>
+          当前错题本体积过大，可能造成手机端浏览器无法读写这个错题本。请尽快备份，并新建空错题本。
+        </p>
+        <label class="large-errorbook-warning-option">
+          <input
+            type="checkbox"
+            v-model="dontShowLargeErrorBookWarning"
+            @change="saveLargeErrorBookWarningPreference"
+          />
+          以后不再显示
+        </label>
+        <div class="large-errorbook-warning-actions">
+          <button
+            class="save-btn"
+            @click="showLargeErrorBookWarningModal = false"
+          >
+            知道了
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 错题列表打印项目选择模态框 -->
+    <div class="modal" v-if="showPrintOptionsModal">
+      <div class="modal-content" style="max-width: 420px">
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+          "
+        >
+          <h3 style="margin: 0">选择每道题要打印的项目</h3>
+          <span class="close-btn" @click="showPrintOptionsModal = false"
+            >×</span
+          >
+        </div>
+
+        <div class="print-option-list">
+          <label class="print-option-item">
+            <input type="checkbox" v-model="printOptions.originalText" />
+            完整试卷
+          </label>
+          <label class="print-option-item">
+            <input type="checkbox" v-model="printOptions.question" />
+            题卡题目
+          </label>
+          <label class="print-option-item">
+            <input type="checkbox" v-model="printOptions.answer" />
+            答案
+          </label>
+          <label class="print-option-item">
+            <input type="checkbox" v-model="printOptions.correctIdea" />
+            解析
+          </label>
+        </div>
+
+        <div
+          style="
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+          "
+        >
+          <button class="print-btn" @click="showPrintOptionsModal = false">
+            取消
+          </button>
+          <button class="generate-btn" @click="confirmPrintOptions">
+            确定打印
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- CheatSheet打印模态框 -->
     <div class="modal" v-if="showPrintCheatSheetModal">
       <div class="modal-content" style="max-width: 800px; max-height: 80vh">
@@ -8277,8 +9164,101 @@ import Cropper from "cropperjs";
 import localforage from "localforage";
 import VueEasyLightbox from "vue-easy-lightbox";
 import { Editor, Toolbar } from "@wangeditor/editor-for-vue";
-import { Boot } from "@wangeditor/editor";
+import {
+  Boot,
+  DomEditor,
+  SlateTransforms,
+  createEditor,
+} from "@wangeditor/editor";
 import { pinyin } from "pinyin-pro";
+import AudioClips from "./AudioClips.vue";
+
+// 体积提醒阈值：前端已做流式下载/分块上传优化，手机端可承载更大文件，
+// 从 230MB 上调到 500MB（估算值；实际仍受设备内存限制，超限会有性能风险）。
+const LARGE_ERROR_BOOK_BYTES = 500 * 1024 * 1024;
+
+// 在用户手势里先让 audio 播一段 10ms 静音，iOS Safari 之后才允许脚本自动播放后续录音
+const SILENT_AUDIO_DATA =
+  "data:audio/wav;base64," +
+  "UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+// iOS Safari 解码超长 data URI 音频不稳定，转成 blob URL 再播放
+function audioDataToObjectUrl(data) {
+  const match = /^data:([^;,]*)[^,]*,([\s\S]*)$/.exec(String(data || ""));
+  if (!match || typeof URL?.createObjectURL !== "function") return "";
+  const mime = match[1] || "audio/webm";
+  const body = match[2];
+  try {
+    if (String(data).includes(";base64,")) {
+      const binary = atob(body);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return URL.createObjectURL(new Blob([bytes], { type: mime }));
+    }
+    return URL.createObjectURL(
+      new Blob([decodeURIComponent(body)], { type: mime })
+    );
+  } catch (error) {
+    return "";
+  }
+}
+
+// 图片悬浮工具条（30%/50%/100% 所在的那条）：在默认菜单最前插入自定义“编辑”按钮，
+// 由它打开裁剪弹层并替换图片。必须在任何编辑器创建前设置（模块加载时执行）。
+const imageHoverbarKeys = {
+  menuKeys: [
+    "myImageEdit",
+    "imageWidth30",
+    "imageWidth50",
+    "imageWidth100",
+    "editImage",
+    "viewImageLink",
+    "deleteImage",
+  ],
+};
+const baseHoverbarKeys = {
+  link: { menuKeys: ["editLink", "unLink", "viewLink"] },
+  image: imageHoverbarKeys,
+  pre: { menuKeys: ["enter", "codeBlock", "codeSelectLang"] },
+  table: {
+    menuKeys: [
+      "enter",
+      "tableHeader",
+      "tableFullWidth",
+      "insertTableRow",
+      "deleteTableRow",
+      "insertTableCol",
+      "deleteTableCol",
+      "deleteTable",
+    ],
+  },
+  divider: { menuKeys: ["enter"] },
+  video: { menuKeys: ["enter", "editVideoSize"] },
+};
+Boot.setEditorConfig({
+  hoverbarKeys: {
+    ...baseHoverbarKeys,
+    text: {
+      menuKeys: [
+        "headerSelect",
+        "insertLink",
+        "bulletedList",
+        "|",
+        "bold",
+        "through",
+        "color",
+        "bgColor",
+        "clearStyle",
+      ],
+    },
+  },
+});
+Boot.setSimpleEditorConfig({ hoverbarKeys: baseHoverbarKeys });
 
 export default {
   name: "mistakebook",
@@ -8287,6 +9267,30 @@ export default {
     VueEasyLightbox,
     Editor,
     Toolbar,
+    AudioClips,
+  },
+  directives: {
+    // 为“从试卷批量添加题目”的题卡内容动态挂载/销毁 wangeditor
+    paperEditor: {
+      inserted(el, binding, vnode) {
+        vnode.context.createPaperEditor(el, binding.value);
+      },
+      componentUpdated(el, binding) {
+        if (!el.__paperEditor) return;
+        const { question, field } = binding.value;
+        const html = question[field] || "";
+        if (html !== el.__paperHtml) {
+          el.__paperHtml = html;
+          el.__paperEditor.setHtml(html);
+        }
+      },
+      unbind(el) {
+        if (el.__paperEditor) {
+          el.__paperEditor.destroy();
+          el.__paperEditor = null;
+        }
+      },
+    },
   },
   data() {
     return {
@@ -8438,6 +9442,12 @@ export default {
       // 笔记相关
       dtNoteNode: null,
       dtNoteCollapsed: true,
+      // 录音归属：node（当前选中节点）| note（笔记）
+      dtAudioTargetKind: "node",
+      // 录音目标对象，录音期间锁定，避免中途切换选中导致存错节点
+      dtRecordTarget: null,
+      // 导航栏下方的“录音中...”提示
+      dtRecordingHint: false,
       // 填空答案显示控制
       dtShowAllBlanks: false,
       showItem: null,
@@ -8445,6 +9455,10 @@ export default {
       batchAnswer: "",
       batchAdd: false,
       isAnswerOpen: [],
+      paperTextOpen: {},
+      paperListOpen: {},
+      cardQuestionOpen: {},
+      analysisOpen: {},
       urla: "",
       oldV: "",
       new: "",
@@ -8455,6 +9469,13 @@ export default {
       msg: "",
       addToday: new Date().toLocaleDateString("sv-SE"),
       showPrintCheatSheetModal: false,
+      showPrintOptionsModal: false,
+      printOptions: {
+        originalText: true,
+        question: true,
+        answer: true,
+        correctIdea: true,
+      },
       selectedCheatSheetIds: [],
       printCheatSheetData: [],
       cheatSheetExpanded: {},
@@ -8470,11 +9491,17 @@ export default {
       editorCheatSheet: null,
       processing: false,
       isSaving: false,
+      // 是否正在从缓存加载数据（加载期间忽略自动保存，避免整份数据被重复序列化写回）
+      isLoadingForage: false,
+      showLargeErrorBookWarningModal: false,
+      dontShowLargeErrorBookWarning:
+        window.localStorage.getItem("dontShowLargeErrorBookWarning") === "true",
       subjectSummaryExpanded: {},
       isAllSubjectSummaryExpanded: true,
       showQuestionEditor: false,
       showQuestionEditorHelp: false,
       editingQuestionContent: "",
+      editingOriginalTextId: null,
       currentEditingTestIndex: -1,
       editorQuestion: null,
       excludedKeyWord: "",
@@ -8523,12 +9550,17 @@ export default {
       isTesting: false,
       testRound: 1,
       groupNumber: 10,
+      imageMaxSide: 1800,
+      imageWebpQuality: 0.8,
+      imageAutoBrighten: true,
       testLength: 0,
       isReview: false,
       testAllList: [],
       wrongNum: 0,
       roundDone: false,
       listViewMode: "flat",
+      // 平铺列表分页：一次只渲染一页，避免上千题时 DOM 节点和图片过多导致卡死/崩溃
+      listPage: 1,
       selectedTreePath: "",
       expandedTreeNodes: new Set(),
       imageListeners: [],
@@ -8542,7 +9574,12 @@ export default {
       cons: true,
       onOff: false,
       timeOutId1: null,
-      autoSync: window.localStorage.getItem("autoSync") == "true" || false,
+      // 桌面端默认开启自动同步（用户曾手动关闭的保留其选择）；手机端始终关闭
+      autoSync:
+        window.innerWidth < 736
+          ? false
+          : window.localStorage.getItem("autoSync") == null ||
+            window.localStorage.getItem("autoSync") == "true",
       showTool: window.localStorage.getItem("showTool") == "true" || false,
       showAllAnswer:
         window.localStorage.getItem("showAllAnswer") == "true" || false,
@@ -8564,13 +9601,11 @@ export default {
       taskForm: {
         subject: "",
         subClass: "",
-        questionType: "",
         improveMethod: "",
       },
       taskFormErrors: {
         subject: "",
         subClass: "",
-        questionType: "",
       },
       sections: {
         mistakeItem: false,
@@ -8602,9 +9637,11 @@ export default {
       },
       editorConfig1: {
         placeholder: "请输入此科目的学习要点、重点难点、学习方法等...",
+        customPaste: this.handleEditorImagePaste,
         MENU_CONF: {
           uploadImage: {
             fieldName: "your-fileName",
+            customUpload: this.handleEditorImageUpload,
             base64LimitSize: 100 * 1024 * 1024, // 100M 以下插入 base64
           },
           fontSize: {
@@ -8625,9 +9662,11 @@ export default {
         placeholder:
           "用于填写考前需快速回顾的易错点等...（此输入框支持直接粘贴图片）",
         autoFocus: true,
+        customPaste: this.handleEditorImagePaste,
         MENU_CONF: {
           uploadImage: {
             fieldName: "your-fileName",
+            customUpload: this.handleEditorImageUpload,
             base64LimitSize: 100 * 1024 * 1024, // 100M 以下插入 base64
           },
           fontSize: {
@@ -8647,9 +9686,11 @@ export default {
       editorConfig3: {
         placeholder:
           "请输入错题解析（写明做题时为什么错？以后怎样避免？出题人想考什么？希望考生犯什么错？并总结：正确思路(思考路线入手点：从已知条件向后推、从所求向前推）；解题方法（如求极值有几种方法、求三角形面积有几种方法等，本题用的是哪种方法，如何才能想到用这种方法）；一题多解等等......最后用彩色加粗标明本题'注意点'，并给别人复述正确思路。错题分析越透彻，学习越轻松！",
+        customPaste: this.handleEditorImagePaste,
         MENU_CONF: {
           uploadImage: {
             fieldName: "your-fileName",
+            customUpload: this.handleEditorImageUpload,
             base64LimitSize: 100 * 1024 * 1024, // 100M 以下插入 base64
           },
           fontSize: {
@@ -8667,11 +9708,14 @@ export default {
         },
       },
       editorConfig4: {
-        placeholder: "请粘贴错题图片，或输入错题文字描述...",
+        placeholder: "请粘贴试卷图片，或输入文字题目...",
         // autoFocus: false,
+        customPaste: this.handleEditorImagePaste,
         MENU_CONF: {
           uploadImage: {
             fieldName: "your-fileName",
+            customUpload: (file, insertFn) =>
+              this.handleEditorImageUpload(file, insertFn),
             base64LimitSize: 1000 * 1024 * 1024, // 100M 以下插入 base64
           },
           fontSize: {
@@ -8691,9 +9735,11 @@ export default {
       editorConfig5: {
         placeholder: "同类新题，可用于生成新试卷：文字描述（可选）",
         // autoFocus: false,
+        customPaste: this.handleEditorImagePaste,
         MENU_CONF: {
           uploadImage: {
             fieldName: "your-fileName",
+            customUpload: this.handleEditorImageUpload,
             base64LimitSize: 100 * 1024 * 1024, // 100M 以下插入 base64
           },
           fontSize: {
@@ -8713,9 +9759,11 @@ export default {
       editorConfig6: {
         placeholder: "请填写答案。",
         // autoFocus: false,
+        customPaste: this.handleEditorImagePaste,
         MENU_CONF: {
           uploadImage: {
             fieldName: "your-fileName",
+            customUpload: this.handleEditorImageUpload,
             base64LimitSize: 100 * 1024 * 1024, // 100M 以下插入 base64
           },
           fontSize: {
@@ -8736,9 +9784,11 @@ export default {
       editorConfig7: {
         placeholder: "解析：可用于记录每次复习和测验中所犯错误。",
         // autoFocus: false,
+        customPaste: this.handleEditorImagePaste,
         MENU_CONF: {
           uploadImage: {
             fieldName: "your-fileName",
+            customUpload: this.handleEditorImageUpload,
             base64LimitSize: 100 * 1024 * 1024, // 100M 以下插入 base64
           },
           fontSize: {
@@ -8758,9 +9808,11 @@ export default {
 
       editorConfig: {
         placeholder: "请输入...",
+        customPaste: this.handleEditorImagePaste,
         MENU_CONF: {
           uploadImage: {
             fieldName: "your-fileName",
+            customUpload: this.handleEditorImageUpload,
             base64LimitSize: 100 * 1024 * 1024, // 100M 以下插入 base64
           },
           fontSize: {
@@ -8780,9 +9832,11 @@ export default {
 
       editorConfigQuestion: {
         placeholder: "请输入...",
+        customPaste: this.handleEditorImagePaste,
         MENU_CONF: {
           uploadImage: {
             fieldName: "your-fileName",
+            customUpload: this.handleEditorImageUpload,
             base64LimitSize: 100 * 1024 * 1024,
           },
           fontSize: {
@@ -8802,9 +9856,11 @@ export default {
 
       editorConfigCheatSheet: {
         placeholder: "请输入速记要点、公式、关键知识点等...",
+        customPaste: this.handleEditorImagePaste,
         MENU_CONF: {
           uploadImage: {
             fieldName: "your-fileName",
+            customUpload: this.handleEditorImageUpload,
             base64LimitSize: 100 * 1024 * 1024,
           },
           fontSize: {
@@ -8825,7 +9881,6 @@ export default {
       collapsedStates: {
         subject: {},
         subClass: {},
-        questionType: {},
       },
       isAllExpanded: false,
       finalSubjectSummary: [],
@@ -8836,21 +9891,53 @@ export default {
       showSubjectSummaryModal: false,
       showQuestionTypeSummaryModal: false,
       questionTypeImgUrls: [],
-      isSplitting: false,
+      paperAddSaving: false,
+      paperDraftSaving: false,
+      paperImageUploading: false,
+      paperUploadProgress: { current: 0, total: 0 },
+      paperQuestionSeq: 0,
+      paperSeq: 0,
+      paperCropQuestionUid: null,
+      paperCropField: "",
+      paperAutoAdd: true,
+      paperAutoFlow: false,
+      paperAutoQuestionNo: 1,
+      paperAutoAnswerUrl: "",
+      paperMetaOpen: null,
+      paperAddForm: {
+        addDate: "",
+        originalImgUrls: [],
+        questions: [],
+      },
       cropAsNewImage: true,
       angle: 90,
       selectedDate: "",
       fromPic: 0,
       imgSrc: "",
+      cropMode: "crop",
+      eraserBrushSize:
+        Number(window.localStorage.getItem("mistakebookEraserBrushSize")) || 24,
+      eraserBrushShape:
+        window.localStorage.getItem("mistakebookEraserBrushShape") === "round"
+          ? "round"
+          : "square",
+      eraserColor: "#ffffff",
+      eraserColorAuto: true,
+      eraserToastMessage: "",
+      eraserMoveMode: false,
+      eraserStrokeCount: 0,
+      eraserFromCrop: false,
       cropper: null,
+      angleStepTimer: null,
       tempIndex: 0,
       isReading: false,
       currentReadingIndex: -1,
+      isVoiceReading: false,
+      voiceReadingIndex: -1,
       isFilterOpen: false,
       tempUser: "",
       tempSubject: "",
       tempSubClass: "",
-      tempQuestiontype: "",
       currentView: "home",
       isEditing: false,
       editingId: null,
@@ -8870,11 +9957,12 @@ export default {
         subClass: "",
         originalText: "",
         originalImgUrls: [],
+        originalAudios: [],
         question: "",
         answer: "",
+        questionAudios: [],
         questionTypeImgUrls: [],
         errorReasonImgUrls: [],
-        questionType: "",
         questionTypeSummary: "",
         subjectSummary: "",
         subjectImgUrls: [],
@@ -9045,6 +10133,13 @@ export default {
       return (
         this.dtSelectedNode && !this.dtSelectedNode.id.startsWith("summary_")
       );
+    },
+    // 录音按钮当前写入音频的对象：笔记或选中节点
+    dtAudioTarget() {
+      if (this.dtAudioTargetKind === "note" && this.dtNoteNode) {
+        return this.dtNoteNode;
+      }
+      return this.dtSelectedNode;
     },
     dtQuizCurrentNode() {
       if (this.dtQuizNodes.length === 0) return null;
@@ -9278,6 +10373,8 @@ export default {
     },
     showMistaker() {
       let list = this.filteredMistaker.length > 0 ? this.filteredMistaker : [];
+      // “仅试卷”记录只在试卷列表中显示，不出现在错题列表
+      list = list.filter((item) => !item?.standalonePaper);
       if (!this.filterForm.hasCards)
         list = list.filter(
           (item) =>
@@ -9292,6 +10389,24 @@ export default {
 
       if (!this.reverseList) return list;
       else return list.slice().sort((a, b) => b.id - a.id);
+    },
+    // 实际错题总数：排除“仅试卷”记录（standalonePaper），这些只在试卷列表中显示，不算错题
+    mistakerCount() {
+      return this.mistaker.filter((item) => !item?.standalonePaper).length;
+    },
+    // 平铺列表每页条数（手机端少一些，减少单页 DOM 与图片解码量）
+    listPageSize() {
+      return this.isMobile ? 20 : 50;
+    },
+    listTotalPages() {
+      const total = Math.ceil(this.showMistaker.length / this.listPageSize);
+      return Math.max(1, total);
+    },
+    // 当前页要渲染的错题（只在平铺模式下使用）
+    pagedMistaker() {
+      const page = Math.min(Math.max(1, this.listPage), this.listTotalPages);
+      const start = (page - 1) * this.listPageSize;
+      return this.showMistaker.slice(start, start + this.listPageSize);
     },
     filteredSimilarItems() {
       return this.mistaker.filter(
@@ -9310,6 +10425,7 @@ export default {
       return null;
     },
     forageName() {
+      if (!this.user) return "";
       return "user-" + this.user.username + "-mistakebook";
     },
     questionTypeMapFiltered() {
@@ -9354,13 +10470,7 @@ export default {
       const sortedEntries = Object.entries(result)
         .map(([key, value]) => {
           const summaryItem = this.finalQuestionTypeSummary.find(
-            (item) =>
-              item.subject?.trim() +
-                "►" +
-                item.subClass?.trim() +
-                "►" +
-                item.questionType?.trim() ===
-              key
+            (item) => item.subject?.trim() + "►" + item.subClass?.trim() === key
           );
 
           return {
@@ -9426,7 +10536,7 @@ export default {
         if (keywords.length > 0) {
           result = result.filter((item) => {
             const searchText = [
-              item.originalText || "",
+              this.getOriginalText(item),
               item.question || "",
               item.answer || "",
               item.errorReason || "",
@@ -9435,7 +10545,6 @@ export default {
               item.correctIdea || "",
               item.improveMethod || "",
               item.subClass || "",
-              item.questionType || "",
               item.errorType || "",
             ]
               .join(" ")
@@ -9453,7 +10562,6 @@ export default {
             item.answer || "",
             item.correctIdea || "",
             item.subClass || "",
-            item.questionType || "",
           ]
             .join(" ")
             .toLowerCase();
@@ -9563,48 +10671,6 @@ export default {
       }
       return result;
     },
-    uniqueQuestionTypes() {
-      if (
-        !this.form.subject?.trim() ||
-        !this.form.subClass?.trim() ||
-        !this.form.user?.trim()
-      ) {
-        return [];
-      }
-      const currentSubject = this.form.subject.trim();
-      const currentSubClass = this.form.subClass.trim();
-
-      const questionTypesFromMistaker = [
-        ...new Set(
-          this.mistaker
-            .filter(
-              (item) =>
-                item.subject?.trim() === currentSubject &&
-                item.subClass?.trim() === currentSubClass
-            )
-            .map((item) => item.questionType?.trim())
-            .filter(Boolean)
-        ),
-      ];
-
-      const questionTypesFromSummary = [
-        ...new Set(
-          this.finalQuestionTypeSummary
-            .filter(
-              (item) =>
-                item.subject?.trim() === currentSubject &&
-                item.subClass?.trim() === currentSubClass
-            )
-            .map((item) => item.questionType?.trim())
-            .filter(Boolean)
-        ),
-      ];
-
-      return [
-        ...new Set([...questionTypesFromMistaker, ...questionTypesFromSummary]),
-      ].sort((a, b) => a.localeCompare(b, "zh-CN", { numeric: true }));
-    },
-
     isAllTreeNodesExpanded() {
       if (this.treeNavigationData.length === 0) return true;
       let expectedCount = 0;
@@ -9631,17 +10697,12 @@ export default {
         "存疑",
       ];
 
-      if (
-        !this.form.subject?.trim() ||
-        !this.form.subClass?.trim() ||
-        !this.form.questionType?.trim()
-      ) {
+      if (!this.form.subject?.trim() || !this.form.subClass?.trim()) {
         return defaultErrorTypes;
       }
 
       const currentSubject = this.form.subject.trim();
       const currentSubClass = this.form.subClass.trim();
-      const currentQuestionType = this.form.questionType.trim();
 
       const filteredErrorTypes = [];
 
@@ -9649,7 +10710,6 @@ export default {
         if (
           item.subject?.trim() === currentSubject &&
           item.subClass?.trim() === currentSubClass &&
-          item.questionType?.trim() === currentQuestionType &&
           item.errorType?.trim()
         ) {
           const errorTypeArr = item.errorType
@@ -9696,36 +10756,31 @@ export default {
 
       return [...new Set([...subjectsFromMistaker, ...subjectsFromSummary])];
     },
-    uniqueQuestionType() {
-      const questionTypeFromMistaker = [
+    uniqueAllSubClasses() {
+      const subClassesFromMistaker = [
         ...new Set(
-          this.mistaker.map((item) => item.questionType?.trim()).filter(Boolean)
+          this.mistaker.map((item) => item.subClass?.trim()).filter(Boolean)
         ),
       ];
 
-      const questionTypeFromSummary = [
+      const subClassesFromSummary = [
         ...new Set(
           this.finalQuestionTypeSummary
-            .map((item) => item.questionType.trim())
+            .map((item) => item.subClass?.trim())
             .filter(Boolean)
         ),
       ];
 
       return [
-        ...new Set([...questionTypeFromMistaker, ...questionTypeFromSummary]),
+        ...new Set([...subClassesFromMistaker, ...subClassesFromSummary]),
       ].sort((a, b) => a.localeCompare(b, "zh-CN", { numeric: true }));
     },
 
     questionTypeMap() {
       const map = {};
       this.finalQuestionTypeSummary.forEach((item) => {
-        if (item.questionType?.trim() && item.questionTypeSummary) {
-          const type =
-            item.subject?.trim() +
-            "►" +
-            item.subClass?.trim() +
-            "►" +
-            item.questionType?.trim();
+        if (item.subClass?.trim() && item.questionTypeSummary) {
+          const type = item.subject?.trim() + "►" + item.subClass?.trim();
           if (!map[type]) {
             map[type] = {
               img: item.questionTypeImgUrls || "",
@@ -9755,15 +10810,7 @@ export default {
         );
         if (subjectCompare !== 0) return subjectCompare;
         // 考点排序
-        const subClassCompare = (a.subClass || "未分类").localeCompare(
-          b.subClass || "未分类"
-        );
-        if (subClassCompare !== 0) return subClassCompare;
-
-        // 题型排序
-        return (a.questionType || "未分类").localeCompare(
-          b.questionType || "未分类"
-        );
+        return (a.subClass || "未分类").localeCompare(b.subClass || "未分类");
       });
 
       // 分组逻辑
@@ -9772,7 +10819,6 @@ export default {
       sorted.forEach((item) => {
         const subject = item.subject || "未分类";
         const subClass = item.subClass || "未分类";
-        const questionType = item.questionType || "未分类";
 
         // 查找或创建科目分组
         let subjectGroup = grouped.find((g) => g.subject === subject);
@@ -9794,24 +10840,10 @@ export default {
           subClassGroup = {
             subClass,
             errors: [],
-            questionTypes: [],
           };
           subjectGroup.subClasses.push(subClassGroup);
         }
         subClassGroup.errors.push(item);
-
-        // 查找或创建题型分组
-        let questionTypeGroup = subClassGroup.questionTypes.find(
-          (g) => g.questionType === questionType
-        );
-        if (!questionTypeGroup) {
-          questionTypeGroup = {
-            questionType,
-            errors: [],
-          };
-          subClassGroup.questionTypes.push(questionTypeGroup);
-        }
-        questionTypeGroup.errors.push(item);
       });
 
       return grouped;
@@ -9820,14 +10852,12 @@ export default {
       if (this.editHaveNow == 1) return "已有用户重命名";
       else if (this.editHaveNow == 2) return "已有科目重命名";
       else if (this.editHaveNow == 3) return "已有考点重命名";
-      else if (this.editHaveNow == 4) return "已有题型重命名";
       else return "";
     },
     msg1() {
       if (this.editHaveNow == 1) return "已有用户名：";
       else if (this.editHaveNow == 2) return "已有科目名：";
       else if (this.editHaveNow == 3) return "已有考点名：";
-      else if (this.editHaveNow == 4) return "已有题型名：";
       else return "";
     },
 
@@ -9846,7 +10876,6 @@ export default {
       this.showMistaker.forEach((item) => {
         const subject = item.subject || "未分类科目";
         const subClass = item.subClass || "未分类考点";
-        const questionType = item.questionType || "未分类题型";
 
         if (!subjectMap.has(subject)) {
           subjectMap.set(subject, {
@@ -9864,7 +10893,7 @@ export default {
           subjectNode.children.set(subClass, {
             name: subClass,
             type: "subClass",
-            children: new Map(),
+            items: [],
             count: 0,
             parent: subject,
           });
@@ -9872,20 +10901,7 @@ export default {
 
         const subClassNode = subjectNode.children.get(subClass);
         subClassNode.count++;
-
-        if (!subClassNode.children.has(questionType)) {
-          subClassNode.children.set(questionType, {
-            name: questionType,
-            type: "questionType",
-            items: [],
-            count: 0,
-            parent: `${subject} > ${subClass}`,
-          });
-        }
-
-        const questionTypeNode = subClassNode.children.get(questionType);
-        questionTypeNode.count++;
-        questionTypeNode.items.push(item);
+        subClassNode.items.push(item);
       });
 
       // ..
@@ -9893,12 +10909,7 @@ export default {
         ...subject,
         children: Array.from(subject.children.values()).map((subClass) => ({
           ...subClass,
-          children: Array.from(subClass.children.values()).map(
-            (questionType) => ({
-              ...questionType,
-              path: `${subject.name}|${subClass.name}|${questionType.name}`,
-            })
-          ),
+          path: `${subject.name}|${subClass.name}`,
         })),
       }));
     },
@@ -9908,9 +10919,7 @@ export default {
       this.questionCards.forEach((card) => {
         const groupKey = `${card.user || "未分类用户"}-${
           card.subject || "未分类科目"
-        }-${card.subClass || "未分类考点"}-${
-          card.questionType || "未分类题型"
-        }`;
+        }-${card.subClass || "未分类考点"}`;
 
         if (!groups[groupKey]) {
           groups[groupKey] = {
@@ -9918,7 +10927,6 @@ export default {
             user: card.user || "未分类用户",
             subject: card.subject || "未分类科目",
             subClass: card.subClass || "未分类考点",
-            questionType: card.questionType || "未分类题型",
             cards: [],
           };
         }
@@ -9928,7 +10936,7 @@ export default {
 
       // 转换为数组并排序
       return Object.values(groups).sort((a, b) => {
-        // 按用户、科目、考点、题型排序
+        // 按用户、科目、考点排序
         return a.key.localeCompare(b.key);
       });
     },
@@ -9942,19 +10950,14 @@ export default {
       const pathParts = this.selectedTreePath?.split("|");
       const subject = pathParts[0] || "";
       const subClass = pathParts[1] || "";
-      const questionType = pathParts[2] || "";
 
       return this.showMistaker.filter((item) => {
         const matchSubject =
           !subject || subject === "未分类科目" || item.subject === subject;
         const matchSubClass =
           !subClass || subClass === "未分类考点" || item.subClass === subClass;
-        const matchQuestionType =
-          !questionType ||
-          questionType === "未分类题型" ||
-          item.questionType === questionType;
 
-        return matchSubject && matchSubClass && matchQuestionType;
+        return matchSubject && matchSubClass;
       });
     },
 
@@ -9993,6 +10996,55 @@ export default {
     todayDate() {
       return new Date().toLocaleDateString("sv-SE");
     },
+    // 试卷列表：按用户+科目分类，每份试卷按添加日期排序
+    groupedPapers() {
+      const groups = new Map();
+      const seen = new Set();
+      (this.mistaker || []).forEach((item) => {
+        const html = this.getOriginalText(item);
+        if (!html) return;
+        const urls = [];
+        const re = /<img[^>]+src=["']([^"']+)["']/gi;
+        let match;
+        while ((match = re.exec(html))) {
+          if (match[1]) urls.push(match[1]);
+        }
+        if (!urls.length) return;
+        const user = item.user || "";
+        const subject = item.subject || "";
+        const groupKey = `${user}►${subject}`;
+        // 同一份试卷可能被多道题共享，按图片内容去重
+        const paperKey = `${groupKey}►${urls.join("|")}`;
+        if (seen.has(paperKey)) return;
+        seen.add(paperKey);
+        if (!groups.has(groupKey)) {
+          groups.set(groupKey, { key: groupKey, user, subject, papers: [] });
+        }
+        groups.get(groupKey).papers.push({
+          key: paperKey,
+          addDate: item.addDate || "",
+          urls,
+          // 实际保存该试卷内容的记录：朗读所用的音频挂在其 originalAudios 上
+          record: this.resolveOriginalTextHolder(item),
+        });
+      });
+      const list = [...groups.values()];
+      list.forEach((group) => {
+        group.papers.sort((a, b) =>
+          (a.addDate || "").localeCompare(b.addDate || "")
+        );
+      });
+      list.sort((a, b) =>
+        `${a.user}${a.subject}`.localeCompare(`${b.user}${b.subject}`, "zh-CN")
+      );
+      return list;
+    },
+    totalPaperCount() {
+      return this.groupedPapers.reduce(
+        (sum, group) => sum + group.papers.length,
+        0
+      );
+    },
     taskMonthDays() {
       const [y, m] = this.currentTaskMonth.split("-").map(Number);
       const total = new Date(y, m, 0).getDate();
@@ -10027,12 +11079,10 @@ export default {
       if (
         this.form.user?.trim() &&
         this.form.subject?.trim() &&
-        this.form.subClass?.trim() &&
-        this.form.questionType?.trim()
+        this.form.subClass?.trim()
       ) {
         const foundSummary = this.finalQuestionTypeSummary.find(
           (item) =>
-            item.questionType === this.form.questionType?.trim() &&
             item.subject === this.form.subject?.trim() &&
             item.subClass === this.form.subClass?.trim()
         );
@@ -10056,6 +11106,15 @@ export default {
   },
 
   watch: {
+    // 录音目标跟随当前选中；录音期间锁定，避免中途切换选中导致存错节点
+    dtSelectedNode(node) {
+      if (node) this.dtAudioTargetKind = "node";
+    },
+    dtAudioTarget(node) {
+      const recorder = this.$refs.dtRecorder;
+      if (recorder && recorder.isRecording) return;
+      this.dtRecordTarget = node;
+    },
     "dtSettings.expandDirection"() {
       this.$nextTick(() => {
         this.dtUpdatePositions();
@@ -10101,6 +11160,12 @@ export default {
         this.dtUpdateSummaryPositions();
         this.dtUpdateSummaryLines();
       },
+    },
+    eraserBrushSize(value) {
+      window.localStorage.setItem("mistakebookEraserBrushSize", value);
+    },
+    eraserBrushShape(value) {
+      window.localStorage.setItem("mistakebookEraserBrushShape", value);
     },
     autoSync() {
       window.localStorage.setItem("autoSync", this.autoSync);
@@ -10175,7 +11240,6 @@ export default {
 
         // 构建朗读文本 - 先只朗读题目...
         let textToRead = `题号：${card.id}。。。。。。。。`;
-        textToRead += `题型：${card.questionType}。。。。。。。`;
 
         if (card.question) {
           const tempDiv = document.createElement("div");
@@ -10250,12 +11314,6 @@ export default {
       if (this.currentView == "add") this.form.addDate = newDate;
     },
 
-    "form.questionType": {
-      handler() {
-        this.getTaskListItem();
-      },
-      immediate: false,
-    },
     mistaker: {
       handler() {
         if (this.timeOutId1) clearTimeout(this.timeOutId1);
@@ -10303,6 +11361,12 @@ export default {
       if (this.currentView == "test") {
         this.startTest();
       }
+      if (this.timeOutId1) clearTimeout(this.timeOutId1);
+      this.timeOutId1 = setTimeout(() => {
+        this.saveToForage();
+      }, 200);
+    },
+    imageAutoBrighten() {
       if (this.timeOutId1) clearTimeout(this.timeOutId1);
       this.timeOutId1 = setTimeout(() => {
         this.saveToForage();
@@ -10414,6 +11478,13 @@ export default {
   },
 
   mounted() {
+    // 本页路由（/files-MistakeBook）没有配置 requiresAuth，登录过期后直接访问时
+    // 页面壳仍会正常渲染，但数据接口因缺少有效凭据而静默失败，表现为“共0题”且无报错。
+    // 这里在初始化前统一判断登录态：已过期则提示并退回登录页。
+    if (!this.user) {
+      this.notifyLoginExpired(true);
+      return;
+    }
     if (/iPhone/.test(navigator.userAgent)) {
       document.addEventListener("touchstart", this.onTouchStart, {
         passive: false,
@@ -10434,13 +11505,54 @@ export default {
       "msfullscreenchange",
       this.dtHandleFullscreenChange
     );
+    document.addEventListener("click", this.closePaperMetaMenu);
     this.$window = window;
+    // 手机端不允许开启“服务器自动同步”：每次改动都会把整份 JSON 全量上传，
+    // 内存峰值高、流量大，容易把 iOS Safari 撑崩。这里强制关闭（仅影响当前浏览器）。
+    // 是否从服务器下载更新改由缓存加载完成后的确认框（confirmMobileServerSync）询问。
+    if (this.isMobile) {
+      this.autoSync = false;
+    }
     this.onOff = true; // 标志位,保证存盘。
-    this.readFromForage();
+    // 本地缓存分片状态（非响应式）：只记录各分片的指纹，不保存数据本身，
+    // 避免大字符串常驻内存。cacheState.items 的 key 是错题分片键。
+    this.cacheState = {
+      metaFp: null,
+      items: {},
+      backupFp: null,
+      mindMapFp: null,
+    };
+    this._persistChain = Promise.resolve();
+    this._legacyKeyPending = false;
+    // 读取缓存期间（以及紧接着的一小段时间）忽略 watcher 触发的自动保存：
+    // 数据刚从缓存读出来，原样重新序列化再写回 IndexedDB 毫无意义，
+    // 但会让整份数据在内存里多存一份，移动端数据量大时极易崩溃。
+    this.isLoadingForage = true;
+    this.readFromForage()
+      .catch((error) => {
+        console.warn("读取错题本缓存失败：", error);
+      })
+      .finally(() => {
+        setTimeout(() => {
+          this.isLoadingForage = false;
+          // 与原先“加载后自动存盘一次”的状态保持一致，避免之后的首次修改不触发服务器同步
+          this.onOff = false;
+          // 本地缓存加载完成后再询问，避免服务器下载与缓存加载互相覆盖。
+          if (this.isMobile) {
+            this.confirmMobileServerSync();
+          }
+        }, 500);
+      });
     this.registerCustomMenu();
-    setTimeout(() => {
-      this.checkUpdate();
-    }, 1500);
+    // 手机端加载后不再自动检查并提示“服务器有更新，是否下载”：
+    // 这个时机正好是列表图片解码渲染的时候，再叠加一次全量下载 + JSON.parse，
+    // 内存峰值可达数据文件的 5~8 倍，iOS Safari 很容易被系统杀掉。
+    // 需要同步时手动点工具栏的云下载 / 云上传按钮即可。
+    if (!this.isMobile) {
+      setTimeout(() => {
+        this.checkUpdate();
+      }, 1500);
+    }
     this.$nextTick(() => {
       this.bindImageClick();
     });
@@ -10458,19 +11570,11 @@ export default {
         this.dtLoadSpeechVoices
       );
     }
-    // 禁用双击缩放
-    let lastTouchEnd = 0;
-    document.addEventListener(
-      "touchend",
-      (e) => {
-        const now = Date.now();
-        if (now - lastTouchEnd <= 300) {
-          e.preventDefault();
-        }
-        lastTouchEnd = now;
-      },
-      { passive: false }
-    );
+    // 禁用双击缩放（用具名方法注册，便于 beforeDestroy 移除，避免泄漏）
+    this.lastTouchEnd = 0;
+    document.addEventListener("touchend", this.dtPreventDoubleTap, {
+      passive: false,
+    });
     this.urla = api.getDownloadURL(this.req, true);
     setTimeout(() => {
       this.handleFilter();
@@ -10485,20 +11589,26 @@ export default {
       document.body.classList.add("mistakebook-no-scroll");
     }
   },
-  updated() {
-    // 内容更新后重新绑定（先移除旧事件，再绑定新事件）
-    this.$nextTick(() => {
-      this.unbindImageClick();
-      this.bindImageClick();
-    });
-  },
-
   beforeDestroy() {
     document.removeEventListener("touchstart", this.onTouchStart);
     document.removeEventListener("touchmove", this.onTouchMove);
+    document.removeEventListener("click", this.closePaperMetaMenu);
+    // 移除 mounted 中注册的具名 touchend（禁用双击缩放）与 voiceschanged 监听，避免组件销毁后残留
+    document.removeEventListener("touchend", this.dtPreventDoubleTap);
+    if (window.speechSynthesis) {
+      window.speechSynthesis.removeEventListener(
+        "voiceschanged",
+        this.dtLoadSpeechVoices
+      );
+    }
+    // 题卡朗读的“点击继续”监听与语音播报定时器显式清理（内部均幂等）
+    this.removeContinueClickListener();
     this.stopReadingCards();
     this.stopReading();
+    this.stopVoiceReading();
+    this.clearVoiceTimers();
     this.unbindImageClick();
+    this.stopAngleStep();
     if (this.timeOutId1) clearTimeout(this.timeOutId1);
     if (this.cropper) {
       this.cropper.destroy();
@@ -10553,6 +11663,7 @@ export default {
             y: 0,
             isFavorite: false,
             tags: [],
+            audios: [],
             masteryLevel: {
               level: 1,
               lastTestDate: new Date().toISOString().split("T")[0],
@@ -10580,6 +11691,7 @@ export default {
     dtOpenMindMap(index) {
       this.dtCurrentMindMapIndex = index;
       this.dtCurrentMindMapName = this.dtMindMaps[index].name;
+      this.dtRecordingHint = false;
       this.dtLoadCurrentMindMap();
       this.dtCurrentPage = "mindmap";
     },
@@ -10656,6 +11768,9 @@ export default {
         } else if (!node.descriptionMastery) {
           node.descriptionMastery = { level: 1, lastTestDate: null };
         }
+        if (!Array.isArray(node.audios)) {
+          this.$set(node, "audios", []);
+        }
       });
 
       // 转换笔记节点的masteryLevel
@@ -10668,6 +11783,9 @@ export default {
         } else if (!this.dtNoteNode.masteryLevel) {
           this.dtNoteNode.masteryLevel = { level: 1, lastTestDate: null };
         }
+        if (!Array.isArray(this.dtNoteNode.audios)) {
+          this.$set(this.dtNoteNode, "audios", []);
+        }
       }
 
       // 转换概要节点的masteryLevel
@@ -10679,6 +11797,9 @@ export default {
           };
         } else if (!summary.masteryLevel) {
           summary.masteryLevel = { level: 1, lastTestDate: null };
+        }
+        if (!Array.isArray(summary.audios)) {
+          this.$set(summary, "audios", []);
         }
       });
 
@@ -10989,6 +12110,15 @@ export default {
       this.dtSpeechAutoPaused = false;
     },
 
+    // 禁用双击缩放的具名处理器（对应 mounted 中注册的 touchend 监听）
+    dtPreventDoubleTap(e) {
+      const now = Date.now();
+      if (now - this.lastTouchEnd <= 300) {
+        e.preventDefault();
+      }
+      this.lastTouchEnd = now;
+    },
+
     dtLoadSpeechVoices() {
       if (!window.speechSynthesis) return;
       this.dtSpeechVoices = window.speechSynthesis.getVoices();
@@ -11292,7 +12422,7 @@ export default {
         allNodes.sort(() => Math.random() - 0.5);
       }
 
-      // 为每道题分配显示题型
+      // 为每道题分配显示考点
       allNodes = allNodes.map((quizItem) => {
         const displayType = this.dtQuestionType;
         return {
@@ -12989,6 +14119,7 @@ export default {
             x: 0,
             y: 0,
             isFavorite: false,
+            audios: [],
             masteryLevel: {
               level: 1,
               lastTestDate: new Date().toISOString().split("T")[0],
@@ -13702,6 +14833,7 @@ export default {
         y: 0,
         isFavorite: false,
         tags: [],
+        audios: [],
         masteryLevel: { level: 1, lastTestDate: today },
       };
       // 双侧布局下，根节点的子节点默认添加到右侧
@@ -13746,6 +14878,7 @@ export default {
           y: 0,
           isFavorite: false,
           tags: [],
+          audios: [],
           masteryLevel: { level: 1, lastTestDate: today },
         };
 
@@ -13773,6 +14906,7 @@ export default {
           y: 0,
           isFavorite: false,
           tags: [],
+          audios: [],
           masteryLevel: { level: 1, lastTestDate: today },
         };
 
@@ -14405,6 +15539,7 @@ export default {
       // 清除标签/收藏高亮
       this.dtSelectedTag = "";
       this.dtClearTagHighlight();
+      this.dtAudioTargetKind = "node";
       if (x == 1) {
         if (this.dtSelectedNode == node) {
           this.handleCardImageClick(e);
@@ -14532,6 +15667,7 @@ export default {
         content: "双击可编辑笔记内容",
         width: 200,
         height: 300,
+        audios: [],
         masteryLevel: { level: 1, lastTestDate: today },
       };
       this.dtNoteCollapsed = false;
@@ -14540,9 +15676,13 @@ export default {
       if (!confirm("确定要删除笔记吗？此操作不可恢复！")) return;
       this.dtNoteNode = null;
       this.dtNoteCollapsed = false;
+      this.dtAudioTargetKind = "node";
     },
     dtToggleNoteCollapse() {
       this.dtNoteCollapsed = !this.dtNoteCollapsed;
+    },
+    dtSelectNoteForAudio() {
+      this.dtAudioTargetKind = "note";
     },
     dtStartEditNote() {
       if (this.dtIsFullscreen) return;
@@ -16317,7 +17457,6 @@ export default {
 
         // 构建朗读文本 - 先只朗读题目
         let textToRead = `题号：${card.id}。。。。。。。。`;
-        textToRead += `题型：${card.questionType}。。。。。。。`;
 
         // 题目文本（去除HTML标签）
         if (card.question) {
@@ -16573,7 +17712,7 @@ export default {
         <div class="group-header">
           第${groupIndex + 1}组：${group.user} - ${group.subject} - ${
             group.subClass
-          } - ${group.questionType} 
+          }
           （共 ${group.cards.length} 题）
         </div>
         <table class="print-table">
@@ -16739,7 +17878,6 @@ export default {
 
       // 构建朗读文本 - 先只朗读题目
       let textToRead = `题号：${card.id}。。。。。。。。`;
-      textToRead += `题型：${card.questionType}。。。。。。。`;
 
       // 题目文本（去除HTML标签）
       if (card.question) {
@@ -16996,23 +18134,6 @@ export default {
             item.subClass = this.newV;
           }
         });
-      } else if (x == 4) {
-        this.mistaker.forEach((item) => {
-          if (item.questionType === this.oldV) {
-            item.questionType = this.newV;
-          }
-        });
-
-        this.finalQuestionTypeSummary.forEach((item) => {
-          if (item.questionType === this.oldV) {
-            item.questionType = this.newV;
-          }
-        });
-        this.taskList.forEach((item) => {
-          if (item.questionType === this.oldV) {
-            item.questionType = this.newV;
-          }
-        });
       }
       this.editHaveNow = 0;
     },
@@ -17157,6 +18278,7 @@ export default {
           y: 0,
           isFavorite: false,
           tags: [],
+          audios: [],
           masteryLevel: { level: 1, lastTestDate: today },
         };
 
@@ -17208,7 +18330,32 @@ export default {
       let xx = x
         .replace(/<\/p><p>/g, "</p><br><p>")
         .replace(/<p>/g, "<p style='margin: 0'>")
-        .replace(/<img/g, "<img style='vertical-align: middle'")
+        .replace(/<img\b([^>]*)>/gi, (match, attrs) => {
+          // 合并到已有 style 中，避免重复 style 属性导致编辑器设置的图片宽高被浏览器丢弃
+          const stylePattern = /\sstyle\s*=\s*(["'])([\s\S]*?)\1/i;
+          let out;
+          if (!stylePattern.test(attrs)) {
+            out = `<img style='vertical-align: middle'${attrs}>`;
+          } else {
+            const mergedAttrs = attrs.replace(
+              stylePattern,
+              (styleAttr, quote, value) =>
+                ` style=${quote}vertical-align: middle;${
+                  value ? " " + value : ""
+                }${quote}`
+            );
+            out = `<img${mergedAttrs}>`;
+          }
+          // 图片懒加载：富文本里全是内嵌 base64 大图，视口外图片延后解码可明显
+          // 降低打开时的内存与卡顿。仅在尚未声明时注入，不覆盖编辑器已有设置。
+          if (!/\sloading\s*=/i.test(out)) {
+            out = out.replace(
+              /^<img\b/i,
+              '<img loading="lazy" decoding="async"'
+            );
+          }
+          return out;
+        })
         .replace(/##(\d+)##/g, (match, num) => {
           return `<a class="link-tag" style="color:#409eff;cursor:pointer;text-decoration:underline dashed;" data-id="${num}">题号${num}</a>`;
         });
@@ -17358,12 +18505,14 @@ export default {
     },
 
     saveFilterForm(form) {
+      if (!this.user) return;
       localStorage.setItem(
         this.user.username + "filterForm",
         JSON.stringify(form)
       );
     },
     saveTestFilterForm(form) {
+      if (!this.user) return;
       localStorage.setItem(
         this.user.username + "testFilterForm",
         JSON.stringify(form)
@@ -17384,6 +18533,7 @@ export default {
         specialIL: false,
         importantLevel: 0,
       };
+      if (!this.user) return defaultForm;
 
       try {
         const saved = localStorage.getItem(
@@ -17411,6 +18561,7 @@ export default {
         specialIL: false,
         importantLevel: 0,
       };
+      if (!this.user) return defaultForm;
 
       try {
         const saved = localStorage.getItem(this.user.username + "filterForm");
@@ -17582,6 +18733,7 @@ export default {
       if (this.hasRegisteredMenu) {
         return;
       }
+      const vm = this;
       class MyMenu {
         constructor() {
           this.title = "📅";
@@ -17761,36 +18913,123 @@ export default {
           console.error("注册myBlank菜单失败:", error);
         }
       }
+
+      class MyImageEditMenu {
+        constructor() {
+          this.title = "编辑";
+          this.tag = "button";
+        }
+
+        getValue() {
+          return "";
+        }
+
+        isActive() {
+          return false;
+        }
+
+        isDisabled() {
+          return false;
+        }
+
+        exec(editor) {
+          vm.openWangeditorImageCrop(editor);
+        }
+      }
+
+      try {
+        Boot.registerMenu({
+          key: "myImageEdit",
+          factory() {
+            return new MyImageEditMenu();
+          },
+        });
+      } catch (error) {
+        if (!error.message.includes("Duplicated key")) {
+          console.error("注册myImageEdit菜单失败:", error);
+        }
+      }
     },
 
-    async checkUpdate() {
-      let file = await api.fetch(
-        "/files/!PDJ/user-" + this.user.username + "/"
-      );
-      let lastTime = await api.fetch(
-        "/files/!PDJ/user-" +
-          this.user.username +
-          "/Repeater-backup/mbModifiedTime.txt"
-      );
-      const mistakeItem = file?.items.find(
-        (i) => i.name === "mistakebook.json"
-      );
-      const sizeb = mistakeItem?.size || 0;
-      const size = Math.round((sizeb / (1024 * 1024)) * 100) / 100; // 结果：115.74
-      if (lastTime) this.serverModifiedTime = Number(lastTime.content);
-      if (this.serverModifiedTime < 1) return;
-      this.lastModifiedTime =
-        Number(window.localStorage.getItem(this.user.username + "lastSaved")) ||
-        0;
-      if (this.serverModifiedTime > this.lastModifiedTime) {
-        if (
-          confirm(
-            "服务器上的错题本与缓存中的错题本内容有差别，是否下载？移动网络请注意流量！文件大小：" +
+    openWangeditorImageCrop(editor) {
+      if (!editor) return;
+      const node = DomEditor.getSelectedNodeByType(editor, "image");
+      if (!node) return;
+      const path = DomEditor.findPath(editor, node);
+      if (!path) return;
+      this._editorImageTarget = { editor, path };
+      this.toCropOriginalImage(12, node.src, 0);
+    },
+
+    replaceWangeditorImage(dataUrl) {
+      const target = this._editorImageTarget;
+      this._editorImageTarget = null;
+      if (!target || !target.editor) return;
+      try {
+        SlateTransforms.setNodes(
+          target.editor,
+          { src: dataUrl },
+          { at: target.path }
+        );
+      } catch (error) {
+        console.error("替换编辑器图片失败:", error);
+      }
+    },
+
+    async checkUpdate(options) {
+      // mobileMode：移动端走“有更新才提示”，且服务器连不上时给出明确提示。
+      // 电脑端不传参（mobileMode=false），原有行为保持完全不变。
+      const mobileMode = !!(options && options.mobile);
+      if (!this.user) return;
+      try {
+        const file = await api.fetch(
+          "/files/!PDJ/user-" + this.user.username + "/"
+        );
+        // 移动端：离线/异常响应（fetchURL 降级）不会带 items，视为无法连接服务器
+        if (mobileMode && (!file || !Array.isArray(file.items))) {
+          this.warnServerUnavailableForMobile();
+          return;
+        }
+        const mistakeItem = file?.items?.find(
+          (i) => i.name === "mistakebook.json"
+        );
+        // 服务器上还没有错题本文件时，不做任何下载提示
+        if (!mistakeItem) return;
+        const lastTime = await api.fetch(
+          "/files/!PDJ/user-" +
+            this.user.username +
+            "/Repeater-backup/mbModifiedTime.txt"
+        );
+        const sizeb = mistakeItem.size || 0;
+        const size = Math.round((sizeb / (1024 * 1024)) * 100) / 100; // 结果：115.74
+        if (lastTime) this.serverModifiedTime = Number(lastTime.content);
+        if (this.serverModifiedTime < 1) return;
+        this.lastModifiedTime =
+          Number(
+            window.localStorage.getItem(this.user.username + "lastSaved")
+          ) || 0;
+        if (this.serverModifiedTime > this.lastModifiedTime) {
+          const message = mobileMode
+            ? "服务器上的错题本比浏览器缓存中的更新，是否下载？移动网络请注意流量！文件大小：" +
               size +
-              "MB，点击'取消'将继续使用缓存中的错题本。"
-          )
-        ) {
-          this.readFromServer();
+              "MB，点击“取消”将继续使用缓存中的错题本（其中未上传的修改会保留）。\n\n提示：移动端已禁用自动同步，使用后请记得点击工具栏的云上传按钮手动上传到服务器。"
+            : "服务器上的错题本与缓存中的错题本内容有差别，是否下载？移动网络请注意流量！文件大小：" +
+              size +
+              "MB，点击'取消'将继续使用缓存中的错题本。";
+          if (confirm(message)) {
+            this.readFromServer();
+          }
+        }
+      } catch (error) {
+        if (error && error.status === 401) {
+          this.notifyLoginExpired(true);
+          return;
+        }
+        console.warn("检查服务器错题本更新失败:", error);
+        // 只在网络层错误（status 0，即 fetchURL 的 “No connection”）时提示无法连接；
+        // 4xx/5xx 说明服务器可达（例如缺 mbModifiedTime.txt 的 404），不误报为断网。
+        if (mobileMode && error && error.status === 0) {
+          this.warnServerUnavailableForMobile();
         }
       }
     },
@@ -17878,10 +19117,8 @@ export default {
 
       this.expandedTreeNodes = newSet;
 
-      // 如果是科目或考点节点，同时选中该节点
-      if (nodeType !== "questionType") {
-        this.selectedTreePath = nodePath;
-      }
+      // 选中该节点
+      this.selectedTreePath = nodePath;
     },
 
     addReview(x, y) {
@@ -17904,14 +19141,12 @@ export default {
       if (
         this.form.user.trim() &&
         this.form.subject.trim() &&
-        this.form.questionType.trim() &&
         this.form.subClass.trim()
       ) {
         const mergedItem = this.mistaker.find(
           (item) =>
             item.user == this.form.user.trim() &&
             item.subject == this.form.subject.trim() &&
-            item.questionType == this.form.questionType.trim() &&
             item.subClass == this.form.subClass.trim()
         );
         if (mergedItem) {
@@ -17920,11 +19155,11 @@ export default {
             this.editError(mergedItem, 5);
           }, 100);
         } else {
-          alert("未找到可以汇总合并的已有题型！");
+          alert("未找到可以汇总合并的已有题目！");
           return;
         }
       } else {
-        alert("请先填写完整用户、科目、考点、题型");
+        alert("请先填写完整用户、科目、考点");
         return;
       }
     },
@@ -18005,11 +19240,11 @@ export default {
         Object.keys(this.questionTypeMapFiltered).length === 0 &&
         Object.keys(this.questionTypeMap).length > 0
       ) {
-        alert("未找到符合条件的题型总结！");
+        alert("未找到符合条件的考点总结！");
       }
     },
 
-    // 新增：重置题型总结筛选
+    // 新增：重置考点总结筛选
     resetQuestionTypeSummaryFilter() {
       this.questionTypeSummaryFilterForm = {
         keyword: "",
@@ -18047,15 +19282,6 @@ export default {
     },
     // 检查并清空不在候选列表中的字段值
     checkAndClearFields2() {
-      if (this.form.subClass?.trim() && this.form.questionType?.trim()) {
-        const currentQuestionType = this.form.questionType.trim();
-        const isQuestionTypeValid =
-          this.uniqueQuestionTypes.includes(currentQuestionType);
-
-        if (!isQuestionTypeValid) {
-          this.form.questionType = "";
-        }
-      }
       this.getTaskListItem();
     },
 
@@ -18141,14 +19367,14 @@ export default {
       this.readQuestionTypeSummaryItem(index);
     },
 
-    // 新增：停止朗读题型总结
+    // 新增：停止朗读考点总结
     stopReadingQuestionTypeSummary() {
       window.speechSynthesis.cancel();
       this.isReadingQuestionTypeSummary = false;
       this.currentReadingQuestionTypeIndex = -1;
     },
 
-    // 新增：朗读指定索引的题型总结
+    // 新增：朗读指定索引的考点总结
     readQuestionTypeSummaryItem(index) {
       // 检查索引是否有效
       const questionTypeKeys = Object.keys(this.questionTypeMapFiltered);
@@ -18163,7 +19389,7 @@ export default {
       const summaryData = summaryItem ? summaryItem.value : null;
 
       // 构建要朗读的文本内容
-      let textToRead = `题型：${questionType}。`;
+      let textToRead = `考点：${questionType.replaceAll("►", "-")}。`;
 
       if (summaryData && summaryData.summary && summaryData.summary.trim()) {
         // 去除HTML标签，只朗读文本内容
@@ -18198,7 +19424,7 @@ export default {
       window.speechSynthesis.speak(utterance);
     },
 
-    // 修改：停止所有朗读（包括错题列表和题型总结）
+    // 修改：停止所有朗读（包括错题列表和考点总结）
     stopReading() {
       window.speechSynthesis.cancel();
       this.isReading = false;
@@ -18224,7 +19450,6 @@ export default {
       this.taskForm = {
         subject: task.subject || "",
         subClass: task.subClass || "",
-        questionType: task.questionType || "",
         improveMethod: task.improveMethod || "",
       };
       this.taskFormErrors = {
@@ -18250,12 +19475,12 @@ export default {
       );
     },
 
-    // 新增：检查题型总结分组是否折叠
+    // 新增：检查考点总结分组是否折叠
     isQuestionTypeSummaryGroupCollapsed(questionType) {
       return this.questionTypeSummaryCollapsed[questionType] === true;
     },
 
-    // 新增：切换题型总结全部展开/收起
+    // 新增：切换考点总结全部展开/收起
     toggleQuestionTypeSummaryExpandAll() {
       this.isQuestionTypeSummaryAllExpanded =
         !this.isQuestionTypeSummaryAllExpanded;
@@ -18275,7 +19500,6 @@ export default {
       this.taskFormErrors = {
         subject: "",
         subClass: "",
-        questionType: "", // 新增
       };
 
       if (!this.taskForm.subject?.trim()) {
@@ -18288,12 +19512,6 @@ export default {
         isValid = false;
       }
 
-      // 新增：题型验证
-      if (!this.taskForm.questionType?.trim()) {
-        this.taskFormErrors.questionType = "题型为必填项";
-        isValid = false;
-      }
-
       return isValid;
     },
 
@@ -18303,29 +19521,26 @@ export default {
         return;
       }
 
-      // 检查科目、考点和题型组合是否已存在
+      // 检查科目和考点组合是否已存在
       const subject = this.taskForm.subject.trim();
       const subClass = this.taskForm.subClass.trim();
-      const questionType = this.taskForm.questionType.trim(); // 新增
 
-      // 检查是否已存在相同的科目、考点和题型组合
+      // 检查是否已存在相同的科目和考点组合
       const existingTask = this.taskList.find(
         (task, index) =>
           task.subject === subject &&
           task.subClass === subClass &&
-          task.questionType === questionType &&
           (!this.isEditingTask || index !== this.editingTaskIndex)
       );
 
       if (existingTask) {
-        alert("任务已存在，请修改科目、考点或题型");
+        alert("任务已存在，请修改科目或考点");
         return;
       }
 
       const taskData = {
         subject: subject,
         subClass: subClass,
-        questionType: questionType, // 新增
         improveMethod: this.taskForm.improveMethod.trim(),
         completedToday: false,
         completionHistory1: [],
@@ -18451,6 +19666,141 @@ export default {
         task.completionHistory2.sort((a, b) => new Date(b) - new Date(a));
       });
     },
+    migrateQuestionTypeToSubClass() {
+      // 旧数据兼容：把题型合并进考点（用 - 分隔），并删除题型字段
+      const mergeItem = (item) => {
+        const qt = (item.questionType || "").trim();
+        if (qt) {
+          const sc = (item.subClass || "").trim();
+          item.subClass = sc ? `${sc}-${qt}` : qt;
+        }
+        delete item.questionType;
+      };
+      (this.mistaker || []).forEach(mergeItem);
+      (this.taskList || []).forEach(mergeItem);
+      (this.finalQuestionTypeSummary || []).forEach(mergeItem);
+      // 题型合并后按 科目+考点 去重，优先保留有总结内容的，其次 dIndex 较大的
+      const better = (a, b) => {
+        const aHas = !!(a.questionTypeSummary || "").trim();
+        const bHas = !!(b.questionTypeSummary || "").trim();
+        if (aHas !== bHas) return bHas;
+        return (b.dIndex || 0) > (a.dIndex || 0);
+      };
+      const map = new Map();
+      (this.finalQuestionTypeSummary || []).forEach((item) => {
+        const key = `${item.subject || ""}►${item.subClass || ""}`;
+        const old = map.get(key);
+        if (!old || better(old, item)) {
+          map.set(key, item);
+        }
+      });
+      this.finalQuestionTypeSummary = [...map.values()];
+    },
+    resolveOriginalTextHolder(item) {
+      // 若该错题的完整试卷是引用，返回实际保存内容的错题
+      if (item && item.originalTextRef) {
+        const holder = this.mistaker.find((i) => i.id === item.originalTextRef);
+        if (holder) return holder;
+      }
+      return item;
+    },
+    getOriginalText(item) {
+      // 读取完整试卷：多道错题可共享同一张试卷，引用的从持有者处读取
+      if (!item) return "";
+      return this.resolveOriginalTextHolder(item)?.originalText || "";
+    },
+    getOriginalAudios(item) {
+      // 读取完整试卷的音频：同样从实际保存内容的错题处读取
+      if (!item) return [];
+      const holder = this.resolveOriginalTextHolder(item);
+      return Array.isArray(holder?.originalAudios) ? holder.originalAudios : [];
+    },
+    // 兼容旧数据：为错题补齐音频字段，保证后续 $set 能触发视图更新
+    normalizeAudioFields() {
+      (this.mistaker || []).forEach((item) => {
+        if (!Array.isArray(item.originalAudios)) {
+          this.$set(item, "originalAudios", []);
+        }
+        if (!Array.isArray(item.questionAudios)) {
+          this.$set(item, "questionAudios", []);
+        }
+      });
+    },
+    // 试卷去重时把被合并记录的音频并入持有者（按内容去重，避免重复叠加）
+    mergeOriginalAudios(holder, item) {
+      const incoming = Array.isArray(item.originalAudios)
+        ? item.originalAudios
+        : [];
+      if (incoming.length) {
+        const existing = Array.isArray(holder.originalAudios)
+          ? holder.originalAudios.slice()
+          : [];
+        incoming.forEach((clip) => {
+          if (!clip) return;
+          if (!existing.some((old) => old && old.data === clip.data)) {
+            existing.push(clip);
+          }
+        });
+        this.$set(holder, "originalAudios", existing);
+      }
+      this.$set(item, "originalAudios", []);
+    },
+    migrateOriginalText() {
+      // 完整试卷去重：内容相同的错题共享一份数据，由题号最小的保存内容，
+      // 其余置空并用 originalTextRef 指向持有者；修改持有者的试卷会同步到所有引用者
+      this.normalizeAudioFields();
+      const groups = new Map();
+      (this.mistaker || []).forEach((item) => {
+        const text = (item.originalText || "").trim();
+        if (!text) return;
+        if (!groups.has(text)) groups.set(text, []);
+        groups.get(text).push(item);
+      });
+      groups.forEach((list) => {
+        if (list.length < 2) return;
+        list.sort((a, b) => a.id - b.id);
+        const holder = list[0];
+        this.$delete(holder, "originalTextRef");
+        for (let i = 1; i < list.length; i++) {
+          this.$set(list[i], "originalTextRef", holder.id);
+          list[i].originalText = "";
+          this.mergeOriginalAudios(holder, list[i]);
+        }
+      });
+    },
+    dedupeOriginalText(item) {
+      // 保存时去重：若已有其他错题保存着相同内容的完整试卷，则改为引用它；
+      // 原本引用本题的错题改指向新的持有者
+      if (item.originalTextRef) {
+        // 已有引用：持有者仍有效则保持引用、清空自身内容
+        const refHolder = this.mistaker.find(
+          (i) => i.id === item.originalTextRef && !i.originalTextRef
+        );
+        if (refHolder) {
+          this.mergeOriginalAudios(refHolder, item);
+          item.originalText = "";
+          return;
+        }
+        // 引用已失效，清除后按独立内容处理
+        this.$delete(item, "originalTextRef");
+      }
+      const text = (item.originalText || "").trim();
+      if (!text) return;
+      const holder = this.mistaker.find(
+        (i) =>
+          i.id !== item.id &&
+          !i.originalTextRef &&
+          (i.originalText || "").trim() === text
+      );
+      if (holder) {
+        this.$set(item, "originalTextRef", holder.id);
+        item.originalText = "";
+        this.mergeOriginalAudios(holder, item);
+        (this.mistaker || []).forEach((i) => {
+          if (i.originalTextRef === item.id) i.originalTextRef = holder.id;
+        });
+      }
+    },
     toggleSubjectSummary(index) {
       this.$set(
         this.subjectSummaryExpanded,
@@ -18485,7 +19835,6 @@ export default {
     uploadFile(x) {
       if (x == 1) this.$refs.questionType.click();
       if (x == 2) this.$refs.subject.click();
-      if (x == 3) this.$refs.original.click();
       if (x == 4) this.$refs.errorReason.click();
       if (x == 5) this.$refs.similar.click();
     },
@@ -18508,10 +19857,9 @@ export default {
       if (
         !this.form.user?.trim() ||
         !this.form.subject?.trim() ||
-        !this.form.subClass?.trim() ||
-        !this.form.questionType?.trim()
+        !this.form.subClass?.trim()
       ) {
-        alert("用户、科目、考点、题型为必填项，用以分类题目！");
+        alert("用户、科目、考点为必填项，用以分类题目！");
         return;
       }
 
@@ -18546,16 +19894,17 @@ export default {
           id: newId,
           ...baseData,
           subClass: this.form.subClass?.trim() || "",
-          questionType: this.form.questionType?.trim() || "",
           errorReasonImgUrls: [],
           trap: "",
           trapDetail: "",
           originalText: "",
           originalImgUrls: [],
+          originalAudios: [],
           errorType: "",
           errorReason: "",
           question: questionArray[i],
           answer: answerArray[i] || "",
+          questionAudios: [],
           correctIdea: "",
           improveMethod: "",
           similarText: "",
@@ -18616,17 +19965,12 @@ export default {
     },
 
     getTaskListItem() {
-      if (
-        this.form.subject?.trim() &&
-        this.form.subClass?.trim() &&
-        this.form.questionType?.trim()
-      ) {
+      if (this.form.subject?.trim() && this.form.subClass?.trim()) {
         this.form.improveMethod =
           this.taskList.find(
             (item) =>
               item.subject === this.form.subject.trim() &&
-              item.subClass === this.form.subClass.trim() &&
-              item.questionType === this.form.questionType.trim()
+              item.subClass === this.form.subClass.trim()
           )?.improveMethod || "";
       } else {
         this.form.improveMethod = "";
@@ -18639,23 +19983,27 @@ export default {
       // console.log(editor.getText()); // 执行 editor API..
     },
     initCropper() {
+      if (this.cropMode !== "crop") return;
       if (this.$refs.image && this.imgSrc) {
-        this.cropper = new Cropper(this.$refs.image, {
-          aspectRatio: 0,
-          viewMode: 0,
-          dragMode: "move",
-          autoCropArea: 0.58,
-          background: false,
-          responsive: true,
-          restore: true,
-          checkCrossOrigin: true,
-        });
+        // 放到下一帧执行，让 modal 先渲染出来再做 Cropper 初始化，减轻移动端卡顿感
         setTimeout(() => {
-          const cropperModal = this.$el.querySelector(".cropper-modal");
-          if (cropperModal) {
-            cropperModal.style.opacity = "0.1";
+          if (this.$refs.image && this.imgSrc) {
+            this.cropper = new Cropper(this.$refs.image, {
+              aspectRatio: 0,
+              viewMode: 0,
+              dragMode: "move",
+              autoCropArea: 0.58,
+              background: false,
+              responsive: true,
+              restore: true,
+              checkCrossOrigin: true,
+            });
+            // Cropper 初始化后再次 blur，防止移动端聚焦到内部 input 触发键盘
+            if (document.activeElement && document.activeElement.blur) {
+              document.activeElement.blur();
+            }
           }
-        }, 100);
+        }, 50);
       }
     },
     toggleSection(sectionName) {
@@ -18687,15 +20035,6 @@ export default {
             subClassKey,
             !this.isAllExpanded
           );
-
-          subClassGroup.questionTypes.forEach((questionTypeGroup) => {
-            const questionTypeKey = `${subjectGroup.subject}-${subClassGroup.subClass}-${questionTypeGroup.questionType}`;
-            this.$set(
-              this.collapsedStates.questionType,
-              questionTypeKey,
-              !this.isAllExpanded
-            );
-          });
         });
       });
     },
@@ -18704,18 +20043,13 @@ export default {
       this.showQuestionTypeSummaryModal = true;
       const subject = id?.split("►")[0];
       const subClass = id?.split("►")[1];
-      const questionType = id?.split("►")[2];
       this.tItem = this.finalQuestionTypeSummary.find(
-        (item) =>
-          item.subject === subject &&
-          item.subClass === subClass &&
-          item.questionType === questionType
+        (item) => item.subject === subject && item.subClass === subClass
       );
       this.form = {
         user: "all",
         subject: subject,
         subClass: subClass || "",
-        questionType: questionType || "",
         questionTypeSummary: this.tItem?.questionTypeSummary || "",
         questionTypeImgUrls: this.tItem?.questionTypeImgUrls || [],
       };
@@ -18723,17 +20057,13 @@ export default {
     },
 
     deleteQuestionType(id) {
-      if (!confirm("确定要删除此项题型总结吗？此操作不可恢复！")) {
+      if (!confirm("确定要删除此项考点总结吗？此操作不可恢复！")) {
         return;
       }
       const subject = id?.split("►")[0];
       const subClass = id?.split("►")[1];
-      const questionType = id?.split("►")[2];
       const tItem = this.finalQuestionTypeSummary.find(
-        (item) =>
-          item.subject === subject &&
-          item.subClass === subClass &&
-          item.questionType === questionType
+        (item) => item.subject === subject && item.subClass === subClass
       );
 
       if (tItem) {
@@ -18764,35 +20094,7 @@ export default {
             subjectGroup.subClasses.forEach((subClassGroup) => {
               const subClassKey = `${key}-${subClassGroup.subClass}`;
               this.$set(this.collapsedStates.subClass, subClassKey, true);
-              subClassGroup.questionTypes.forEach((questionTypeGroup) => {
-                const questionTypeKey = `${subClassKey}-${questionTypeGroup.questionType}`;
-                this.$set(
-                  this.collapsedStates.questionType,
-                  questionTypeKey,
-                  true
-                );
-              });
             });
-          }
-        } else if (type === "subClass") {
-          const [subject, subClass] = key.split("-");
-          const subjectGroup = this.groupedMistaker.find(
-            (group) => group.subject === subject
-          );
-          if (subjectGroup) {
-            const subClassGroup = subjectGroup.subClasses.find(
-              (sc) => sc.subClass === subClass
-            );
-            if (subClassGroup) {
-              subClassGroup.questionTypes.forEach((questionTypeGroup) => {
-                const questionTypeKey = `${key}-${questionTypeGroup.questionType}`;
-                this.$set(
-                  this.collapsedStates.questionType,
-                  questionTypeKey,
-                  true
-                );
-              });
-            }
           }
         }
       }
@@ -18978,12 +20280,520 @@ export default {
     },
 
     toCropOriginalImage(x, url, index) {
+      this.cropMode = "crop";
       this.fromPic = x;
-      this.imgSrc = url;
       this.tempIndex = index;
+      // 先 blur 当前活跃元素，避免移动端输入法残留
+      if (document.activeElement && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
+      this.imgSrc = url;
       this.$nextTick(() => {
         this.initCropper();
       });
+    },
+    // 直接进入擦除模式（用于表单图片预览上的"擦"入口）
+    toEraseImage(x, url, index) {
+      this.fromPic = x;
+      this.tempIndex = index;
+      if (document.activeElement && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
+      this.eraserFromCrop = false;
+      this.cropMode = "erase";
+      this.imgSrc = url;
+      this.$nextTick(() => {
+        this.initEraserCanvas();
+      });
+    },
+    // 从截取页进入擦除：先执行截取，用截取结果作为擦除底图
+    enterEraserMode() {
+      const croppedUrl = this.getCurrentCropDataUrl();
+      this.destroyCropper();
+      this.eraserFromCrop = true;
+      this.cropMode = "erase";
+      this.$nextTick(() => {
+        this.initEraserCanvas(croppedUrl);
+      });
+    },
+    getCurrentCropDataUrl() {
+      if (!this.cropper) return this.imgSrc;
+      const { maxSide, quality } = this.imageCompressionSettings();
+      const canvas = this.cropper.getCroppedCanvas({
+        maxWidth: maxSide,
+        maxHeight: maxSide,
+      });
+      if (!canvas) return this.imgSrc;
+      const dataUrl = canvas.toDataURL("image/webp", quality);
+      return /^data:image\/webp;base64,/i.test(dataUrl)
+        ? dataUrl
+        : canvas.toDataURL("image/png");
+    },
+    destroyCropper() {
+      if (this.cropper) {
+        this.cropper.destroy();
+        this.cropper = null;
+      }
+    },
+    initEraserCanvas(url = this.imgSrc) {
+      const canvas = this.$refs.eraserCanvas;
+      if (!canvas || !url) return;
+      const token = (this._ersLoadToken = (this._ersLoadToken || 0) + 1);
+      this._ersStrokes = [];
+      this._ersCur = null;
+      this._ersBase = null;
+      this._ersSrcUrl = url;
+      this._ersPaperColor = "#ffffff";
+      this.eraserStrokeCount = 0;
+      this.eraserMoveMode = false;
+      this._ersView = { scale: 1, tx: 0, ty: 0 };
+      this._ersPointers = new Map();
+      this._ersPanStart = null;
+      this._ersPinch = null;
+      canvas.style.transform = "";
+      const img = new Image();
+      img.onload = () => {
+        if (token !== this._ersLoadToken || this.cropMode !== "erase") return;
+        const maxSide = 2400;
+        const scale = Math.min(
+          1,
+          maxSide / Math.max(img.naturalWidth, img.naturalHeight)
+        );
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        canvas.width = w;
+        canvas.height = h;
+        const stage = canvas.parentElement;
+        const displayScale = Math.min(
+          stage.clientWidth / w,
+          stage.clientHeight / h
+        );
+        canvas.style.width = `${w * displayScale}px`;
+        canvas.style.height = `${h * displayScale}px`;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        this._ersBase = img;
+        this._ersPaperColor = this.sampleEraserPaperColor(ctx, w, h);
+        const savedEraserColor = this.readEraserColor();
+        this.eraserColorAuto = !savedEraserColor;
+        this.eraserColor =
+          savedEraserColor || this.rgbToHexColor(this._ersPaperColor);
+      };
+      img.onerror = () => {
+        if (token !== this._ersLoadToken) return;
+        alert("图片加载失败，无法擦除");
+        this.closeCrop();
+      };
+      img.src = url;
+    },
+    // 取图片边缘的高亮中性像素均值作为"纸张色"，让擦除痕迹与纸面融合
+    sampleEraserPaperColor(ctx, w, h) {
+      try {
+        const bh = Math.max(1, Math.round(h * 0.02));
+        const bw = Math.max(1, Math.round(w * 0.02));
+        const strips = [
+          ctx.getImageData(0, 0, w, bh).data,
+          ctx.getImageData(0, h - bh, w, bh).data,
+          ctx.getImageData(0, 0, bw, h).data,
+          ctx.getImageData(w - bw, 0, bw, h).data,
+        ];
+        let r = 0,
+          g = 0,
+          b = 0,
+          cnt = 0;
+        for (const d of strips) {
+          for (let i = 0; i < d.length; i += 4) {
+            const lum = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+            const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+            const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+            if (lum < 195 || lum > 252 || mx - mn > 40) continue;
+            r += d[i];
+            g += d[i + 1];
+            b += d[i + 2];
+            cnt++;
+          }
+        }
+        if (cnt >= 50) {
+          return `rgb(${Math.round(r / cnt)}, ${Math.round(
+            g / cnt
+          )}, ${Math.round(b / cnt)})`;
+        }
+      } catch (error) {
+        console.warn("取样纸张颜色失败：", error);
+      }
+      return "#ffffff";
+    },
+    erPos(e) {
+      const canvas = this.$refs.eraserCanvas;
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) * (canvas.width / rect.width),
+        y: (e.clientY - rect.top) * (canvas.height / rect.height),
+      };
+    },
+    erStart(e) {
+      if (this.eraserMoveMode) {
+        this.ersViewStart(e);
+        return;
+      }
+      if (e.pointerType === "mouse" && e.button > 0) return;
+      const canvas = this.$refs.eraserCanvas;
+      if (!canvas || !this._ersBase) return;
+      e.preventDefault();
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch (error) {
+        // 某些浏览器不支持指针捕获，忽略
+      }
+      const rect = canvas.getBoundingClientRect();
+      const size = Math.max(
+        2,
+        this.eraserBrushSize * (canvas.width / Math.max(1, rect.width))
+      );
+      this._ersCur = {
+        size,
+        color: this.eraserColor,
+        shape: this.eraserBrushShape,
+        pts: [this.erPos(e)],
+      };
+      this.erDrawDot(this._ersCur);
+    },
+    erMove(e) {
+      if (this.eraserMoveMode) {
+        this.ersViewMove(e);
+        return;
+      }
+      if (!this._ersCur) return;
+      e.preventDefault();
+      const stroke = this._ersCur;
+      const from = stroke.pts[stroke.pts.length - 1];
+      const p = this.erPos(e);
+      if (Math.abs(p.x - from.x) < 0.6 && Math.abs(p.y - from.y) < 0.6) return;
+      stroke.pts.push(p);
+      this.drawEraserSegment(
+        this.$refs.eraserCanvas.getContext("2d"),
+        stroke,
+        from,
+        p
+      );
+    },
+    erEnd(e) {
+      if (this.eraserMoveMode) {
+        this.ersViewEnd(e);
+        return;
+      }
+      if (!this._ersCur) return;
+      this._ersStrokes.push(this._ersCur);
+      this._ersCur = null;
+      this.eraserStrokeCount = this._ersStrokes.length;
+    },
+    erDrawDot(stroke) {
+      const ctx = this.$refs.eraserCanvas.getContext("2d");
+      const p = stroke.pts[0];
+      ctx.fillStyle = stroke.color;
+      if (stroke.shape === "square") {
+        const half = stroke.size / 2;
+        ctx.fillRect(p.x - half, p.y - half, stroke.size, stroke.size);
+        return;
+      }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, stroke.size / 2, 0, Math.PI * 2);
+      ctx.fill();
+    },
+    // 方块笔尖按小方块盖印铺满轨迹；圆形笔尖按圆头线段绘制
+    drawEraserSegment(ctx, stroke, from, to) {
+      if (stroke.shape === "square") {
+        const half = stroke.size / 2;
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const dist = Math.hypot(dx, dy);
+        const step = Math.max(1, stroke.size / 4);
+        const n = Math.max(1, Math.ceil(dist / step));
+        ctx.fillStyle = stroke.color;
+        for (let i = 1; i <= n; i++) {
+          ctx.fillRect(
+            from.x + (dx * i) / n - half,
+            from.y + (dy * i) / n - half,
+            stroke.size,
+            stroke.size
+          );
+        }
+        return;
+      }
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = stroke.size;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+    },
+    toggleEraserBrushShape() {
+      this.eraserBrushShape =
+        this.eraserBrushShape === "square" ? "round" : "square";
+      this.showEraserToast(
+        `笔尖已切换为${this.eraserBrushShape === "square" ? "方形" : "圆形"}`
+      );
+    },
+    showEraserToast(message) {
+      if (this._eraserToastTimer) {
+        clearTimeout(this._eraserToastTimer);
+      }
+      this.eraserToastMessage = message;
+      this._eraserToastTimer = setTimeout(() => {
+        this.eraserToastMessage = "";
+        this._eraserToastTimer = null;
+      }, 2000);
+    },
+    // 恢复默认：清掉记住的颜色，之后每张图都自动取纸张色
+    resetEraserColor() {
+      try {
+        window.localStorage.removeItem("mistakebookEraserColor");
+      } catch (error) {
+        // 隐私模式等缓存不可用时忽略
+      }
+      this.eraserColorAuto = true;
+      this.eraserColor = this.rgbToHexColor(this._ersPaperColor || "#ffffff");
+      this.saveToForage();
+      this.showEraserToast("颜色已重置为纸张颜色");
+    },
+    toggleEraserMoveMode() {
+      this.eraserMoveMode = !this.eraserMoveMode;
+      this._ersPointers = new Map();
+      this._ersPanStart = null;
+      this._ersPinch = null;
+    },
+    applyEraserView() {
+      const canvas = this.$refs.eraserCanvas;
+      if (!canvas) return;
+      const { scale, tx, ty } = this._ersView;
+      canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+    },
+    ersViewStart(e) {
+      if (e.pointerType === "mouse" && e.button > 0) return;
+      const canvas = this.$refs.eraserCanvas;
+      if (!canvas) return;
+      e.preventDefault();
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch (error) {
+        // 某些浏览器不支持指针捕获，忽略
+      }
+      this._ersPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this._ersPointers.size === 1) {
+        this._ersPanStart = {
+          x: e.clientX,
+          y: e.clientY,
+          tx: this._ersView.tx,
+          ty: this._ersView.ty,
+        };
+        this._ersPinch = null;
+      } else if (this._ersPointers.size === 2) {
+        this._ersPanStart = null;
+        const pts = Array.from(this._ersPointers.values());
+        const mid = {
+          x: (pts[0].x + pts[1].x) / 2,
+          y: (pts[0].y + pts[1].y) / 2,
+        };
+        const rect = canvas.getBoundingClientRect();
+        this._ersPinch = {
+          dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+          scale: this._ersView.scale,
+          midU: (mid.x - rect.left) / Math.max(1, rect.width),
+          midV: (mid.y - rect.top) / Math.max(1, rect.height),
+          baseW: rect.width / this._ersView.scale,
+          baseH: rect.height / this._ersView.scale,
+          l0x: rect.left - this._ersView.tx,
+          l0y: rect.top - this._ersView.ty,
+        };
+      }
+    },
+    ersViewMove(e) {
+      if (!this._ersPointers || !this._ersPointers.has(e.pointerId)) return;
+      e.preventDefault();
+      this._ersPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this._ersPointers.size === 1 && this._ersPanStart) {
+        this._ersView.tx =
+          this._ersPanStart.tx + (e.clientX - this._ersPanStart.x);
+        this._ersView.ty =
+          this._ersPanStart.ty + (e.clientY - this._ersPanStart.y);
+        this.applyEraserView();
+      } else if (this._ersPointers.size >= 2 && this._ersPinch) {
+        const pts = Array.from(this._ersPointers.values()).slice(0, 2);
+        const mid = {
+          x: (pts[0].x + pts[1].x) / 2,
+          y: (pts[0].y + pts[1].y) / 2,
+        };
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        const pin = this._ersPinch;
+        const scale = Math.min(8, Math.max(0.2, pin.scale * (dist / pin.dist)));
+        this._ersView = {
+          scale,
+          tx: mid.x - pin.midU * pin.baseW * scale - pin.l0x,
+          ty: mid.y - pin.midV * pin.baseH * scale - pin.l0y,
+        };
+        this.applyEraserView();
+      }
+    },
+    ersViewEnd(e) {
+      if (!e || !this._ersPointers) return;
+      this._ersPointers.delete(e.pointerId);
+      if (this._ersPointers.size === 1) {
+        const p = Array.from(this._ersPointers.values())[0];
+        this._ersPanStart = {
+          x: p.x,
+          y: p.y,
+          tx: this._ersView.tx,
+          ty: this._ersView.ty,
+        };
+        this._ersPinch = null;
+      } else if (this._ersPointers.size === 0) {
+        this._ersPanStart = null;
+        this._ersPinch = null;
+      }
+    },
+    erWheel(e) {
+      if (!this.eraserMoveMode) return;
+      const canvas = this.$refs.eraserCanvas;
+      if (!canvas || !this._ersBase) return;
+      const rect = canvas.getBoundingClientRect();
+      const factor = Math.exp(-(e.deltaY || 0) * 0.0015);
+      const scale = Math.min(8, Math.max(0.2, this._ersView.scale * factor));
+      const u = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const v = (e.clientY - rect.top) / Math.max(1, rect.height);
+      const baseW = rect.width / this._ersView.scale;
+      const baseH = rect.height / this._ersView.scale;
+      const l0x = rect.left - this._ersView.tx;
+      const l0y = rect.top - this._ersView.ty;
+      this._ersView = {
+        scale,
+        tx: e.clientX - u * baseW * scale - l0x,
+        ty: e.clientY - v * baseH * scale - l0y,
+      };
+      this.applyEraserView();
+    },
+    readEraserColor() {
+      try {
+        const saved = window.localStorage.getItem("mistakebookEraserColor");
+        return /^#[0-9a-fA-F]{6}$/.test(saved || "") ? saved : "";
+      } catch (error) {
+        return "";
+      }
+    },
+    saveEraserColor(value) {
+      try {
+        window.localStorage.setItem("mistakebookEraserColor", value);
+      } catch (error) {
+        // 隐私模式等缓存不可用时忽略
+      }
+    },
+    // 从导入数据（服务器/本地文件/缓存）恢复擦除颜色
+    applyEraserColorSetting(value) {
+      const color = String(value || "");
+      if (!/^#[0-9a-fA-F]{6}$/.test(color)) return;
+      this.eraserColor = color;
+      this.eraserColorAuto = false;
+      this.saveEraserColor(color);
+    },
+    // 原生取色器关闭时再落盘，避免拖动取色过程中频繁保存
+    onEraserColorCommit() {
+      this.saveToForage();
+    },
+    onEraserColorChange(e) {
+      const value = e.target.value;
+      if (!/^#[0-9a-fA-F]{6}$/.test(value)) return;
+      this.eraserColor = value;
+      this.eraserColorAuto = false;
+      this.saveEraserColor(value);
+    },
+    rgbToHexColor(rgb) {
+      const match = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(String(rgb));
+      if (!match) return "#ffffff";
+      const hex = (n) => Number(n).toString(16).padStart(2, "0");
+      return "#" + hex(match[1]) + hex(match[2]) + hex(match[3]);
+    },
+    erCancel() {
+      // 放弃本次擦除（仅直接进入擦除时可见）
+      this.closeCrop();
+    },
+    erRedo() {
+      // 每次只撤回最后一笔擦除，连按可逐笔回退直至恢复初始状态
+      if (!this._ersStrokes.length) return;
+      this._ersCur = null;
+      this._ersStrokes.pop();
+      this.eraserStrokeCount = this._ersStrokes.length;
+      this.redrawEraserStrokes();
+    },
+    redrawEraserStrokes() {
+      const canvas = this.$refs.eraserCanvas;
+      if (!canvas || !this._ersBase) return;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(this._ersBase, 0, 0, canvas.width, canvas.height);
+      for (const stroke of this._ersStrokes) {
+        this.erDrawDot(stroke);
+        for (let i = 1; i < stroke.pts.length; i++) {
+          this.drawEraserSegment(ctx, stroke, stroke.pts[i - 1], stroke.pts[i]);
+        }
+      }
+    },
+    async erDone() {
+      const canvas = this.$refs.eraserCanvas;
+      if (!canvas || !this._ersBase) {
+        this.closeCrop();
+        return;
+      }
+      if (this._ersCur) this.erEnd();
+      let dataUrl = this._ersSrcUrl;
+      if (this.eraserStrokeCount) {
+        const { quality } = this.imageCompressionSettings();
+        try {
+          dataUrl = await this.canvasToWebpDataUrl(
+            canvas,
+            Math.max(0.85, quality)
+          );
+        } catch (error) {
+          console.warn("擦除结果编码失败：", error);
+          alert("图片保存失败：" + (error?.message || error));
+          return;
+        }
+      } else if (!this.eraserFromCrop) {
+        // 直接进入且未擦除，无需保存
+        this.closeCrop();
+        return;
+      }
+      // 自动添加流程：答案截图 + 擦除结果生成新题
+      if (this.paperAutoFlow) {
+        this.finishPaperAutoAdd(dataUrl);
+        this.closeCrop();
+        return;
+      }
+      // 保存为对应项目的内容：截取流程走裁剪写回逻辑，直接进入则替换原图片
+      if (this.eraserFromCrop) {
+        this.applyCroppedImage(dataUrl);
+      } else {
+        this.applyErasedImage(dataUrl);
+      }
+      this.closeCrop();
+    },
+    applyErasedImage(dataUrl) {
+      if (this.fromPic === 10 || this.fromPic === 11) {
+        const paper = this.paperAddForm.originalImgUrls[this.tempIndex];
+        if (paper) this.$set(paper, "url", dataUrl);
+        return;
+      }
+      if (this.fromPic === 1) {
+        this.form.similarImgUrls.splice(this.tempIndex, 1, dataUrl);
+      } else if (this.fromPic === 2) {
+        this.form.questionTypeImgUrls.splice(this.tempIndex, 1, dataUrl);
+      } else if (this.fromPic === 3) {
+        this.form.errorReasonImgUrls.splice(this.tempIndex, 1, dataUrl);
+      } else if (this.fromPic === 4) {
+        this.form.subjectImgUrls.splice(this.tempIndex, 1, dataUrl);
+      } else {
+        this.form.originalImgUrls.splice(this.tempIndex, 1, dataUrl);
+      }
     },
     crop() {
       if (!this.cropper) return;
@@ -18994,10 +20804,45 @@ export default {
     getCroppedImage() {
       if (!this.cropper) return;
 
-      const canvas = this.cropper.getCroppedCanvas();
-      const mimeType = "image/webp";
-      const quality = 0.9;
-      const dataUrl = canvas.toDataURL(mimeType, quality);
+      const { maxSide, quality } = this.imageCompressionSettings();
+      const canvas = this.cropper.getCroppedCanvas({
+        maxWidth: maxSide,
+        maxHeight: maxSide,
+      });
+      if (!canvas) return;
+      const dataUrl = canvas.toDataURL("image/webp", quality);
+      if (this.paperAutoFlow) {
+        // 自动添加流程：答案截图先存下，再进入擦除得到题卡题目
+        this.paperAutoAnswerUrl = dataUrl;
+        this.destroyCropper();
+        this.eraserFromCrop = true;
+        this.cropMode = "erase";
+        this.$nextTick(() => {
+          this.initEraserCanvas(dataUrl);
+        });
+        return;
+      }
+      this.applyCroppedImage(dataUrl);
+      this.closeCrop();
+    },
+    applyCroppedImage(dataUrl) {
+      if (this.fromPic === 12) {
+        this.replaceWangeditorImage(dataUrl);
+        return;
+      }
+
+      if (this.fromPic === 10) {
+        this.insertPaperCroppedImage(dataUrl);
+        return;
+      }
+
+      if (this.fromPic === 11) {
+        const target = this.paperAddForm.originalImgUrls[this.tempIndex];
+        if (target) {
+          this.$set(target, "url", dataUrl);
+        }
+        return;
+      }
 
       if (this.cropAsNewImage) {
         if (this.fromPic === 1) {
@@ -19024,8 +20869,6 @@ export default {
           this.form.originalImgUrls[this.tempIndex] = dataUrl;
         }
       }
-
-      this.imgSrc = "";
     },
     reset() {
       if (this.cropper) {
@@ -19035,6 +20878,22 @@ export default {
     rotate(degrees) {
       if (this.cropper) {
         this.cropper.rotate(degrees);
+      }
+    },
+    stepAngle(delta) {
+      const current = Number(this.angle) || 0;
+      this.angle = current + delta;
+    },
+    // 按住角度按钮后持续增大/减小
+    startAngleStep(delta) {
+      this.stopAngleStep();
+      this.stepAngle(delta);
+      this.angleStepTimer = setInterval(() => this.stepAngle(delta), 120);
+    },
+    stopAngleStep() {
+      if (this.angleStepTimer) {
+        clearInterval(this.angleStepTimer);
+        this.angleStepTimer = null;
       }
     },
     scale(scaleX, scaleY) {
@@ -19048,6 +20907,7 @@ export default {
       if (this.currentView == "readingCard") {
         this.stopReadingCards();
         this.stopReading();
+        this.stopVoiceReading();
         this.switchView("cardList");
         return;
       }
@@ -19055,6 +20915,7 @@ export default {
         this.resetForm();
         this.stopReadingCards();
         this.stopReading();
+        this.stopVoiceReading();
         this.isFilterOpen = false;
         this.showTestFilterPanel = false;
         this.isQuestionTypeSummaryFilterOpen = false;
@@ -19069,88 +20930,6 @@ export default {
       this.isEditingTask = false;
       auth.logout();
     },
-    async splitImagesToNewQuestions() {
-      if (this.isSplitting) return;
-      if (!this.form.user?.trim() || !this.form.subject?.trim()) {
-        alert("用户名、科目为必填项！");
-        return;
-      }
-      this.isSplitting = true;
-
-      try {
-        console.log(
-          "开始拆分图片，图片数量：",
-          this.form.originalImgUrls.length
-        );
-        const currentMaxId =
-          this.mistaker.length > 0
-            ? Math.max(...this.mistaker.map((item) => item.id))
-            : 0;
-        const baseData = {
-          addDate: this.form.addDate,
-          user: this.form.user?.trim() || "",
-          subject: this.form.subject?.trim() || "",
-        };
-        for (let i = 0; i < this.form.originalImgUrls.length; i++) {
-          const newId = currentMaxId + i + 1;
-          console.log(`正在处理第 ${i + 1} 张图片，新ID：`, newId);
-          if (i === 0) {
-            this.updateTList();
-          }
-          const newError = {
-            id: newId,
-            ...baseData,
-            subClass: i === 0 ? this.form.subClass?.trim() || "" : "",
-            questionType: i === 0 ? this.form.questionType?.trim() || "" : "",
-            errorReasonImgUrls:
-              i === 0 ? [...(this.form.errorReasonImgUrls || [])] : [],
-            trap: i === 0 ? this.form.trap?.trim() || "" : "",
-            trapDetail: i === 0 ? this.form.trapDetail?.trim() || "" : "",
-            originalText:
-              i === 0
-                ? this.form.originalText?.trim() || ""
-                : `试卷错题 ${i + 1}`,
-            originalImgUrls: [this.form.originalImgUrls[i]],
-            errorType: i === 0 ? this.form.errorType?.trim() || "" : "",
-            errorReason: i === 0 ? this.form.errorReason?.trim() || "" : "",
-            question: i === 0 ? this.form.question?.trim() || "" : "",
-            answer: i === 0 ? this.form.answer?.trim() || "" : "",
-            correctIdea: i === 0 ? this.form.correctIdea?.trim() || "" : "",
-            improveMethod: i === 0 ? this.form.improveMethod?.trim() || "" : "",
-            similarText: i === 0 ? this.form.similarText?.trim() || "" : "",
-            similarImgUrls:
-              i === 0 ? [...(this.form.similarImgUrls || [])] : [],
-            importantLevel: i === 0 ? this.form.importantLevel || 0 : 0,
-          };
-          console.log(`第 ${i + 1} 道错题数据：`, newError);
-          if (!newError.user || !newError.subject) {
-            throw new Error(`第 ${i + 1} 道错题缺少必要字段：用户或科目`);
-          }
-          this.mistaker.push(newError);
-          console.log(`第 ${i + 1} 道错题添加成功`);
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-
-        console.log("拆分完成，总错题数：", this.mistaker.length);
-        alert(`成功拆分为 ${this.form.originalImgUrls.length} 道错题！`);
-        this.resetForm();
-        this.switchView("home");
-      } catch (error) {
-        console.error("拆分图片失败详情：", error);
-        if (error.message.includes("缺少必要字段")) {
-          alert(`拆分失败：${error.message}`);
-        } else {
-          alert(`拆分失败，请重试！错误详情：${error.message}`);
-        }
-        const originalLength =
-          this.mistaker.length - this.form.originalImgUrls.length;
-        this.mistaker = this.mistaker.slice(0, Math.max(0, originalLength));
-      } finally {
-        this.isSplitting = false;
-        console.log("拆分操作结束，isSplitting状态：", this.isSplitting);
-      }
-    },
-
     editSimilarItem(item) {
       this.fromPage = "1";
       this.editError(item);
@@ -19180,6 +20959,7 @@ export default {
     },
 
     startReading(index) {
+      this.stopVoiceReading();
       if (this.isReading) {
         this.stopReading();
       }
@@ -19199,13 +20979,14 @@ export default {
       const item = this.showMistaker[index];
       let textToRead = `题号${item.id}。`;
       textToRead += `${item.user}，${item.subject}。`;
-      if (item.originalText) textToRead += `原始错题：${item.originalText}。`;
+      const originalText = this.getOriginalText(item);
+      if (originalText) textToRead += `完整试卷：${originalText}。`;
       if (item.errorType) textToRead += `标签：${item.errorType}。`;
       if (item.question) textToRead += `题卡题目：${item.question}。`;
       if (item.answer) textToRead += `答案：${item.answer}。`;
       if (item.errorReason) textToRead += `错题解析：${item.errorReason}。`;
       if (item.improveMethod)
-        textToRead += `本题型提高方法：${item.improveMethod}。`;
+        textToRead += `本考点提高方法：${item.improveMethod}。`;
       if (item.similarText) textToRead += `举一反三：${item.similarText}。`;
       if (item.correctIdea) textToRead += `解析：${item.correctIdea}。`;
       textToRead = textToRead.replace(/<[^>]*>/g, "");
@@ -19223,24 +21004,394 @@ export default {
       window.speechSynthesis.speak(utterance);
     },
 
+    // 按当前列表视图的显示顺序获取题目
+    voiceReadingList() {
+      if (this.listViewMode === "tree") return this.currentTreeMistaker;
+      if (this.listViewMode === "flat") return this.pagedMistaker;
+      const list = [];
+      (this.groupedMistaker || []).forEach((subjectGroup) => {
+        (subjectGroup.subClasses || []).forEach((subClassGroup) => {
+          (subClassGroup.errors || []).forEach((item) => list.push(item));
+        });
+      });
+      return list;
+    },
+
+    toggleVoiceReading(item) {
+      if (this.isVoiceReading) this.stopVoiceReading();
+      else this.startVoiceReading(item);
+    },
+
+    // 从当前题目开始，连播之后每道题的题目语音，
+    // 每道题先朗读“题号：xxx”再播放该题 questionAudios 里的录音（不再播试卷录音）
+    startVoiceReading(item) {
+      this.stopVoiceReading();
+      this.stopReading();
+      const list = this.voiceReadingList();
+      let start = list.findIndex(
+        (entry) => entry && item && entry.id === item.id
+      );
+      if (start < 0) start = 0;
+      const queue = [];
+      for (let i = start; i < list.length; i++) {
+        const entry = list[i];
+        if (!entry) continue;
+        const clips = (
+          Array.isArray(entry.questionAudios) ? entry.questionAudios : []
+        ).filter((clip) => clip && clip.data);
+        if (!clips.length) continue;
+        queue.push({
+          type: "tts",
+          text: `题号：${entry.id}`,
+          itemId: entry.id,
+        });
+        clips.forEach((clip) =>
+          queue.push({ type: "audio", data: clip.data, itemId: entry.id })
+        );
+      }
+      if (!queue.length) {
+        alert("从当前题目开始没有可播放的题目语音笔记！");
+        return;
+      }
+      // 点击即处于用户手势中，先解锁复用的 audio 元素
+      this.ensureVoiceAudio();
+      this.voiceQueue = queue;
+      this.voiceReadingIndex = 0;
+      this.isVoiceReading = true;
+      this.playNextVoiceClip();
+    },
+
+    // 整段连播复用同一个 audio 元素：iOS Safari 只允许在用户手势里
+    // 触发过的元素上继续自动播放，每段新建 new Audio() 很容易在 iOS 上被拦截
+    ensureVoiceAudio() {
+      if (!this.voiceAudioEl) {
+        const element = new Audio();
+        element.preload = "auto";
+        this.voiceAudioEl = element;
+      }
+      if (!this.voiceAudioUnlocked) {
+        this.voiceAudioUnlocked = true;
+        try {
+          this.voiceAudioEl.src = SILENT_AUDIO_DATA;
+          const promise = this.voiceAudioEl.play();
+          if (promise && typeof promise.catch === "function") {
+            promise.catch(() => {});
+          }
+        } catch (error) {
+          // 解锁失败时仍按原方式尝试播放
+        }
+      }
+      return this.voiceAudioEl;
+    },
+
+    clearVoiceTimers() {
+      if (this.voiceStartTimer) {
+        clearTimeout(this.voiceStartTimer);
+        this.voiceStartTimer = null;
+      }
+      if (this.voiceRetryTimer) {
+        clearTimeout(this.voiceRetryTimer);
+        this.voiceRetryTimer = null;
+      }
+      if (this.voiceTtsTimer) {
+        clearTimeout(this.voiceTtsTimer);
+        this.voiceTtsTimer = null;
+      }
+    },
+
+    releaseVoiceObjectUrl() {
+      if (this.voiceObjectUrl) {
+        try {
+          URL.revokeObjectURL(this.voiceObjectUrl);
+        } catch (error) {
+          // 忽略释放失败
+        }
+        this.voiceObjectUrl = "";
+      }
+    },
+
+    playNextVoiceClip() {
+      if (!this.isVoiceReading) return;
+      const segment = this.voiceQueue[this.voiceReadingIndex];
+      if (!segment) {
+        this.stopVoiceReading();
+        return;
+      }
+      this.clearVoiceTimers();
+      this.releaseVoiceObjectUrl();
+      // 段号令牌：迟到的回调不能推进已被停止/重开的连播
+      this.voiceToken = (this.voiceToken || 0) + 1;
+      const token = this.voiceToken;
+      const isCurrent = () => this.isVoiceReading && token === this.voiceToken;
+      // 朗读/播放哪道题，就把该题的题号行滚动到屏幕最上面
+      this.scrollVoiceItemToTop(segment.itemId);
+      const scheduleNext = () => {
+        if (!isCurrent()) return;
+        this.voiceReadingIndex += 1;
+        // 每段语音之间间隔 1 秒
+        this.voiceGapTimer = setTimeout(() => {
+          this.voiceGapTimer = null;
+          this.playNextVoiceClip();
+        }, 1000);
+      };
+      if (segment.type === "tts") {
+        this.speakVoiceAnnouncement(segment.text, scheduleNext, token);
+        return;
+      }
+      const audio = this.ensureVoiceAudio();
+      let advanced = false;
+      let started = false;
+      let retried = false;
+      const finish = () => {
+        if (advanced) return;
+        advanced = true;
+        if (!isCurrent()) return;
+        this.clearVoiceTimers();
+        this.releaseVoiceObjectUrl();
+        scheduleNext();
+      };
+      const play = () => {
+        if (!isCurrent()) return;
+        let promise;
+        try {
+          promise = audio.play();
+        } catch (error) {
+          finish();
+          return;
+        }
+        if (!promise || typeof promise.catch !== "function") return;
+        promise.catch(() => {
+          // iOS 偶发拦截首次播放，稍等后重试一次，仍失败才跳过
+          if (!retried && isCurrent()) {
+            retried = true;
+            this.voiceRetryTimer = setTimeout(play, 400);
+            return;
+          }
+          finish();
+        });
+      };
+      audio.onended = finish;
+      audio.onerror = () => {
+        if (!retried && isCurrent()) {
+          retried = true;
+          try {
+            audio.load();
+          } catch (error) {
+            // 忽略重载异常
+          }
+          this.voiceRetryTimer = setTimeout(play, 400);
+          return;
+        }
+        finish();
+      };
+      audio.onplaying = () => {
+        started = true;
+        if (this.voiceStartTimer) {
+          clearTimeout(this.voiceStartTimer);
+          this.voiceStartTimer = null;
+        }
+      };
+      const objectUrl = audioDataToObjectUrl(segment.data);
+      const src = objectUrl || segment.data;
+      if (objectUrl) this.voiceObjectUrl = objectUrl;
+      audio.src = src;
+      // 长时间没有真正开始播放说明这段被拦截，直接推进下一段
+      this.voiceStartTimer = setTimeout(() => {
+        this.voiceStartTimer = null;
+        if (!started) finish();
+      }, 8000);
+      play();
+    },
+
+    // 用 TTS 朗读题号等提示文字
+    speakVoiceAnnouncement(text, onDone, token) {
+      const speakToken = token || this.voiceToken;
+      if (
+        typeof window.speechSynthesis === "undefined" ||
+        typeof SpeechSynthesisUtterance === "undefined"
+      ) {
+        onDone();
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "zh-CN";
+      utterance.rate = 0.9;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (this.voiceTtsTimer) {
+          clearTimeout(this.voiceTtsTimer);
+          this.voiceTtsTimer = null;
+        }
+        if (!this.isVoiceReading || speakToken !== this.voiceToken) return;
+        if (this.voiceUtterance === utterance) {
+          this.voiceUtterance = null;
+          try {
+            // 超时兜底时停掉仍在朗读的语音，避免和后面的录音叠音
+            if (
+              window.speechSynthesis.speaking ||
+              window.speechSynthesis.pending
+            ) {
+              window.speechSynthesis.cancel();
+            }
+          } catch (error) {
+            // 忽略取消朗读异常
+          }
+        }
+        onDone();
+      };
+      utterance.onend = finish;
+      utterance.onerror = finish;
+      this.voiceUtterance = utterance;
+      window.speechSynthesis.speak(utterance);
+      // iOS Safari 有时不触发 onend，超时后继续，避免整条队列卡住
+      const expected = Math.min(
+        15000,
+        Math.max(4000, text.length * 400 + 2500)
+      );
+      this.voiceTtsTimer = setTimeout(finish, expected);
+    },
+
+    // 将当前朗读题目的题号行滚动到屏幕顶部（同一题只滚一次）
+    scrollVoiceItemToTop(itemId) {
+      if (itemId === this.voiceScrolledId) return;
+      this.voiceScrolledId = itemId;
+      const item = this.showMistaker.find(
+        (entry) => entry && entry.id === itemId
+      );
+      // 分组模式下若题目所在分组被折叠，先展开，保证题目可见
+      if (item && this.listViewMode === "group") {
+        const subject = item.subject || "未分类";
+        const subClass = item.subClass || "未分类";
+        if (this.isCollapsed("subject", subject)) {
+          this.toggleCollapse("subject", subject);
+        }
+        const subClassKey = `${subject}-${subClass}`;
+        if (this.isCollapsed("subClass", subClassKey)) {
+          this.toggleCollapse("subClass", subClassKey);
+        }
+      }
+      this.$nextTick(() => {
+        const itemEl = document.querySelector(
+          `.list-view .error-item[data-id="${itemId}"]`
+        );
+        // 题号行位于题目卡片最上方，整卡顶部对齐视口顶部即题号行置顶
+        const targetEl = itemEl?.querySelector(".error-header") || itemEl;
+        if (targetEl && typeof targetEl.scrollIntoView === "function") {
+          targetEl.scrollIntoView({ block: "start", behavior: "smooth" });
+        }
+      });
+    },
+
+    stopVoiceReading() {
+      this.isVoiceReading = false;
+      this.voiceReadingIndex = -1;
+      this.voiceQueue = [];
+      this.voiceScrolledId = null;
+      this.voiceToken = (this.voiceToken || 0) + 1;
+      if (this.voiceGapTimer) {
+        clearTimeout(this.voiceGapTimer);
+        this.voiceGapTimer = null;
+      }
+      this.clearVoiceTimers();
+      const utterance = this.voiceUtterance;
+      this.voiceUtterance = null;
+      if (utterance && typeof window.speechSynthesis !== "undefined") {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (error) {
+          // 忽略取消朗读异常
+        }
+      }
+      const audio = this.voiceAudioEl;
+      if (audio) {
+        audio.onended = null;
+        audio.onerror = null;
+        audio.onplaying = null;
+        try {
+          audio.pause();
+          audio.removeAttribute("src");
+          if (typeof audio.load === "function") audio.load();
+        } catch (error) {
+          // 忽略播放器清理异常
+        }
+      }
+      this.releaseVoiceObjectUrl();
+    },
+
     toggleFilter() {
       this.isFilterOpen = !this.isFilterOpen;
     },
 
-    toggleFilter1(x) {
-      let val = this.isAnswerOpen[x] === 1 ? 0 : 1;
-      this.$set(this.isAnswerOpen, x, val);
+    toggleFilter1(item) {
+      // 依据当前实际展开状态取反，避免首次点击因状态未初始化而无效
+      this.$set(
+        this.isAnswerOpen,
+        item.id,
+        this.isAnswerTextOpen(item) ? 0 : 1
+      );
+    },
+
+    hasRichContent(html) {
+      const text = String(html || "");
+      return !(
+        text.replace(/<[^>]*>/g, "").trim() === "" &&
+        !/(img|video|audio)/i.test(text)
+      );
+    },
+
+    isPaperTextOpen(id) {
+      return !!this.paperTextOpen[id];
+    },
+
+    togglePaperText(id) {
+      this.$set(this.paperTextOpen, id, !this.paperTextOpen[id]);
+    },
+
+    isPaperGroupOpen(key) {
+      return !!this.paperListOpen[key];
+    },
+
+    togglePaperGroup(key) {
+      this.$set(this.paperListOpen, key, !this.paperListOpen[key]);
+    },
+
+    isCardQuestionOpen(item) {
+      const state = this.cardQuestionOpen[item.id];
+      return state === undefined ? this.hasRichContent(item.question) : !!state;
+    },
+
+    toggleCardQuestion(item) {
+      this.$set(this.cardQuestionOpen, item.id, !this.isCardQuestionOpen(item));
+    },
+
+    isAnswerTextOpen(item) {
+      if (this.showAllAnswer) return true;
+      const state = this.isAnswerOpen[item.id];
+      if (state !== undefined) return state == 1;
+      // 题卡题目有内容时默认收起答案，否则保持原逻辑（有答案内容则展开）
+      if (this.hasRichContent(item.question)) return false;
+      return this.hasRichContent(item.answer);
+    },
+
+    isAnalysisOpen(item) {
+      const state = this.analysisOpen[item.id];
+      if (state !== undefined) return !!state;
+      // 开启“自动展开全部答案区域”时保持原逻辑
+      if (!this.showAllAnswer && this.hasRichContent(item.question))
+        return false;
+      return this.hasRichContent(item.correctIdea);
+    },
+
+    toggleAnalysis(item) {
+      this.$set(this.analysisOpen, item.id, !this.isAnalysisOpen(item));
     },
 
     updateError() {
       const users = this.splitUsers(this.form.user);
-      if (
-        users.length === 0 ||
-        !this.form.subject?.trim() ||
-        !this.form.subClass?.trim() ||
-        !this.form.questionType?.trim()
-      ) {
-        alert("用户、科目、考点、题型为必填项，用以分类题目！");
+      if (users.length === 0 || !this.form.subject?.trim()) {
+        alert("用户、科目为必填项，用以分类题目！");
         return;
       }
 
@@ -19256,11 +21407,29 @@ export default {
         delete formData.questionTypeSummary;
         delete formData.questionTypeImgUrls;
 
+        // 完整试卷：若本题引用其他错题的试卷，把修改写回持有者，
+        // 使所有共享该试卷的错题同步更新，本题保持引用
+        const oldHolder = this.resolveOriginalTextHolder(this.mistaker[index]);
+        const isRefItem = oldHolder && oldHolder.id !== this.editingId;
+        if (isRefItem) {
+          oldHolder.originalText = (formData.originalText || "").trim();
+          this.$set(
+            oldHolder,
+            "originalAudios",
+            (formData.originalAudios || []).slice()
+          );
+          formData.originalText = "";
+          formData.originalTextRef = oldHolder.id;
+          formData.originalAudios = [];
+        }
+
         this.mistaker.splice(index, 1, {
           ...formData,
           id: this.editingId,
           user: firstUser,
         });
+        this.dedupeOriginalText(this.mistaker[index]);
+        if (isRefItem) this.dedupeOriginalText(oldHolder);
         const otherUsers = this.getOtherUsers(this.form.user);
         if (otherUsers.length > 0) {
           const maxId =
@@ -19276,11 +21445,11 @@ export default {
               user: user.trim(),
             };
             this.mistaker.push(newError);
+            this.dedupeOriginalText(newError);
           });
         }
         this.tempUser = this.form.user.trim();
         this.tempSubject = this.form.subject.trim();
-        this.tempQuestiontype = this.form.questionType.trim();
         this.tempSubClass = this.form.subClass.trim();
         this.isEditing = false;
         alert(
@@ -19309,16 +21478,14 @@ export default {
       let tl = this.taskList.find(
         (item) =>
           item.subject === this.form.subject.trim() &&
-          item.subClass === this.form.subClass.trim() &&
-          item.questionType === this.form.questionType.trim()
+          item.subClass === this.form.subClass.trim()
       );
       if (tl) {
         if (!this.form.improveMethod?.trim()) {
           const index = this.taskList.findIndex(
             (item) =>
               item.subject === this.form.subject.trim() &&
-              item.subClass === this.form.subClass.trim() &&
-              item.questionType === this.form.questionType.trim()
+              item.subClass === this.form.subClass.trim()
           );
           if (index > -1) {
             this.taskList.splice(index, 1);
@@ -19329,13 +21496,11 @@ export default {
       } else if (
         this.form.subClass.trim() &&
         this.form.subject?.trim() &&
-        this.form.questionType?.trim() &&
         this.form.improveMethod?.trim()
       ) {
         const newA = {
           subject: this.form.subject?.trim(),
           subClass: this.form.subClass?.trim(),
-          questionType: this.form.questionType?.trim(),
           improveMethod: this.form.improveMethod?.trim(),
           completedToday: false,
           completionHistory1: [],
@@ -19418,30 +21583,319 @@ export default {
       this.showCSModal = false;
     },
 
-    async compressJsonImagesToWebp(jsonData, quality = 0.8) {
-      // 深拷贝原数据，避免修改原对象
-      const data = JSON.parse(JSON.stringify(jsonData));
+    imageCompressionSettings() {
+      const rawSide = Number(this.imageMaxSide);
+      const rawQuality = Number(this.imageWebpQuality);
+      return {
+        maxSide: Number.isFinite(rawSide)
+          ? Math.min(5000, Math.max(100, Math.round(rawSide)))
+          : 1800,
+        quality: Number.isFinite(rawQuality)
+          ? Math.min(1, Math.max(0.1, rawQuality))
+          : 0.8,
+      };
+    },
+    normalizeImageCompressionSettings() {
+      const settings = this.imageCompressionSettings();
+      this.imageMaxSide = settings.maxSide;
+      this.imageWebpQuality = settings.quality;
+      this.saveToForage();
+    },
+    parseImageCompressionSettings(settings) {
+      const parts = String(settings || "").split(":::");
+      // 第 9 段为增亮开关标记 b1/b0；旧格式该位置是图片质量（数字，含 0/1），
+      // 用正则区分，避免把旧数据误读成开关。
+      const brightenFlag = parts.length >= 9 ? parts[8] : "";
+      const hasBrightenFlag = /^b[01]$/.test(brightenFlag);
+      const legacyPaperSide = Number(parts[6]);
+      const legacyOtherSide = Number(parts[7]);
+      const rawSide =
+        parts.length >= 9 && !hasBrightenFlag && legacyPaperSide > 0
+          ? Math.max(legacyPaperSide, legacyOtherSide > 0 ? legacyOtherSide : 0)
+          : legacyPaperSide;
+      const rawQuality = Number(
+        parts[parts.length >= 9 && !hasBrightenFlag ? 8 : 7]
+      );
+      return {
+        maxSide:
+          Number.isFinite(rawSide) && rawSide > 0
+            ? Math.min(5000, Math.max(100, Math.round(rawSide)))
+            : 1800,
+        quality:
+          Number.isFinite(rawQuality) && rawQuality > 0
+            ? Math.min(1, Math.max(0.1, rawQuality))
+            : 0.8,
+        autoBrighten: hasBrightenFlag ? brightenFlag === "b1" : true,
+      };
+    },
 
-      // 匹配所有 base64 图片的正则
+    // 富文本图片统一先转 WebP，再以 base64 插入，仍沿用现有 JSON 存储方式。
+    imageFileToWebpDataUrl(file) {
+      const { quality, maxSide } = this.imageCompressionSettings();
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = async (event) => {
+          try {
+            const dataUrl = String(event.target.result || "");
+            resolve(await this.imageDataUrlToWebp(dataUrl, quality, maxSide));
+          } catch (error) {
+            reject(error);
+          }
+        };
+        reader.onerror = () =>
+          reject(reader.error || new Error("图片读取失败"));
+        reader.readAsDataURL(file);
+      });
+    },
+    async handleEditorImageUpload(file, insertFn) {
+      try {
+        const webpUrl = await this.imageFileToWebpDataUrl(file);
+        insertFn(webpUrl, file.name, webpUrl);
+      } catch (error) {
+        console.warn("图片读取或转换失败：", error);
+        alert("图片插入失败，请重试！");
+      }
+    },
+    handleEditorImagePaste(editor, event) {
+      const clipboard = event.clipboardData;
+      if (!clipboard) return true;
+      const files = Array.from(clipboard.files || []).filter((file) =>
+        /^image\//i.test(file.type)
+      );
+      const html = clipboard.getData("text/html") || "";
+      const hasEmbeddedImage =
+        /data:image\/(?!gif;base64|webp;base64)[a-z0-9.+-]+;base64,/i.test(
+          html
+        );
+      if (!files.length && !hasEmbeddedImage) return true;
+
+      event.preventDefault();
+      this.insertEditorPasteAsWebp(editor, files, html);
+      return false;
+    },
+    async insertEditorPasteAsWebp(editor, files, html) {
+      try {
+        editor.restoreSelection();
+        if (files.length) {
+          // 逐张转换、逐张插入，既保持粘贴顺序，也避免同时解码多张大图。
+          for (const file of files) {
+            const webpUrl = await this.imageFileToWebpDataUrl(file);
+            if (editor.isDestroyed) return;
+            editor.dangerouslyInsertHtml(`<img src="${webpUrl}" alt="" />`);
+          }
+        } else {
+          // 从网页或其他富文本复制时，图片可能只存在于 HTML 中而没有 File。
+          const { quality, maxSide } = this.imageCompressionSettings();
+          const result = await this.compressJsonImagesToWebp(
+            { html },
+            quality,
+            maxSide
+          );
+          if (editor.isDestroyed) return;
+          editor.dangerouslyInsertHtml(result.html);
+        }
+      } catch (error) {
+        console.warn("粘贴图片读取或转换失败：", error);
+        alert("图片粘贴失败，请重试！");
+      }
+    },
+
+    async canvasToWebpDataUrl(canvas, quality) {
+      // 优先使用浏览器原生编码；Safari 若回退成 PNG，则改用 WASM 编码器。
+      if (!this._useWasmWebpEncoder) {
+        try {
+          const nativeDataUrl = canvas.toDataURL("image/webp", quality);
+          if (/^data:image\/webp;base64,/i.test(nativeDataUrl)) {
+            return nativeDataUrl;
+          }
+        } catch (error) {
+          console.warn("浏览器原生 WebP 编码失败，改用 WASM：", error);
+        }
+        this._useWasmWebpEncoder = true;
+      }
+
+      const encode = (await import("@jsquash/webp/encode")).default;
+      const ctx = canvas.getContext("2d");
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const webpBuffer = await encode(imageData, {
+        quality: Math.round(quality * 100),
+      });
+      const webpBlob = new Blob([webpBuffer], { type: "image/webp" });
+      const webpDataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () =>
+          reject(reader.error || new Error("WebP 图片读取失败"));
+        reader.readAsDataURL(webpBlob);
+      });
+      if (!/^data:image\/webp;base64,/i.test(webpDataUrl)) {
+        throw new Error("当前浏览器未能生成 WebP 图片");
+      }
+      return webpDataUrl;
+    },
+
+    // 单张图片转 WebP；已有 WebP 仅在超过 maxSide 时缩小，避免重复压缩损失质量。
+    // maxSide: 长边上限，超过则等比缩小；传 0 表示不缩放
+    async imageDataUrlToWebp(dataUrl, quality = 0.7, maxSide = 800) {
+      if (
+        !/^data:image\/[a-z0-9.+-]+;base64,/i.test(dataUrl || "") ||
+        /^data:image\/gif;base64,/i.test(dataUrl || "")
+      )
+        return dataUrl;
+      try {
+        const res = await this.compressJsonImagesToWebp(
+          { url: dataUrl },
+          quality,
+          maxSide,
+          false,
+          true
+        );
+        return res.url || dataUrl;
+      } catch (error) {
+        console.warn("图片转换webp失败，保留原图：", error);
+        return dataUrl;
+      }
+    },
+
+    async compressJsonImagesToWebp(
+      jsonData,
+      quality = 0.7,
+      maxSide = 0,
+      strict = false,
+      resizeExistingWebp = false
+    ) {
+      // 直接在原数据上替换图片，避免整份数据 JSON 深拷贝导致内存占用翻倍
+      const data = jsonData;
+
+      // 匹配所有 base64 图片；GIF 始终保留，已有 WebP 默认不重复处理
       const base64ImageRegex =
-        /data:image\/(png|jpg|jpeg);base64,[A-Za-z0-9+/=]+/g;
+        /data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+/gi;
+      const isUnconvertedImage = (value) =>
+        /^data:image\/(?!gif;base64)[a-z0-9.+-]+;base64,/i.test(value) &&
+        (resizeExistingWebp || !/^data:image\/webp;base64,/i.test(value));
+      const resolveMaxSide = (key, obj) =>
+        typeof maxSide === "function" ? maxSide(key, obj) : maxSide;
+      const markAttachmentAsWebp = (obj) => {
+        obj.type = "image/webp";
+        if (typeof obj.name === "string" && obj.name) {
+          obj.name = obj.name.replace(/\.[^.]+$/, "") + ".webp";
+        }
+      };
+      const encodeCanvas = this.canvasToWebpDataUrl.bind(this);
+      const autoBrightenEnabled = this.imageAutoBrighten !== false;
+      // 暗图增亮：按整图直方图做逐通道白平衡 + 白点/黑点拉伸，解决拍照试卷
+      // 纸面发灰、偏黄的问题。p90 亮度落在 [140,205] 之外（已够亮或本就是
+      // 暗色系截图）时跳过；处理后的图 p90 会超出上限，重复转换天然幂等。
+      const brightenCanvasIfDark = (ctx, width, height) => {
+        const imageData = ctx.getImageData(0, 0, width, height);
+        const d = imageData.data;
+        const chHist = [
+          new Uint32Array(256),
+          new Uint32Array(256),
+          new Uint32Array(256),
+        ];
+        const lumHist = new Uint32Array(256);
+        for (let i = 0; i < d.length; i += 4) {
+          chHist[0][d[i]]++;
+          chHist[1][d[i + 1]]++;
+          chHist[2][d[i + 2]]++;
+          lumHist[
+            (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) | 0
+          ]++;
+        }
+        const total = width * height;
+        const percentile = (hist, q) => {
+          const target = total * q;
+          let acc = 0;
+          for (let v = 0; v < 256; v++) {
+            acc += hist[v];
+            if (acc >= target) return v;
+          }
+          return 255;
+        };
+        const lumP90 = percentile(lumHist, 0.9);
+        if (lumP90 < 140 || lumP90 > 205) return;
+        // 强度 0.75：纸面约 175→215，且不会把橙色/浅色批注洗成白色
+        const strength = 0.75;
+        const targetWhite = 245;
+        const black = [0, 1, 2].map((c) =>
+          Math.min(percentile(chHist[c], 0.05), 64)
+        );
+        const white = [0, 1, 2].map((c) => percentile(chHist[c], 0.9));
+        const gain = [0, 1, 2].map(
+          (c) => targetWhite / Math.max(1, white[c] - black[c])
+        );
+        for (let i = 0; i < d.length; i += 4) {
+          for (let c = 0; c < 3; c++) {
+            const inv = d[i + c];
+            const corrected = (inv - black[c]) * gain[c];
+            d[i + c] = Math.round(
+              inv * (1 - strength) +
+                Math.min(255, Math.max(0, corrected)) * strength
+            );
+          }
+        }
+        ctx.putImageData(imageData, 0, 0);
+      };
 
-      // 递归遍历 JSON 所有字段，替换图片............................
+      // 递归遍历 JSON 所有字段，替换图片
       async function traverseAndReplace(obj) {
         if (!obj || typeof obj !== "object") return obj;
+
+        // 思维导图附件只存裸 base64，需要借助同对象的 type 判断并补齐 data URL。
+        const attachmentType = String(obj.type || "");
+        if (
+          typeof obj.data === "string" &&
+          obj.data &&
+          /^image\//i.test(attachmentType) &&
+          !/^image\/gif(?:;|$)/i.test(attachmentType) &&
+          (resizeExistingWebp || !/^image\/webp(?:;|$)/i.test(attachmentType))
+        ) {
+          try {
+            const webpBase64 = await base64ToWebp(
+              `data:${attachmentType};base64,${obj.data}`,
+              quality,
+              resolveMaxSide("data", obj)
+            );
+            obj.data = webpBase64.slice(webpBase64.indexOf(",") + 1);
+            markAttachmentAsWebp(obj);
+          } catch (e) {
+            console.warn("图片附件压缩失败:", e);
+            if (strict) throw e;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
 
         for (const key in obj) {
           const value = obj[key];
 
           if (typeof value === "string") {
             const matches = value.match(base64ImageRegex) || [];
+            let newValue = value;
             for (const base64 of matches) {
+              if (!isUnconvertedImage(base64)) continue;
               try {
-                const webpBase64 = await base64ToWebp(base64, quality);
-                obj[key] = obj[key].replace(base64, webpBase64);
+                const webpBase64 = await base64ToWebp(
+                  base64,
+                  quality,
+                  resolveMaxSide(key, obj)
+                );
+                newValue = newValue.replace(base64, webpBase64);
               } catch (e) {
                 console.warn("图片压缩失败:", e);
+                if (strict) throw e;
               }
+              // 让出一帧，给浏览器回收大图/画布内存的机会，避免内存持续堆积
+              await new Promise((resolve) => setTimeout(resolve, 0));
+            }
+            obj[key] = newValue;
+            // 资料附件使用完整 data URL，转换后同步修正 MIME 和扩展名。
+            if (
+              newValue !== value &&
+              key === "base64" &&
+              /^image\//i.test(String(obj.type || ""))
+            ) {
+              markAttachmentAsWebp(obj);
             }
           } else if (typeof value === "object") {
             await traverseAndReplace(value);
@@ -19449,26 +21903,76 @@ export default {
         }
         return obj;
       }
-      function base64ToWebp(base64, quality) {
+      function base64ToWebp(base64, quality, maxSide) {
         return new Promise((resolve, reject) => {
           const img = new Image();
+          const isWebp = /^data:image\/webp;base64,/i.test(base64);
+          const release = () => {
+            if (canvas) {
+              canvas.width = 0;
+              canvas.height = 0;
+            }
+            img.src = "";
+          };
+          let canvas;
           img.crossOrigin = "anonymous";
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            canvas.width = img.width;
-            canvas.height = img.height;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0);
-            const webpBase64 = canvas.toDataURL("image/webp", quality);
-            resolve(webpBase64);
+          img.onload = async () => {
+            try {
+              let width = img.naturalWidth || img.width;
+              let height = img.naturalHeight || img.height;
+              const longestSide = Math.max(width, height);
+              if (isWebp && (!maxSide || longestSide <= maxSide)) {
+                release();
+                resolve(base64);
+                return;
+              }
+              // 长边超过上限时等比缩小，直接减少存储体积
+              if (maxSide && longestSide > maxSide) {
+                const scale = maxSide / longestSide;
+                width = Math.max(1, Math.round(width * scale));
+                height = Math.max(1, Math.round(height * scale));
+              }
+              canvas = document.createElement("canvas");
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, width, height);
+              // 仅处理非 WebP 源：已转码的图再次经过（如导出重处理）不重复增亮
+              if (autoBrightenEnabled && !isWebp) {
+                brightenCanvasIfDark(ctx, width, height);
+              }
+              const webpBase64 = await encodeCanvas(canvas, quality);
+              release();
+              resolve(webpBase64);
+            } catch (e) {
+              release();
+              reject(e);
+            }
           };
 
-          img.onerror = reject;
+          img.onerror = () => reject(new Error("图片解码失败"));
           img.src = base64;
         });
       }
 
       return await traverseAndReplace(data);
+    },
+
+    async normalizeJsonImagesForExport(exportData) {
+      // 转换会就地修正响应式数据，期间不触发自动保存，避免重复同步。
+      this._normalizingJsonImages = true;
+      try {
+        const { quality, maxSide } = this.imageCompressionSettings();
+        await this.compressJsonImagesToWebp(
+          exportData,
+          quality,
+          maxSide,
+          true,
+          true
+        );
+      } finally {
+        this._normalizingJsonImages = false;
+      }
     },
 
     updateQList() {
@@ -19480,8 +21984,7 @@ export default {
         const index = this.finalQuestionTypeSummary.findIndex(
           (i) =>
             i.subject === this.form.subject?.trim() &&
-            i.subClass === this.form.subClass?.trim() &&
-            i.questionType === this.form.questionType?.trim()
+            i.subClass === this.form.subClass?.trim()
         );
         if (index > -1) {
           this.finalQuestionTypeSummary.splice(index, 1);
@@ -19489,12 +21992,8 @@ export default {
         return;
       }
 
-      if (
-        !this.form.subject?.trim() ||
-        !this.form.subClass?.trim() ||
-        !this.form.questionType?.trim()
-      ) {
-        alert("用户名、科目、考点、题型为必填项，用以归纳汇总！");
+      if (!this.form.subject?.trim() || !this.form.subClass?.trim()) {
+        alert("用户名、科目、考点为必填项，用以归纳汇总！");
         return;
       }
       const userArray = this.form.user
@@ -19511,8 +22010,7 @@ export default {
         const isTItemInNewUsers = userArray.some(
           () =>
             this.form.subject?.trim() === this.tItem.subject &&
-            this.form.subClass?.trim() === this.tItem.subClass &&
-            this.form.questionType?.trim() === this.tItem.questionType
+            this.form.subClass?.trim() === this.tItem.subClass
         );
 
         if (!isTItemInNewUsers) {
@@ -19528,8 +22026,7 @@ export default {
         let qs = this.finalQuestionTypeSummary.find(
           (item) =>
             item.subject === this.form.subject.trim() &&
-            item.subClass === this.form.subClass.trim() &&
-            item.questionType === this.form.questionType.trim()
+            item.subClass === this.form.subClass.trim()
         );
 
         if (qs) {
@@ -19541,7 +22038,6 @@ export default {
             dIndex: Date.now(),
             subject: this.form.subject.trim(),
             subClass: this.form.subClass.trim(),
-            questionType: this.form.questionType.trim(),
             questionTypeSummary: this.form.questionTypeSummary?.trim() || "",
             questionTypeImgUrls: [...(this.form.questionTypeImgUrls || [])],
             importantLevel: 0,
@@ -19620,6 +22116,862 @@ export default {
     showSetting() {
       this.showSettingModal = true;
     },
+
+    createPaperQuestion() {
+      this.paperQuestionSeq += 1;
+      return {
+        uid: this.paperQuestionSeq,
+        subClass: "",
+        question: "",
+        answer: "",
+        correctIdea: "",
+        errorType: "",
+        reviewDate: "0,0",
+        importantLevel: 0,
+        sourcePapers: [],
+        audios: [],
+        lastCropPaperIndex: null,
+        sections: {
+          questionCard: false,
+          answerAnalysis: false,
+          analysis: false,
+          marks: false,
+        },
+      };
+    },
+
+    async openPaperAdd() {
+      this.closeCrop();
+      const draft = await this.loadPaperAddDraft();
+      if (draft) {
+        // 自动加载上次保存的草稿，继续编辑
+        this.paperAddForm = draft.form;
+        this.paperSeq = draft.seq || 0;
+        this.paperAddSaving = false;
+        this.switchView("paperAdd");
+        return;
+      }
+      this.paperSeq = 0;
+      this.paperAddForm = {
+        addDate: new Date().toLocaleDateString("sv-SE"),
+        originalImgUrls: [],
+        questions: [],
+      };
+      this.paperAddSaving = false;
+      this.switchView("paperAdd");
+    },
+
+    // 清理旧版本遗留在浏览器（localStorage / IndexedDB）中的草稿，避免与服务器草稿混淆
+    clearLegacyPaperAddDraft() {
+      try {
+        localStorage.removeItem("mistakebook-paper-add-draft");
+        indexedDB.deleteDatabase("mistakebook-drafts");
+      } catch (error) {
+        console.error("清理旧草稿失败：", error);
+      }
+    },
+
+    // 草稿在服务器上的路径：与 mistakebook.json 同目录，其它浏览器也可读取
+    paperAddDraftPath() {
+      if (!this.user) return "";
+      return "/files/!PDJ/user-" + this.user.username + "/paperAddDraft.json";
+    },
+
+    async loadPaperAddDraft() {
+      if (!this.user) return null;
+      // 读取阶段只读不写，草稿原样保留
+      try {
+        const res = await api.fetch(this.paperAddDraftPath());
+        let draft;
+        if (typeof res.content === "string") {
+          draft = JSON.parse(res.content || "{}");
+        } else if (typeof res.content === "object" && res.content !== null) {
+          draft = res.content;
+        } else {
+          return null;
+        }
+        if (!draft || !draft.form || !Array.isArray(draft.form.questions)) {
+          return null;
+        }
+        draft.form.originalImgUrls = (draft.form.originalImgUrls || []).map(
+          (paper) => ({
+            ...paper,
+            audios: Array.isArray(paper.audios) ? paper.audios : [],
+          })
+        );
+        draft.form.questions = draft.form.questions.map((question) => ({
+          ...question,
+          sections: {
+            questionCard: false,
+            answerAnalysis: false,
+            analysis: false,
+            marks: false,
+            ...(question.sections || {}),
+          },
+          sourcePapers: question.sourcePapers || [],
+          audios: Array.isArray(question.audios) ? question.audios : [],
+        }));
+        return draft;
+      } catch (error) {
+        // 文件不存在（404）或读取失败时，视为无草稿
+        console.warn("读取服务器草稿失败：", error);
+        return null;
+      }
+    },
+
+    async removePaperAddDraft() {
+      if (!this.user) return;
+      try {
+        await api.remove(this.paperAddDraftPath());
+      } catch (error) {
+        // 草稿不存在（404）等情况无需报错
+        console.warn("删除服务器草稿失败：", error);
+      }
+    },
+
+    async savePaperAddDraft() {
+      if (this.paperDraftSaving || this.paperImageUploading) return;
+      if (!this.user) {
+        this.notifyLoginExpired(true);
+        return;
+      }
+      alert(
+        "将当前内容暂存到服务器（与错题本同目录），其它浏览器可读取并继续编辑。暂存后将退出当前页面。暂存的草稿将在点击'全部保存'时自动清除。(tips: 可用手机拍照并上传试卷，并存为草稿，然后在电脑浏览器中进行更精准的编辑。)"
+      );
+      this.paperDraftSaving = true;
+      try {
+        // 先序列化，避免把响应式代理对象写入
+        const draft = JSON.parse(
+          JSON.stringify({ form: this.paperAddForm, seq: this.paperSeq })
+        );
+        const jsonStr = JSON.stringify(draft, null, 2);
+        await api.post(this.paperAddDraftPath(), jsonStr, true);
+        // 清理旧版本遗留在浏览器中的草稿，避免与服务器草稿混淆
+        this.clearLegacyPaperAddDraft();
+      } catch (error) {
+        console.error("保存草稿到服务器失败：", error);
+        alert("草稿保存失败：请检查网络连接后重试。");
+        this.paperDraftSaving = false;
+        return;
+      }
+      this.paperDraftSaving = false;
+      this.cancelPaperAdd();
+    },
+
+    cancelPaperAdd() {
+      this.closeCrop();
+      this.paperAddForm = {
+        addDate: "",
+        originalImgUrls: [],
+        questions: [],
+      };
+      this.switchView("home");
+    },
+
+    async previewPaperImages(e) {
+      if (this.paperImageUploading) return;
+      const files = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (!files.length) return;
+
+      const imageFiles = files.filter((file) => file.type.startsWith("image/"));
+      const invalidCount = files.length - imageFiles.length;
+      if (!imageFiles.length) {
+        alert("请选择图片文件！");
+        return;
+      }
+
+      // 已有用户/科目只有一个时，自动填入每张新试卷；否则沿用上一次的值
+      const defaultUser =
+        this.uniqueUsers.length === 1
+          ? this.uniqueUsers[0]
+          : this.tempUser || "";
+      const defaultSubject =
+        this.uniqueSubjects.length === 1
+          ? this.uniqueSubjects[0]
+          : this.tempSubject || "";
+      const failedFiles = [];
+
+      this.paperImageUploading = true;
+      this.paperUploadProgress = { current: 0, total: imageFiles.length };
+      try {
+        for (let i = 0; i < imageFiles.length; i++) {
+          const file = imageFiles[i];
+          this.paperUploadProgress.current = i + 1;
+          try {
+            const webpUrl = await this.imageFileToWebpDataUrl(file);
+            if (!/^data:image\/webp;base64,/i.test(webpUrl || "")) {
+              throw new Error("图片未能转换为 WebP");
+            }
+            this.paperSeq += 1;
+            this.paperAddForm.originalImgUrls.push({
+              id: this.paperSeq,
+              url: webpUrl,
+              user: defaultUser,
+              subject: defaultSubject,
+              audios: [],
+            });
+            await this.$nextTick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          } catch (error) {
+            console.warn("试卷图片转换失败:", file.name, error);
+            failedFiles.push(file.name);
+          }
+        }
+      } finally {
+        this.paperImageUploading = false;
+        this.paperUploadProgress = { current: 0, total: 0 };
+      }
+
+      const messages = [];
+      if (invalidCount) messages.push(`${invalidCount} 个非图片文件已跳过`);
+      if (failedFiles.length) {
+        messages.push(
+          `${failedFiles.length} 张图片转换失败：${failedFiles.join("、")}`
+        );
+      }
+      if (messages.length) alert(messages.join("；"));
+    },
+
+    deletePaperImage(paperId) {
+      const idx = this.paperAddForm.originalImgUrls.findIndex(
+        (p) => p.id === paperId
+      );
+      if (idx !== -1) {
+        this.paperAddForm.originalImgUrls.splice(idx, 1);
+      }
+    },
+
+    isPaperMetaMenuOpen(paper, field) {
+      const open = this.paperMetaOpen;
+      return !!open && open.paper === paper && open.field === field;
+    },
+
+    openPaperMetaMenu(paper, field) {
+      this.paperMetaOpen = { paper, field };
+    },
+
+    togglePaperMetaMenu(paper, field) {
+      this.paperMetaOpen = this.isPaperMetaMenuOpen(paper, field)
+        ? null
+        : { paper, field };
+    },
+
+    paperMetaOptions(paper, field) {
+      const source = field === "user" ? this.uniqueUsers : this.uniqueSubjects;
+      const keyword = String(paper[field] || "")
+        .trim()
+        .toLowerCase();
+      const list = keyword
+        ? source.filter((item) => item.toLowerCase().includes(keyword))
+        : source;
+      return list.slice(0, 60);
+    },
+
+    selectPaperMeta(paper, field, value) {
+      this.$set(paper, field, value);
+      this.paperMetaOpen = null;
+      if (document.activeElement && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
+    },
+
+    closePaperMetaMenu(event) {
+      const target = event.target;
+      if (target && target.closest && target.closest(".paper-meta-combo")) {
+        return;
+      }
+      this.paperMetaOpen = null;
+    },
+
+    addPaperQuestion() {
+      if (!this.paperAddForm.originalImgUrls.length) {
+        alert("请先添加试卷图片！");
+        return;
+      }
+      if (this.paperAutoAdd) {
+        this.startPaperAutoAdd();
+        return;
+      }
+      const question = this.createPaperQuestion();
+      this.paperAddForm.questions.push(question);
+      this.$nextTick(() => {
+        document
+          .getElementById(`paper-question-${question.uid}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    },
+    // 自动添加：先截取答案，再擦除得到题卡题目，完成后生成新题
+    startPaperAutoAdd() {
+      this.paperAutoFlow = true;
+      this.paperAutoQuestionNo = this.paperAddForm.questions.length + 1;
+      this.paperAutoAnswerUrl = "";
+      this.paperCropQuestionUid = null;
+      this.paperCropField = "";
+      const questions = this.paperAddForm.questions;
+      const total = this.paperAddForm.originalImgUrls.length;
+      let pageIndex = 0;
+      for (let i = questions.length - 1; i >= 0; i--) {
+        const idx = questions[i].lastCropPaperIndex;
+        if (Number.isInteger(idx) && idx >= 0 && idx < total) {
+          pageIndex = idx;
+          break;
+        }
+      }
+      this.selectPaperCropPage(pageIndex);
+    },
+    finishPaperAutoAdd(questionImgUrl) {
+      const question = this.createPaperQuestion();
+      const imageHtml = (url) =>
+        `<p><img src="${url}" alt="试卷截图" style="max-width:100%;height:auto;" /></p>`;
+      question.answer = imageHtml(this.paperAutoAnswerUrl);
+      question.question = imageHtml(questionImgUrl);
+      this.$set(question.sections, "questionCard", true);
+      this.$set(question.sections, "answerAnalysis", true);
+      const sourcePaper = this.paperAddForm.originalImgUrls[this.tempIndex];
+      if (sourcePaper) {
+        question.sourcePapers = [sourcePaper.id];
+        question.lastCropPaperIndex = this.tempIndex;
+      }
+      this.paperAddForm.questions.push(question);
+      this.$nextTick(() => {
+        document
+          .getElementById(`paper-question-${question.uid}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    },
+
+    deletePaperQuestion(index) {
+      const question = this.paperAddForm.questions[index];
+      if (!question) return;
+      // 已有编辑内容或已截取试卷的题，删除前确认，避免误删
+      const hasContent =
+        this.hasRichContent(question.question) ||
+        this.hasRichContent(question.answer) ||
+        this.hasRichContent(question.correctIdea) ||
+        (question.audios && question.audios.length > 0) ||
+        (question.sourcePapers && question.sourcePapers.length > 0);
+      if (
+        hasContent &&
+        !confirm(`确定删除第 ${index + 1} 道新题吗？已编辑的内容将丢失。`)
+      ) {
+        return;
+      }
+      this.paperAddForm.questions.splice(index, 1);
+    },
+
+    // 某道题引用的试卷：按当前展示顺序排列（来源试卷 id 稳定，删除其他试卷不影响）
+    paperQuestionPapers(question) {
+      const ids = (
+        question && question.sourcePapers ? question.sourcePapers : []
+      ).slice();
+      const byId = new Map(
+        this.paperAddForm.originalImgUrls.map((p, i) => [
+          p.id,
+          { paper: p, pos: i },
+        ])
+      );
+      return ids
+        .map((id) => byId.get(id))
+        .filter(Boolean)
+        .sort((a, b) => a.pos - b.pos)
+        .map((x) => x.paper);
+    },
+    // 某道题的用户：来源试卷的用户去重后用空格连接（多用户会拆分生成多道错题）
+    paperQuestionUser(question) {
+      const set = new Set();
+      this.paperQuestionPapers(question).forEach((p) => {
+        String(p.user || "")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((u) => set.add(u));
+      });
+      return [...set].join(" ");
+    },
+    // 某道题的科目：来源试卷的科目去重后用空格连接
+    paperQuestionSubject(question) {
+      const set = new Set();
+      this.paperQuestionPapers(question).forEach((p) => {
+        String(p.subject || "")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((s) => set.add(s));
+      });
+      return [...set].join(" ");
+    },
+    // 考点候选：按本题来源试卷的科目过滤；暂无科目时返回全部已有考点
+    paperSubClassCandidates(question) {
+      const currentSubject = this.paperQuestionSubject(question).trim();
+      const subClassesFromMistaker = currentSubject
+        ? this.mistaker
+            .filter((item) => item.subject?.trim() === currentSubject)
+            .map((item) => item.subClass?.trim())
+            .filter(Boolean)
+        : this.mistaker.map((item) => item.subClass?.trim()).filter(Boolean);
+      const subClassesFromSummary = currentSubject
+        ? this.finalQuestionTypeSummary
+            .filter((item) => item.subject?.trim() === currentSubject)
+            .map((item) => item.subClass?.trim())
+            .filter(Boolean)
+        : this.finalQuestionTypeSummary
+            .map((item) => item.subClass?.trim())
+            .filter(Boolean);
+      return [
+        ...new Set([...subClassesFromMistaker, ...subClassesFromSummary]),
+      ].sort((a, b) => a.localeCompare(b, "zh-CN", { numeric: true }));
+    },
+
+    paperExpectedIds(question, index) {
+      const maxId = this.mistaker.reduce(
+        (max, item) => Math.max(max, Number(item.id) || 0),
+        0
+      );
+      const userCount = Math.max(
+        this.splitUsers(this.paperQuestionUser(question)).length,
+        1
+      );
+      const firstId = maxId + index * userCount + 1;
+      return userCount > 1
+        ? `${firstId}-${firstId + userCount - 1}`
+        : String(firstId);
+    },
+
+    togglePaperQuestionSection(question, sectionName) {
+      this.$set(
+        question.sections,
+        sectionName,
+        !question.sections[sectionName]
+      );
+    },
+
+    createPaperEditor(el, { question, field }) {
+      const placeholders = {
+        question:
+          "请输入题目，或点击上方按钮从试卷截取。也可使用豆包等为题目图片去除手写，或进行文字识别。",
+        answer: "请输入答案，或点击上方按钮从试卷截取",
+        correctIdea: "请输入解析",
+      };
+      const html = question[field] || "";
+      el.__paperHtml = html;
+      el.__paperEditor = createEditor({
+        selector: el,
+        html,
+        mode: "simple",
+        config: {
+          placeholder: placeholders[field] || "请输入内容",
+          customPaste: this.handleEditorImagePaste,
+          MENU_CONF: {
+            uploadImage: {
+              fieldName: "your-fileName",
+              customUpload: this.handleEditorImageUpload,
+              base64LimitSize: 100 * 1024 * 1024, // 100M 以下插入 base64
+            },
+          },
+          onChange: (editor) => {
+            const value = editor.getHtml();
+            el.__paperHtml = value;
+            this.$set(question, field, value);
+          },
+        },
+      });
+    },
+
+    onPaperImageDblClick(e) {
+      const target = e.target;
+      if (!target || target.tagName !== "IMG" || !target.src) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.openImageViewer(target.src);
+    },
+
+    // wangeditor 空内容会输出 <p><br></p>，保存前归一化为空串
+    normalizePaperHtml(html) {
+      const value = (html || "").trim();
+      return /^<p>(<br\s*\/?>)?<\/p>$/i.test(value) ? "" : value;
+    },
+
+    paperErrorTypeCandidates(question) {
+      const defaultErrorTypes = [
+        "马虎",
+        "审题失误",
+        "陷阱",
+        "概念不清",
+        "知识遗忘",
+        "思路错误",
+        "易错",
+        "时间不足",
+        "存疑",
+      ];
+      const subject = this.paperQuestionSubject(question).trim();
+      const subClass = question.subClass?.trim();
+      if (!subject || !subClass) return defaultErrorTypes;
+      const filteredErrorTypes = [];
+      this.mistaker.forEach((item) => {
+        if (
+          item.subject?.trim() === subject &&
+          item.subClass?.trim() === subClass &&
+          item.errorType?.trim()
+        ) {
+          filteredErrorTypes.push(
+            ...item.errorType.trim().split(/\s+/).filter(Boolean)
+          );
+        }
+      });
+      return [...new Set([...defaultErrorTypes, ...filteredErrorTypes])].sort(
+        (a, b) => a.localeCompare(b, "zh-CN", { numeric: true })
+      );
+    },
+
+    appendPaperErrorType(question, value) {
+      const values = (question.errorType || "").split(/\s+/).filter(Boolean);
+      this.$set(
+        question,
+        "errorType",
+        [...new Set([...values, value])].join(" ")
+      );
+    },
+
+    changePaperLevel(question, direction) {
+      if (direction === 0 && question.importantLevel > 0) {
+        question.importantLevel -= 1;
+      } else if (direction === 1 && question.importantLevel < 8) {
+        question.importantLevel += 1;
+      }
+    },
+
+    openPaperQuestionCrop(question, field) {
+      if (!this.paperAddForm.originalImgUrls.length) {
+        alert("请先添加试卷图片！");
+        return;
+      }
+      this.paperCropQuestionUid = question.uid;
+      this.paperCropField = field;
+      this.selectPaperCropPage(this.getDefaultCropIndex(question));
+    },
+
+    // 计算打开裁剪时默认选中的试卷下标：
+    // 优先用本题上次截取的试卷；本题无记录则向前继承最近一道有记录的题；都没有用第一张
+    getDefaultCropIndex(question) {
+      const total = this.paperAddForm.originalImgUrls.length;
+      if (!total) return 0;
+      const valid = (idx) => Number.isInteger(idx) && idx >= 0 && idx < total;
+      if (valid(question.lastCropPaperIndex)) {
+        return question.lastCropPaperIndex;
+      }
+      const list = this.paperAddForm.questions;
+      const pos = list.indexOf(question);
+      for (let i = pos - 1; i >= 0; i--) {
+        if (valid(list[i].lastCropPaperIndex)) {
+          return list[i].lastCropPaperIndex;
+        }
+      }
+      return 0;
+    },
+
+    selectPaperCropPage(index) {
+      const pageIndex = Number(index);
+      const paper = this.paperAddForm.originalImgUrls[pageIndex];
+      if (!paper) return;
+      this.destroyCropper();
+      this.cropMode = "crop";
+      this.fromPic = 10;
+      this.cropAsNewImage = true;
+      this.tempIndex = pageIndex;
+      // 先 blur 当前活跃元素，避免移动端输入法残留并在 modal 打开后再次弹出
+      if (document.activeElement && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
+      this.imgSrc = paper.url;
+      this.$nextTick(() => {
+        this.initCropper();
+      });
+    },
+
+    insertPaperCroppedImage(dataUrl) {
+      const question = this.paperAddForm.questions.find(
+        (item) => item.uid === this.paperCropQuestionUid
+      );
+      if (!question || !this.paperCropField) return;
+      // 记录本张截图来自哪张试卷（用试卷的稳定 id，避免删除其他试卷后索引错位）
+      const sourcePaper = this.paperAddForm.originalImgUrls[this.tempIndex];
+      if (sourcePaper) {
+        const sources = Array.isArray(question.sourcePapers)
+          ? question.sourcePapers.slice()
+          : [];
+        if (!sources.includes(sourcePaper.id)) {
+          sources.push(sourcePaper.id);
+          this.$set(question, "sourcePapers", sources);
+        }
+        // 记住本题最后截取的试卷下标，下次打开裁剪时默认回到这张
+        this.$set(question, "lastCropPaperIndex", this.tempIndex);
+      }
+      const imageHtml = `<p><img src="${dataUrl}" alt="试卷截图" style="max-width:100%;height:auto;" /></p>`;
+      // 去掉末尾空段落（编辑器空内容会残留 <p><br></p>），避免图片上方多出空行
+      const existing = String(question[this.paperCropField] || "").replace(
+        /(?:<p[^>]*>\s*(?:<br\s*\/?>)?\s*<\/p>)+$/gi,
+        ""
+      );
+      this.$set(question, this.paperCropField, existing + imageHtml);
+      const sectionMap = { question: "questionCard", answer: "answerAnalysis" };
+      const sectionName = sectionMap[this.paperCropField];
+      if (sectionName) {
+        question.sections[sectionName] = true;
+      }
+    },
+
+    // 纯文字题（无截图来源）且上传试卷用户/科目不统一时，提示用户选择一张试卷
+    // 作为该题的完整试卷；选中后写入 question.sourcePapers，取消则返回 false
+    selectPaperForQuestion(question, papers, qIndex) {
+      if (!papers || !papers.length) return false;
+      const no = qIndex >= 0 ? qIndex + 1 : "?";
+      const options = papers
+        .map((p, i) => `${i + 1}. ${p.user} / ${p.subject}`)
+        .join("\n");
+      const input = window.prompt(
+        `题号${no}的题目无法通过截图判断来源试卷，且上传的试卷用户/科目不统一。\n` +
+          `请选择作为其“完整试卷”的试卷序号（多张用空格分隔）：\n\n${options}\n\n` +
+          `（取消则该题不保存完整试卷）`
+      );
+      if (input == null) return false;
+      const ids = [];
+      input
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((s) => {
+          const n = parseInt(s, 10);
+          if (!isNaN(n) && n >= 1 && n <= papers.length) {
+            const id = papers[n - 1].id;
+            if (!ids.includes(id)) ids.push(id);
+          }
+        });
+      if (ids.length) {
+        this.$set(question, "sourcePapers", ids);
+        return true;
+      }
+      return false;
+    },
+
+    savePaperQuestions() {
+      if (this.paperAddSaving || this.paperImageUploading) return;
+      const activeEl = document.activeElement;
+      if (activeEl?.closest?.(".paper-wangeditor")) {
+        activeEl.blur();
+      }
+      // 每张试卷都必须填写用户与科目（每题的用户/科目由其来源试卷决定）
+      for (let i = 0; i < this.paperAddForm.originalImgUrls.length; i++) {
+        const p = this.paperAddForm.originalImgUrls[i];
+        if (!p.user?.trim() || !p.subject?.trim()) {
+          alert(`第 ${i + 1} 张试卷的用户、科目为必填项，用以分类题目！`);
+          return;
+        }
+      }
+      if (!this.paperAddForm.originalImgUrls.length) {
+        alert("请先添加试卷图片！");
+        return;
+      }
+      if (!this.paperAddForm.questions.length) {
+        alert("请先点击“添加新题”添加至少一道题目！");
+        return;
+      }
+
+      // 过滤掉题卡题目、答案、解析全为空的题目
+      const questionsWithContent = this.paperAddForm.questions.filter(
+        (question) =>
+          this.hasRichContent(question.question) ||
+          this.hasRichContent(question.answer) ||
+          this.hasRichContent(question.correctIdea) ||
+          (question.audios && question.audios.length > 0)
+      );
+      if (questionsWithContent.length < this.paperAddForm.questions.length) {
+        const ignoreEmpty = confirm(
+          "某些题的题卡题目、答案、解析都为空，是否忽略保存这些题目。"
+        );
+        if (!ignoreEmpty) return;
+        if (!questionsWithContent.length) {
+          alert("没有可保存的题目，请继续编辑。");
+          return;
+        }
+      }
+
+      const allPapers = this.paperAddForm.originalImgUrls;
+      // 是否所有上传试卷都是同一个用户、同一个科目
+      const uniformUser = allPapers.length ? allPapers[0].user.trim() : "";
+      const uniformSubject = allPapers.length
+        ? allPapers[0].subject.trim()
+        : "";
+      const papersUniform =
+        allPapers.length > 0 &&
+        !!uniformUser &&
+        !!uniformSubject &&
+        allPapers.every(
+          (p) =>
+            p.user.trim() === uniformUser && p.subject.trim() === uniformSubject
+        );
+
+      this.paperAddSaving = true;
+      // 全部保存时清除草稿，避免下次进入时重新加载旧内容
+      this.removePaperAddDraft();
+      this.clearLegacyPaperAddDraft();
+      try {
+        // 试卷 id -> 全局序号（用于 originalText 中的 alt 标注）
+        const paperPos = new Map(allPapers.map((p, i) => [p.id, i + 1]));
+        const buildOriginalText = (papers) =>
+          papers
+            .map(
+              (p) =>
+                `<p><img src="${p.url}" alt="试卷第 ${paperPos.get(
+                  p.id
+                )} 张" style="max-width:100%;height:auto;" /></p>`
+            )
+            .join("");
+
+        let nextId =
+          this.mistaker.reduce(
+            (max, item) => Math.max(max, Number(item.id) || 0),
+            0
+          ) + 1;
+        const newItems = [];
+        // 记录已被题目引用的试卷 id；未被引用的试卷需单独保存，以便在试卷列表显示
+        const referencedPaperIds = new Set();
+
+        questionsWithContent.forEach((question) => {
+          let papers = this.paperQuestionPapers(question);
+          if (papers.length === 0 && !papersUniform) {
+            // 纯文字题且试卷不统一：提示用户选择一张试卷作为其完整试卷
+            const qIndex = this.paperAddForm.questions.indexOf(question);
+            this.selectPaperForQuestion(question, allPapers, qIndex);
+            papers = this.paperQuestionPapers(question);
+          }
+          let userStr, subjectStr;
+          if (papers.length > 0) {
+            // 有截图：完整试卷与用户/科目来自截图来源试卷
+            userStr = this.paperQuestionUser(question);
+            subjectStr = this.paperQuestionSubject(question).trim();
+          } else if (papersUniform) {
+            // 纯文字题（无截图）：所有试卷用户/科目统一时，把全部试卷作为其完整试卷
+            papers = allPapers;
+            userStr = uniformUser;
+            subjectStr = uniformSubject;
+          } else {
+            // 纯文字题且试卷不统一、用户未选择试卷：当作没有完整试卷保存
+            papers = [];
+            userStr = "";
+            subjectStr = "";
+          }
+          papers.forEach((p) => referencedPaperIds.add(p.id));
+          const originalText = buildOriginalText(papers);
+          // 完整试卷的音频：来源试卷的音频依次合并；题卡题目的音频单独保存
+          const paperAudios = papers
+            .reduce((acc, p) => acc.concat(p.audios || []), [])
+            .map((clip) => ({ ...clip }));
+          const questionAudios = (question.audios || []).map((clip) => ({
+            ...clip,
+          }));
+          // 无用户时仍保存一条（无完整试卷的纯文字题），user 留空
+          const users = this.splitUsers(userStr);
+          const userList = users.length ? users : [""];
+          userList.forEach((user) => {
+            newItems.push({
+              id: nextId++,
+              addDate: this.paperAddForm.addDate,
+              user: user.trim(),
+              subject: subjectStr,
+              subClass: question.subClass?.trim() || "",
+              trap: "",
+              trapDetail: "",
+              originalText,
+              originalImgUrls: [],
+              originalAudios: paperAudios.map((clip) => ({ ...clip })),
+              question: this.normalizePaperHtml(question.question),
+              answer: this.normalizePaperHtml(question.answer),
+              questionAudios: questionAudios.map((clip) => ({ ...clip })),
+              reviewDate: question.reviewDate || "0,0",
+              reviewResult: [],
+              reviewResult1: [],
+              errorType: question.errorType?.trim() || "",
+              errorReason: "",
+              errorReasonImgUrls: [],
+              correctIdea: this.normalizePaperHtml(question.correctIdea),
+              improveMethod: "",
+              similarText: "",
+              similarImgUrls: [],
+              importantLevel: question.importantLevel || 0,
+            });
+          });
+        });
+
+        // 未被任何题目引用的试卷，单独保存一条记录，使其出现在试卷列表中
+        const standalonePapers = allPapers.filter(
+          (p) => !referencedPaperIds.has(p.id)
+        );
+        standalonePapers.forEach((p) => {
+          newItems.push({
+            id: nextId++,
+            addDate: this.paperAddForm.addDate,
+            user: p.user.trim(),
+            subject: p.subject.trim(),
+            subClass: "",
+            trap: "",
+            trapDetail: "",
+            // 标记为“仅试卷”记录：只在试卷列表显示，不出现在错题列表
+            standalonePaper: true,
+            originalText: buildOriginalText([p]),
+            originalImgUrls: [],
+            originalAudios: (p.audios || []).map((clip) => ({ ...clip })),
+            question: "",
+            answer: "",
+            questionAudios: [],
+            reviewDate: "0,0",
+            reviewResult: [],
+            reviewResult1: [],
+            errorType: "",
+            errorReason: "",
+            errorReasonImgUrls: [],
+            correctIdea: "",
+            improveMethod: "",
+            similarText: "",
+            similarImgUrls: [],
+            importantLevel: 0,
+          });
+        });
+
+        if (!newItems.length) {
+          alert("没有可保存的内容，请检查输入。");
+          this.paperAddSaving = false;
+          return;
+        }
+
+        const standaloneCount = standalonePapers.length;
+        const questionItemCount = newItems.length - standaloneCount;
+
+        this.mistaker.push(...newItems);
+        newItems.forEach((item) => this.dedupeOriginalText(item));
+        // 记住第一张试卷的用户/科目，作为下次上传新试卷的默认值
+        const firstPaper = this.paperAddForm.originalImgUrls[0];
+        this.tempUser = firstPaper?.user?.trim() || "";
+        this.tempSubject = firstPaper?.subject?.trim() || "";
+        this.paperAddForm = {
+          addDate: "",
+          originalImgUrls: [],
+          questions: [],
+        };
+        this.switchView("home");
+        alert(
+          `成功保存 ${questionItemCount} 道题目！` +
+            (standaloneCount
+              ? `\n另有 ${standaloneCount} 张未关联题目的试卷已保存，可在“试卷列表”中查看。`
+              : "")
+        );
+      } catch (error) {
+        console.error("从试卷保存题目失败：", error);
+        alert("保存失败，请检查输入内容后重试！");
+      } finally {
+        this.paperAddSaving = false;
+      }
+    },
+
     previewImg(type, e) {
       const files = e.target.files;
       if (!files || files.length === 0) return;
@@ -19629,19 +22981,29 @@ export default {
           alert("请选择图片文件！");
           return;
         }
+        let targetList = null;
+        if (type === "original") targetList = this.form.originalImgUrls;
+        else if (type === "similar") targetList = this.form.similarImgUrls;
+        else if (type === "questionType")
+          targetList = this.form.questionTypeImgUrls;
+        else if (type === "errorReason")
+          targetList = this.form.errorReasonImgUrls;
+        else if (type === "subject") targetList = this.form.subjectImgUrls;
+        if (!targetList) return;
 
         const reader = new FileReader();
-        reader.onload = (ev) => {
-          if (type === "original") {
-            this.form.originalImgUrls.push(ev.target.result);
-          } else if (type === "similar") {
-            this.form.similarImgUrls.push(ev.target.result);
-          } else if (type === "questionType") {
-            this.form.questionTypeImgUrls.push(ev.target.result);
-          } else if (type === "errorReason") {
-            this.form.errorReasonImgUrls.push(ev.target.result);
-          } else if (type === "subject") {
-            this.form.subjectImgUrls.push(ev.target.result);
+        reader.onload = async (ev) => {
+          targetList.push(ev.target.result);
+          const index = targetList.length - 1;
+          // 所有图片统一使用设置中的尺寸与质量参数。
+          const { quality, maxSide } = this.imageCompressionSettings();
+          const webpUrl = await this.imageDataUrlToWebp(
+            ev.target.result,
+            quality,
+            maxSide
+          );
+          if (webpUrl && webpUrl !== targetList[index]) {
+            targetList.splice(index, 1, webpUrl);
           }
         };
         reader.readAsDataURL(file);
@@ -19863,13 +23225,14 @@ export default {
         subClass: this.tempSubClass,
         originalText: "",
         originalImgUrls: [],
+        originalAudios: [],
         question: "",
         answer: "",
+        questionAudios: [],
         questionTypeImgUrls: [],
         errorReasonImgUrls: [],
         errorType: "",
         errorReason: "",
-        questionType: this.tempQuestiontype,
         questionTypeSummary: "",
         trap: "",
         trapDetail: "",
@@ -19897,17 +23260,28 @@ export default {
     },
 
     closeCrop() {
+      this.stopAngleStep();
+      this.destroyCropper();
+      this.cropMode = "crop";
+      this.eraserFromCrop = false;
+      this._editorImageTarget = null;
+      this._ersStrokes = [];
+      this._ersCur = null;
+      this._ersBase = null;
+      this._ersSrcUrl = "";
+      this.eraserStrokeCount = 0;
+      this.eraserMoveMode = false;
+      this.paperAutoFlow = false;
+      this.paperAutoQuestionNo = 1;
+      this.paperAutoAnswerUrl = "";
       this.imgSrc = "";
+      this.paperCropQuestionUid = null;
+      this.paperCropField = "";
     },
     saveError() {
       const users = this.splitUsers(this.form.user);
-      if (
-        users.length === 0 ||
-        !this.form.subject?.trim() ||
-        !this.form.subClass?.trim() ||
-        !this.form.questionType?.trim()
-      ) {
-        alert("用户、科目、考点、题型为必填项，用以分类题目！");
+      if (users.length === 0 || !this.form.subject?.trim()) {
+        alert("用户、科目为必填项，用以分类题目！");
         return;
       }
 
@@ -19917,7 +23291,7 @@ export default {
         this.form.question?.replace(/<[^>]*>/g, "").trim() === "" &&
         !/(img|video|audio)/i.test(this.form.question || "")
       ) {
-        alert("'原始错题'或'题卡题目'须至少填写一项。");
+        alert("'完整试卷'或'题卡题目'须至少填写一项。");
         return;
       }
 
@@ -19955,13 +23329,18 @@ export default {
             user: user.trim(),
             subject: this.form.subject.trim(),
             subClass: this.form.subClass.trim(),
-            questionType: this.form.questionType.trim(),
             trap: this.form.trap?.trim() || "",
             trapDetail: this.form.trapDetail?.trim() || "",
             originalText: this.form.originalText.trim(),
             originalImgUrls: [...this.form.originalImgUrls],
+            originalAudios: (this.form.originalAudios || []).map((clip) => ({
+              ...clip,
+            })),
             question: this.form.question.trim(),
             answer: this.form.answer.trim(),
+            questionAudios: (this.form.questionAudios || []).map((clip) => ({
+              ...clip,
+            })),
             reviewDate: this.form.reviewDate,
             reviewResult: [],
             reviewResult1: [],
@@ -19975,11 +23354,11 @@ export default {
             importantLevel: this.form.importantLevel,
           };
           this.mistaker.push(newError);
+          this.dedupeOriginalText(newError);
         });
 
         this.tempUser = this.form.user.trim();
         this.tempSubject = this.form.subject.trim();
-        this.tempQuestiontype = this.form.questionType.trim();
         this.tempSubClass = this.form.subClass.trim();
 
         this.switchView("home");
@@ -20050,25 +23429,24 @@ export default {
         user: item.user,
         subject: item.subject,
         subClass: item.subClass,
-        originalText: item.originalText,
+        originalText: this.getOriginalText(item),
         originalImgUrls: [...item.originalImgUrls],
+        originalAudios: this.getOriginalAudios(item).slice(),
         question: item.question,
         answer: item.answer,
+        questionAudios: (item.questionAudios || []).slice(),
         errorType: item.errorType,
-        questionType: item.questionType || "",
         questionTypeSummary:
           this.finalQuestionTypeSummary.find(
             (i) =>
               i.subject === item.subject?.trim() &&
-              i.subClass === item.subClass?.trim() &&
-              i.questionType === item.questionType?.trim()
+              i.subClass === item.subClass?.trim()
           )?.questionTypeSummary || "",
         questionTypeImgUrls:
           this.finalQuestionTypeSummary.find(
             (i) =>
               i.subject === item.subject?.trim() &&
-              i.subClass === item.subClass?.trim() &&
-              i.questionType === item.questionType?.trim()
+              i.subClass === item.subClass?.trim()
           )?.questionTypeImgUrls || [],
         trap: item.trap || "",
         trapDetail: item.trapDetail || "",
@@ -20097,6 +23475,22 @@ export default {
       try {
         const index = this.mistaker.findIndex((item) => item.id === id);
         if (index !== -1) {
+          const deleted = this.mistaker[index];
+          const refs = this.mistaker.filter((i) => i.originalTextRef === id);
+          if (refs.length > 0) {
+            // 被删错题是完整试卷的内容持有者，把内容转移给第一个引用者，
+            // 其余引用者改指向它，保证共享试卷的错题内容不丢失
+            refs[0].originalText = deleted.originalText || "";
+            this.$set(
+              refs[0],
+              "originalAudios",
+              (deleted.originalAudios || []).slice()
+            );
+            this.$delete(refs[0], "originalTextRef");
+            for (let k = 1; k < refs.length; k++) {
+              refs[k].originalTextRef = refs[0].id;
+            }
+          }
           this.mistaker.splice(index, 1);
         }
         const filterIndex = this.filteredMistaker.findIndex(
@@ -20116,11 +23510,55 @@ export default {
     handleFilter() {
       this.filteredMistaker = [];
       this.filterErrors();
+      // 筛选条件变化后回到第一页
+      this.listPage = 1;
+    },
+
+    openPrintOptionsModal() {
+      if (this.currentTreeMistaker.length === 0) {
+        alert("当前列表为空，无法打印。");
+        return;
+      }
+      this.showPrintOptionsModal = true;
+    },
+
+    confirmPrintOptions() {
+      const options = this.printOptions;
+      if (
+        !options.originalText &&
+        !options.question &&
+        !options.answer &&
+        !options.correctIdea
+      ) {
+        alert("请至少选择一项要打印的项目！");
+        return;
+      }
+      this.showPrintOptionsModal = false;
+      this.printCurrentTreeList();
     },
 
     printCurrentTreeList() {
       if (this.currentTreeMistaker.length === 0) {
         alert("当前列表为空，无法打印。");
+        return;
+      }
+      const options = this.printOptions;
+      // 只保留所选项中有内容的题目
+      const printableItems = this.currentTreeMistaker.filter((item) => {
+        const originalText = this.getOriginalText(item);
+        const hasOriginalText = !(
+          originalText.replace(/<[^>]*>/g, "").trim() === "" &&
+          !/(img)/i.test(originalText)
+        );
+        return (
+          (options.originalText && hasOriginalText) ||
+          (options.question && this.hasRichContent(item.question)) ||
+          (options.answer && this.hasRichContent(item.answer)) ||
+          (options.correctIdea && this.hasRichContent(item.correctIdea))
+        );
+      });
+      if (printableItems.length === 0) {
+        alert("所选项目在各道题中均无内容，无需打印。");
         return;
       }
 
@@ -20144,10 +23582,15 @@ export default {
       </style>
     </head>
     <body>
-      <h1>${this.currentTreeTitle} (共 ${this.currentTreeMistaker.length} 题)</h1>
+      <h1>${this.currentTreeTitle} (共 ${printableItems.length} 题)</h1>
   `;
 
-      this.currentTreeMistaker.forEach((item, index) => {
+      printableItems.forEach((item, index) => {
+        const originalText = this.getOriginalText(item);
+        const hasOriginalText = !(
+          originalText.replace(/<[^>]*>/g, "").trim() === "" &&
+          !/(img)/i.test(originalText)
+        );
         printContent += `
       <div class="question">
         <div class="meta">
@@ -20157,25 +23600,38 @@ export default {
           <span>科目: ${item.subject}</span>
           <span>日期: ${this.formatDateWithWeek(item.addDate)}</span>
         </div>
-        <div class="q-title">题目 ${index + 1}：</div>
-        <div v-if="!(item.originalText?.replace(/<[^>]*>/g, '').trim() === '' && !/(img)/i.test(item.originalText || ''))" class="question-content">
-          <strong>原始错题：</strong>
-          <div>
-            ${item.originalText}
-          </div>
-        </div>
-        <div v-if="!(item.question?.replace(/<[^>]*>/g, '').trim() === '' && !/(img)/i.test(item.question || ''))" class="question-content">
+        ${
+          options.originalText && hasOriginalText
+            ? `<div class="question-content">
+          <strong>完整试卷：</strong>
+          <div>${originalText}</div>
+        </div>`
+            : ""
+        }
+        ${
+          options.question && this.hasRichContent(item.question)
+            ? `<div class="question-content">
           <strong>题卡题目：</strong>
           <div>${item.question}</div>
-        </div>
-        <div v-if="!(item.answer?.replace(/<[^>]*>/g, '').trim() === '' && !/(img)/i.test(item.answer || ''))" class="question-content">
+        </div>`
+            : ""
+        }
+        ${
+          options.answer && this.hasRichContent(item.answer)
+            ? `<div class="question-content">
           <strong>答案：</strong>
           <div>${item.answer}</div>
-        </div>
-        <div v-if="!(item.correctIdea?.replace(/<[^>]*>/g, '').trim() === '' && !/(img)/i.test(item.correctIdea || ''))" class="question-content">
+        </div>`
+            : ""
+        }
+        ${
+          options.correctIdea && this.hasRichContent(item.correctIdea)
+            ? `<div class="question-content">
           <strong>解析：</strong>
           <div>${item.correctIdea}</div>
-        </div>
+        </div>`
+            : ""
+        }
       </div>
     `;
       });
@@ -20216,7 +23672,12 @@ export default {
         this.editingQuestionContent = iTem?.question || "";
       } else if (x == 31 || x == 32 || x == 33) {
         this.editingQuestionContent = index || "";
-      } else this.editingQuestionContent = iTem?.originalText || "";
+      } else {
+        // 完整试卷：解析到实际保存内容的错题，编辑会同步到所有共享该试卷的错题
+        const holder = iTem ? this.resolveOriginalTextHolder(iTem) : iTem;
+        this.editingOriginalTextId = holder?.id ?? null;
+        this.editingQuestionContent = holder?.originalText || "";
+      }
       this.showQuestionEditor = true;
       this.$nextTick(() => {
         if (this.editorQuestion) {
@@ -20278,9 +23739,14 @@ export default {
         this.showItem.correctIdea = this.editingQuestionContent;
       else if (this.editAnswer == 54)
         this.showItem.question = this.editingQuestionContent;
-      else if (this.editAnswer == 55)
-        this.showItem.originalText = this.editingQuestionContent;
-      else if (this.currentEditingTestIndex !== -1) {
+      else if (this.editAnswer == 55) {
+        const holder =
+          this.mistaker.find((i) => i.id === this.editingOriginalTextId) ||
+          this.showItem;
+        holder.originalText = this.editingQuestionContent;
+        this.$delete(holder, "originalTextRef");
+        this.dedupeOriginalText(holder);
+      } else if (this.currentEditingTestIndex !== -1) {
         let originalQuestion = null;
         if (this.editAnswer < 10)
           originalQuestion = this.mistaker.find(
@@ -20299,7 +23765,14 @@ export default {
             originalQuestion.correctIdea = this.editingQuestionContent;
           else if (this.editAnswer == 4 || this.editAnswer == 14)
             originalQuestion.question = this.editingQuestionContent;
-          else originalQuestion.originalText = this.editingQuestionContent;
+          else {
+            const holder =
+              this.mistaker.find((i) => i.id === this.editingOriginalTextId) ||
+              originalQuestion;
+            holder.originalText = this.editingQuestionContent;
+            this.$delete(holder, "originalTextRef");
+            this.dedupeOriginalText(holder);
+          }
         }
       }
       this.closeQuestionEditor();
@@ -20321,6 +23794,7 @@ export default {
       this.showQuestionEditor = false;
       this.currentEditingTestIndex = -1;
       this.editingQuestionContent = "";
+      this.editingOriginalTextId = null;
 
       if (this.editorQuestion) {
         this.editorQuestion.destroy();
@@ -20387,7 +23861,7 @@ export default {
           if (keywords.length > 0) {
             result = result.filter((item) => {
               const searchText = [
-                item.originalText || "",
+                this.getOriginalText(item),
                 item.question || "",
                 item.answer || "",
                 item.errorReason || "",
@@ -20396,7 +23870,6 @@ export default {
                 item.correctIdea || "",
                 item.improveMethod || "",
                 item.subClass || "",
-                item.questionType || "",
                 item.errorType || "",
               ]
                 .join(" ")
@@ -20414,7 +23887,6 @@ export default {
               item.answer || "",
               item.correctIdea || "",
               item.subClass || "",
-              item.questionType || "",
             ]
               .join(" ")
               .toLowerCase();
@@ -20545,7 +24017,7 @@ export default {
     confirmClearData() {
       if (
         !confirm(
-          "⚠️  此操作将永久删除所有错题、题型总结、综合汇总和任务数据等，不可恢复！请在清空前做好备份。并且，若已开启服务器自动同步功能，将会同步清空服务器上的错题本内容！\n\n确定要继续吗？"
+          "⚠️  此操作将永久删除所有错题、考点总结、综合汇总和任务数据等，不可恢复！请在清空前做好备份。并且，若已开启服务器自动同步功能，将会同步清空服务器上的错题本内容！\n\n确定要继续吗？"
         )
       ) {
         return;
@@ -20583,54 +24055,89 @@ export default {
         alert("清空数据失败，请重试！");
       }
     },
-    saveErrorBook() {
-      try {
-        const exportData = {
-          finalQuestionTypeSummary: this.finalQuestionTypeSummary,
-          finalSubjectSummary: this.finalSubjectSummary,
-          finalCheatSheet: this.finalCheatSheet,
-          mistaker: this.mistaker,
-          taskList: this.taskList,
-          backupFiles: this.backupFiles,
-          dtMindMaps: this.dtMindMaps,
-          settings:
-            this.testInterval +
-            ":::" +
-            this.correctDays +
-            ":::" +
-            this.excludedKeyWord +
-            ":::" +
-            this.testTimes +
-            ":::" +
-            this.reverseList +
-            ":::" +
-            this.groupNumber,
-        };
-        const jsonStr = JSON.stringify(exportData, null, 2);
-        const blob = new Blob([jsonStr], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        const now = new Date();
-        const fileName = `错题本_${now.getFullYear()}${(now.getMonth() + 1)
-          .toString()
-          .padStart(2, "0")}${now.getDate().toString().padStart(2, "0")}${now
-          .getHours()
-          .toString()
-          .padStart(2, "0")}${now
-          .getMinutes()
-          .toString()
-          .padStart(2, "0")}.json`;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
-      } catch (error) {
-        console.error("导出错题本失败：", error);
-        alert("导出失败，请重试！");
-      }
+    warnIfErrorBookTooLarge(byteSize) {
+      if (
+        byteSize <= LARGE_ERROR_BOOK_BYTES ||
+        this.dontShowLargeErrorBookWarning ||
+        this.showLargeErrorBookWarningModal
+      )
+        return;
+      this.showLargeErrorBookWarningModal = true;
     },
+    saveLargeErrorBookWarningPreference() {
+      window.localStorage.setItem(
+        "dontShowLargeErrorBookWarning",
+        String(this.dontShowLargeErrorBookWarning)
+      );
+    },
+    // 分块序列化导出数据，生成与 JSON.stringify(exportData) 等价的 Blob。
+    // 不再一次性拼出整份大字符串（会占一份 ~文件大小的连续内存，且超过 V8
+    // 单字符串长度上限时会直接抛 Invalid string length）：
+    //   - 逐字段、逐条错题 stringify 成小片段；
+    //   - 每累积约 8MB 就固化成一个 Blob 片段并丢掉这些字符串，释放内存；
+    //   - 最后 new Blob(片段数组) 合并，Blob 之间合并不再复制内容。
+    // 产出的 JSON 与整份 stringify 字节等价（键顺序、转义一致），完全通用。
+    async buildExportBlob(exportData) {
+      const blobs = [];
+      let buf = [];
+      let bufLen = 0;
+      const FLUSH_BYTES = 8 * 1024 * 1024;
+      const flush = () => {
+        if (!buf.length) return;
+        blobs.push(new Blob(buf, { type: "application/json" }));
+        buf = [];
+        bufLen = 0;
+      };
+      const push = (s) => {
+        buf.push(s);
+        bufLen += s.length;
+        if (bufLen >= FLUSH_BYTES) flush();
+      };
+      let first = true;
+      const pushField = (key, value) => {
+        const v = JSON.stringify(value);
+        if (v === undefined) return; // 与 JSON.stringify 一致：undefined 字段被省略
+        if (!first) push(",");
+        first = false;
+        push(JSON.stringify(key) + ":" + v);
+      };
 
+      push("{");
+      // 键顺序与 exportData 字面量保持一致
+      pushField(
+        "finalQuestionTypeSummary",
+        exportData.finalQuestionTypeSummary
+      );
+      pushField("finalSubjectSummary", exportData.finalSubjectSummary);
+      pushField("finalCheatSheet", exportData.finalCheatSheet);
+
+      // mistaker 逐条序列化，避免整份数组一次性进内存
+      if (!first) push(",");
+      first = false;
+      push('"mistaker":[');
+      const arr = Array.isArray(exportData.mistaker) ? exportData.mistaker : [];
+      for (let i = 0; i < arr.length; i++) {
+        if (i) push(",");
+        const s = JSON.stringify(arr[i]);
+        push(s === undefined ? "null" : s); // 数组中的 undefined，JSON.stringify 输出 null
+        if (i % 100 === 99) await this.cacheYield(); // 定期让出主线程，避免长任务卡顿
+      }
+      push("]");
+
+      pushField("taskList", exportData.taskList);
+      pushField("backupFiles", exportData.backupFiles);
+      pushField("dtMindMaps", exportData.dtMindMaps);
+      pushField("eraserColor", exportData.eraserColor);
+      pushField("settings", exportData.settings);
+      push("}");
+      flush();
+      return new Blob(blobs, { type: "application/json" });
+    },
     async saveToServer(x) {
+      if (!this.user) {
+        this.notifyLoginExpired(x == 1);
+        return;
+      }
       if (x == 1) {
         if (
           !confirm("确定将当前错题本内容同步到服务器吗？移动网络请注意流量！")
@@ -20642,13 +24149,15 @@ export default {
       while (this.isSaving) {
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+      // 同步抢占锁：必须放在任何 await 之前。原写法在 1 秒延时之后才置位，
+      // 并发调用会双双通过上面的忙等检查后重复提交（竞态）。
+      this.isSaving = true;
 
       // 延时1秒再执行
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
       try {
-        this.isSaving = true;
-        const exportData = {
+        let exportData = {
           finalQuestionTypeSummary: this.finalQuestionTypeSummary,
           finalSubjectSummary: this.finalSubjectSummary,
           finalCheatSheet: this.finalCheatSheet,
@@ -20656,23 +24165,17 @@ export default {
           taskList: this.taskList,
           backupFiles: this.backupFiles,
           dtMindMaps: this.dtMindMaps,
-          settings:
-            this.testInterval +
-            ":::" +
-            this.correctDays +
-            ":::" +
-            this.excludedKeyWord +
-            ":::" +
-            this.testTimes +
-            ":::" +
-            this.reverseList +
-            ":::" +
-            this.groupNumber,
+          eraserColor: this.eraserColorAuto ? "" : this.eraserColor,
+          settings: this.cacheSettingsString(),
         };
-        const jsonStr = JSON.stringify(exportData, null, 2);
+        await this.normalizeJsonImagesForExport(exportData);
+        // 分块序列化：避免整份大字符串带来的内存峰值与 V8 字符串长度上限
+        const blob = await this.buildExportBlob(exportData);
+        exportData = null;
+        this.warnIfErrorBookTooLarge(blob.size);
         await api.post(
           "/files/!PDJ/user-" + this.user.username + "/mistakebook.json",
-          jsonStr,
+          blob,
           true
         );
         this.lastModifiedTime = Date.now() + 200;
@@ -20688,7 +24191,6 @@ export default {
           this.lastModifiedTime
         );
         this.processing = false;
-        this.isSaving = false;
         if (!this.allowSync)
           alert(
             "错题本已成功同步到服务器，位于/!PDJ/user-" +
@@ -20698,42 +24200,279 @@ export default {
       } catch (error) {
         console.error("导出错题本失败：", error);
         this.processing = false;
+        if (!this.user) {
+          this.notifyLoginExpired();
+          return;
+        }
+        const message = error instanceof Error ? error.message : String(error);
+        alert("错题本同步到服务器失败：" + message);
+      } finally {
         this.isSaving = false;
-        alert("错题本同步到服务器失败，请重试！");
       }
     },
 
+    downloadServerBackup() {
+      if (!this.user) {
+        this.notifyLoginExpired(true);
+        return;
+      }
+      api.download(
+        null,
+        "/files/!PDJ/user-" + this.user.username + "/mistakebook.json"
+      );
+    },
+
     saveToForage() {
-      const exportData = {
-        finalQuestionTypeSummary: this.finalQuestionTypeSummary,
-        finalSubjectSummary: this.finalSubjectSummary,
-        finalCheatSheet: this.finalCheatSheet,
-        mistaker: this.mistaker,
-        taskList: this.taskList,
-        backupFiles: this.backupFiles,
-        dtMindMaps: this.dtMindMaps,
-        settings:
-          this.testInterval +
-          ":::" +
-          this.correctDays +
-          ":::" +
-          this.excludedKeyWord +
-          ":::" +
-          this.testTimes +
-          ":::" +
-          this.reverseList +
-          ":::" +
-          this.groupNumber,
-      };
-      const jsonStr = JSON.stringify(exportData, null, 2);
+      if (this._normalizingJsonImages) return;
+      // 加载缓存过程中触发的保存直接跳过（见 readFromForage 调用处）
+      if (this.isLoadingForage) return;
       if (this.allowSync && !this.onOff) {
         this.saveToServer();
       }
       this.onOff = false;
-      localforage
-        .setItem(this.forageName, jsonStr)
-        .then(() => {})
-        .catch(() => {});
+      this.persistCache().catch(() => {});
+    },
+
+    // ===== 本地缓存分片（v2）=====
+    // 服务器上的 mistakebook.json 仍是单文件（备份一个文件即备份全部错题），
+    // 这里只改 IndexedDB 本地缓存结构：一条错题一个键，增量写入。
+    // 这样每次保存不需要把含全部图片的整份数据序列化成一个超大字符串，
+    // 手机端（iOS Safari）不会因内存峰值过高被系统杀掉。
+    cacheMetaKey() {
+      return this.forageName + "-meta";
+    },
+    cacheItemKey(shardKey) {
+      return this.forageName + "-item-" + shardKey;
+    },
+    cacheBackupKey() {
+      return this.forageName + "-backupFiles";
+    },
+    cacheMindMapKey() {
+      return this.forageName + "-mindMaps";
+    },
+    // 轻量指纹（长度 + FNV-1a），仅用于判断某个分片内容有没有变化
+    cacheFingerprint(str) {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193) >>> 0;
+      }
+      return str.length + ":" + h.toString(36);
+    },
+    // 让出主线程，避免长时间连续写库把页面卡住
+    cacheYield() {
+      return new Promise((resolve) => setTimeout(resolve, 0));
+    },
+    cacheSettingsString() {
+      return (
+        this.testInterval +
+        ":::" +
+        this.correctDays +
+        ":::" +
+        this.excludedKeyWord +
+        ":::" +
+        this.testTimes +
+        ":::" +
+        this.reverseList +
+        ":::" +
+        this.groupNumber +
+        ":::" +
+        this.imageMaxSide +
+        ":::" +
+        this.imageWebpQuality +
+        ":::" +
+        (this.imageAutoBrighten ? "b1" : "b0")
+      );
+    },
+    parseCacheJson(str, fallback) {
+      if (str === null || str === undefined) return fallback;
+      try {
+        return JSON.parse(str);
+      } catch (error) {
+        return fallback;
+      }
+    },
+    // 串行执行写入：避免并发写导致分片与 meta 不一致
+    persistCache() {
+      const runner = () => this.writeCacheShards();
+      const next = (this._persistChain || Promise.resolve()).then(
+        runner,
+        runner
+      );
+      this._persistChain = next.catch(() => {});
+      return next;
+    },
+    async writeCacheShards() {
+      if (!this.user || !this.cacheState) return;
+      const state = this.cacheState;
+      const items = Array.isArray(this.mistaker) ? this.mistaker.slice() : [];
+      const itemKeys = [];
+      const usedKeys = {};
+      const alive = {};
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (!item || typeof item !== "object") continue;
+        let str;
+        try {
+          str = JSON.stringify(item);
+        } catch (error) {
+          continue;
+        }
+        let key =
+          item.id === undefined || item.id === null ? "" : String(item.id);
+        // 极端情况下 id 缺失或重复，用下标兜底，保证每条错题都有独立分片
+        if (!key || usedKeys[key]) key = "idx-" + i;
+        usedKeys[key] = true;
+        alive[key] = true;
+        itemKeys.push(key);
+        const fp = this.cacheFingerprint(str);
+        if (state.items[key] !== fp) {
+          await localforage.setItem(this.cacheItemKey(key), str);
+          state.items[key] = fp;
+        }
+        if (i % 20 === 19) await this.cacheYield();
+      }
+      // 删除已经不存在的错题分片
+      const staleKeys = Object.keys(state.items).filter((key) => !alive[key]);
+      for (const key of staleKeys) {
+        await localforage.removeItem(this.cacheItemKey(key));
+        delete state.items[key];
+      }
+      // backupFiles / dtMindMaps 各占一个分片
+      const backupStr = JSON.stringify(this.backupFiles || []);
+      const backupFp = this.cacheFingerprint(backupStr);
+      if (state.backupFp !== backupFp) {
+        await localforage.setItem(this.cacheBackupKey(), backupStr);
+        state.backupFp = backupFp;
+      }
+      const mindMapStr = JSON.stringify(this.dtMindMaps || []);
+      const mindMapFp = this.cacheFingerprint(mindMapStr);
+      if (state.mindMapFp !== mindMapFp) {
+        await localforage.setItem(this.cacheMindMapKey(), mindMapStr);
+        state.mindMapFp = mindMapFp;
+      }
+      // meta 最后写，作为本次写入完成的标志
+      const metaStr = JSON.stringify({
+        version: 2,
+        itemKeys,
+        finalQuestionTypeSummary: this.finalQuestionTypeSummary,
+        finalSubjectSummary: this.finalSubjectSummary,
+        finalCheatSheet: this.finalCheatSheet,
+        taskList: this.taskList,
+        eraserColor: this.eraserColorAuto ? "" : this.eraserColor,
+        settings: this.cacheSettingsString(),
+      });
+      const metaFp = this.cacheFingerprint(metaStr);
+      if (state.metaFp !== metaFp) {
+        await localforage.setItem(this.cacheMetaKey(), metaStr);
+        state.metaFp = metaFp;
+      }
+      // 本次是从旧版单键缓存读出来的，分片已完整写入，可以删掉旧键了
+      if (this._legacyKeyPending) {
+        await localforage.removeItem(this.forageName);
+        this._legacyKeyPending = false;
+      }
+    },
+    async readLegacyForageCache() {
+      try {
+        const value = await localforage.getItem(this.forageName);
+        if (!value) return null;
+        return JSON.parse(value);
+      } catch (error) {
+        console.warn("读取旧版缓存失败：", error);
+        return null;
+      }
+    },
+    buildCacheData(meta, mistakerList, backupStr, mindMapStr) {
+      return {
+        finalQuestionTypeSummary: meta.finalQuestionTypeSummary || [],
+        finalSubjectSummary: meta.finalSubjectSummary || [],
+        finalCheatSheet: meta.finalCheatSheet || [],
+        mistaker: mistakerList,
+        taskList: meta.taskList || [],
+        backupFiles: this.parseCacheJson(backupStr, []),
+        dtMindMaps: this.parseCacheJson(mindMapStr, []),
+        eraserColor: meta.eraserColor,
+        settings: meta.settings,
+      };
+    },
+    async loadCacheFromForage() {
+      let meta = null;
+      let metaStr = null;
+      try {
+        metaStr = await localforage.getItem(this.cacheMetaKey());
+        if (metaStr) meta = JSON.parse(metaStr);
+      } catch (error) {
+        console.warn("读取缓存索引失败：", error);
+      }
+      if (meta && meta.version === 2 && Array.isArray(meta.itemKeys)) {
+        if (this.cacheState && metaStr) {
+          this.cacheState.metaFp = this.cacheFingerprint(metaStr);
+        }
+        const keys = meta.itemKeys;
+        const list = new Array(keys.length);
+        let complete = true;
+        // 分批读取，每批之间让出主线程，避免手机端读缓存时长时间无响应
+        for (let i = 0; i < keys.length; i += 20) {
+          const batchKeys = keys.slice(i, i + 20);
+          const batchValues = await Promise.all(
+            batchKeys.map((key) =>
+              localforage.getItem(this.cacheItemKey(key)).catch(() => null)
+            )
+          );
+          batchValues.forEach((value, index) => {
+            if (value === null || value === undefined) {
+              complete = false;
+              return;
+            }
+            try {
+              list[i + index] = JSON.parse(value);
+              // 顺手记下指纹：这样加载后的第一次保存只需要写改动过的错题
+              if (this.cacheState) {
+                this.cacheState.items[batchKeys[index]] =
+                  this.cacheFingerprint(value);
+              }
+            } catch (error) {
+              complete = false;
+            }
+          });
+          if (i + 20 < keys.length) await this.cacheYield();
+        }
+        if (complete) {
+          const [backupStr, mindMapStr] = await Promise.all([
+            localforage.getItem(this.cacheBackupKey()).catch(() => null),
+            localforage.getItem(this.cacheMindMapKey()).catch(() => null),
+          ]);
+          if (this.cacheState) {
+            if (typeof backupStr === "string") {
+              this.cacheState.backupFp = this.cacheFingerprint(backupStr);
+            }
+            if (typeof mindMapStr === "string") {
+              this.cacheState.mindMapFp = this.cacheFingerprint(mindMapStr);
+            }
+          }
+          return this.buildCacheData(meta, list, backupStr, mindMapStr);
+        }
+        // 分片不完整：优先回退到旧版单键缓存
+        console.warn("缓存分片不完整，回退旧版缓存");
+        const legacy = await this.readLegacyForageCache();
+        if (legacy) {
+          this._legacyKeyPending = true;
+          return legacy;
+        }
+        // 旧缓存也读不到（例如迁移后分片损坏），尽量保住已读到的数据
+        return this.buildCacheData(
+          meta,
+          list.filter((item) => item),
+          null,
+          null
+        );
+      }
+      const legacy = await this.readLegacyForageCache();
+      if (!legacy) return {};
+      // 本次是从旧版单键读出来的，下次保存成功后可以删掉旧键
+      this._legacyKeyPending = true;
+      return legacy;
     },
     convertToPinyin() {
       if (!this.inputText.trim()) {
@@ -20786,6 +24525,12 @@ export default {
         return;
       }
 
+      if (!confirm("导入错题本将覆盖当前错题本所有数据，是否继续？")) {
+        e.target.value = "";
+        return;
+      }
+      this.warnIfErrorBookTooLarge(file.size);
+
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
@@ -20809,10 +24554,6 @@ export default {
             );
           }
 
-          if (!confirm("导入错题本将覆盖当前错题本所有数据，是否继续？")) {
-            e.target.value = "";
-            return;
-          }
           this.finalQuestionTypeSummary =
             importData.finalQuestionTypeSummary || [];
           this.finalSubjectSummary = importData.finalSubjectSummary || [];
@@ -20820,6 +24561,8 @@ export default {
           this.mistaker = importData.mistaker || [];
           this.taskList = importData.taskList || [];
           this.migrateTaskCompletionHistory();
+          this.migrateQuestionTypeToSubClass();
+          this.migrateOriginalText();
           this.backupFiles = importData.backupFiles || [];
           this.dtMindMaps = importData.dtMindMaps || [];
           this.testInterval =
@@ -20830,8 +24573,15 @@ export default {
           this.reverseList =
             (importData.settings?.split(":::")[4] ?? "true") === "true";
           this.groupNumber = Number(importData.settings?.split(":::")[5]) || 10;
+          const imageSettings = this.parseImageCompressionSettings(
+            importData.settings
+          );
+          this.imageMaxSide = imageSettings.maxSide;
+          this.imageWebpQuality = imageSettings.quality;
+          this.imageAutoBrighten = imageSettings.autoBrighten;
+          this.applyEraserColorSetting(importData.eraserColor);
           this.resetFilter();
-          alert(`导入本地错题本成功！共导入 ${this.mistaker.length} 条错题。`);
+          alert(`导入本地错题本成功！共导入 ${this.mistakerCount} 条错题。`);
           e.target.value = "";
           this.showSettingModal = false;
           this.switchView("list");
@@ -20845,7 +24595,29 @@ export default {
       reader.readAsText(file, "utf-8");
     },
 
+    // 登录状态过期提示：force 为 true 时（用户主动操作）每次提示；
+    // 后台自动保存等重复触发的场景只提示一次，避免弹窗刷屏
+    notifyLoginExpired(force = false) {
+      if (!force && this._loginExpiredNotified) return;
+      this._loginExpiredNotified = true;
+      alert("登陆状态已过期，请重新登陆");
+      auth.logout();
+    },
+    // 移动端登录后：先用轻量元数据比较时间戳，只有服务器确实更新才提示下载；
+    // 服务器连不上时给出谨慎使用提示。不再无条件弹“是否下载”。
+    confirmMobileServerSync() {
+      this.checkUpdate({ mobile: true });
+    },
+
+    warnServerUnavailableForMobile() {
+      alert("无法连接服务器，浏览器缓存内的错题本可能不是最新的，请谨慎使用。");
+    },
+
     async readFromServer(x) {
+      if (!this.user) {
+        this.notifyLoginExpired(true);
+        return;
+      }
       if (x == 1) {
         if (
           !confirm(
@@ -20857,17 +24629,18 @@ export default {
       this.processing = true;
       this.onOff = true;
       try {
-        const content = await api.fetch(
+        // 直接走 /api/raw 拿文件原始文本，只做一次 JSON.parse。
+        // 原 api.fetch 走 /api/resources + res.json()，会把整份内容先当字符串解析一层，
+        // 再 JSON.parse 一次，大文件内存峰值翻倍、手机端易卡死。
+        const raw = await api.fetchRawText(
           "/files/!PDJ/user-" + this.user.username + "/mistakebook.json"
         );
+        if (typeof raw.size === "number" && isFinite(raw.size)) {
+          this.warnIfErrorBookTooLarge(raw.size);
+        }
         let importData;
-        if (typeof content.content === "string") {
-          importData = JSON.parse(content.content || "{}");
-        } else if (
-          typeof content.content === "object" &&
-          content.content !== null
-        ) {
-          importData = content.content;
+        if (typeof raw.text === "string" && raw.text.trim()) {
+          importData = JSON.parse(raw.text);
         } else {
           throw new Error("服务器返回数据格式异常");
         }
@@ -20895,6 +24668,7 @@ export default {
         this.mistaker = importData.mistaker || [];
         this.taskList = importData.taskList || [];
         this.migrateTaskCompletionHistory();
+        this.migrateOriginalText();
         this.backupFiles = importData.backupFiles || [];
         this.dtMindMaps = importData.dtMindMaps || [];
         this.testInterval =
@@ -20905,9 +24679,16 @@ export default {
         this.reverseList =
           (importData.settings?.split(":::")[4] ?? "true") === "true";
         this.groupNumber = Number(importData.settings?.split(":::")[5]) || 10;
+        const imageSettings = this.parseImageCompressionSettings(
+          importData.settings
+        );
+        this.imageMaxSide = imageSettings.maxSide;
+        this.imageWebpQuality = imageSettings.quality;
+        this.imageAutoBrighten = imageSettings.autoBrighten;
+        this.applyEraserColorSetting(importData.eraserColor);
         this.resetFilter();
         this.processing = false;
-        alert(`从服务器导入成功！共导入 ${this.mistaker.length} 条错题。`);
+        alert(`从服务器导入成功！共导入 ${this.mistakerCount} 条错题。`);
         this.lastModifiedTime = Date.now();
         window.localStorage.setItem(
           this.user.username + "lastSaved",
@@ -20915,6 +24696,10 @@ export default {
         );
       } catch (error) {
         this.processing = false;
+        if (!this.user) {
+          this.notifyLoginExpired(true);
+          return;
+        }
         alert(`从服务器导入错题本失败：${error.message}！`);
       }
     },
@@ -20922,8 +24707,7 @@ export default {
     async readFromForage() {
       let importData1 = {};
       try {
-        const value = await localforage.getItem(this.forageName);
-        importData1 = JSON.parse(value || "{}");
+        importData1 = await this.loadCacheFromForage();
       } catch (error) {
         console.error("从localforage读取数据失败:", error);
         importData1 = {};
@@ -20946,13 +24730,19 @@ export default {
           "错题数据格式错误，缺少核心字段（题号/日期/用户/科目）"
         );
       }
-      let importData = await this.compressJsonImagesToWebp(importData1);
+      // 注意：缓存加载阶段不要再做“整份数据图片转码 + 回写缓存”这类重活。
+      // iOS 上数据量大时，解码大图 + 超大画布 + 重新序列化写入 IndexedDB 会让页面内存翻倍，
+      // 页面被系统杀掉后浏览器会自动重载，然后又重复同样的操作，于是出现
+      // “重复出现问题 / 彻底打不开”的死循环。图片在导入时就已经转成 webp。
+      const importData = importData1;
       this.finalQuestionTypeSummary = importData.finalQuestionTypeSummary || [];
       this.finalSubjectSummary = importData.finalSubjectSummary || [];
       this.finalCheatSheet = importData.finalCheatSheet || [];
       this.mistaker = importData.mistaker || [];
       this.taskList = importData.taskList || [];
       this.migrateTaskCompletionHistory();
+      this.migrateQuestionTypeToSubClass();
+      this.migrateOriginalText();
       this.backupFiles = importData.backupFiles || [];
       this.dtMindMaps = importData.dtMindMaps || [];
       this.testInterval =
@@ -20963,6 +24753,13 @@ export default {
       this.reverseList =
         (importData.settings?.split(":::")[4] ?? "true") === "true";
       this.groupNumber = Number(importData.settings?.split(":::")[5]) || 10;
+      const imageSettings = this.parseImageCompressionSettings(
+        importData.settings
+      );
+      this.imageMaxSide = imageSettings.maxSide;
+      this.imageWebpQuality = imageSettings.quality;
+      this.imageAutoBrighten = imageSettings.autoBrighten;
+      this.applyEraserColorSetting(importData.eraserColor);
     },
     openImageViewer(url) {
       if (this.showImageViewer) {
@@ -21079,6 +24876,262 @@ export default {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
+.paper-add-view {
+  box-sizing: border-box;
+  padding: 20px 10px 160px;
+}
+
+.paper-add-title-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.paper-add-title-row h3 {
+  margin: 0;
+}
+
+.paper-auto-add-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 0;
+  font-size: 14px;
+  color: #333;
+  cursor: pointer;
+  user-select: none;
+}
+
+.paper-auto-crop-title {
+  padding: 10px 12px 0;
+  color: wheat;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.paper-basic-section {
+  padding-bottom: 4px;
+}
+
+.paper-section-label {
+  display: block;
+  margin-bottom: 12px;
+  font-weight: 600;
+  color: #333;
+}
+
+.paper-date-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.paper-inline-label {
+  flex: 0 0 auto;
+  font-weight: 500;
+  color: #333;
+}
+
+.paper-date-text {
+  min-width: 0;
+  color: #666;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.paper-date-group input {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 6px 8px;
+}
+
+.paper-candidate-edit {
+  cursor: pointer;
+  color: blue;
+  text-decoration: underline;
+}
+
+.paper-upload-tip {
+  margin-left: 10px;
+  color: #666;
+  font-size: 13px;
+}
+
+.paper-question-card {
+  scroll-margin-top: 12px;
+}
+
+.paper-question-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: #2c3e50;
+}
+
+.paper-question-heading h4 {
+  margin: 0;
+  color: #1976d2;
+}
+
+.paper-question-heading span {
+  color: #666;
+  font-size: 13px;
+}
+
+.paper-question-delete-btn {
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  background: #fff;
+  color: #e53935;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.paper-question-delete-btn:hover {
+  background: #e53935;
+  color: #fff;
+  border-color: #e53935;
+}
+
+.paper-wangeditor {
+  height: 200px;
+  box-sizing: border-box;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: white;
+}
+
+.paper-wangeditor:focus-within {
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.12);
+}
+
+.paper-wangeditor-answer {
+  height: 120px;
+}
+
+.crop-toolbar {
+  margin: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.crop-toolbar-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.crop-toolbar-actions button {
+  flex: 1 1 auto;
+  min-width: 96px;
+  padding: 10px 16px;
+}
+
+.eraser-toolbar-row {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.eraser-toolbar-row input[type="range"] {
+  min-width: 0;
+}
+
+.crop-angle-btn {
+  background: black;
+  padding: 0;
+  color: wheat;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 0;
+  font-size: 12px;
+}
+
+.crop-angle-btn:active {
+  background: #e6cf87;
+}
+
+.paper-crop-action {
+  margin-top: 8px;
+  text-align: right;
+}
+
+.paper-crop-action button {
+  background: #eaf6ff;
+  color: #1976d2;
+  border: 1px solid #8ec9f2;
+}
+
+.paper-level-btn {
+  color: #d8c400;
+  font-size: 1.2em;
+  cursor: pointer;
+}
+
+.paper-level-value {
+  color: darkblue;
+  font-size: 1.2em;
+}
+
+.paper-add-footer {
+  position: fixed;
+  z-index: 1800;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 900px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid #b7dfc2;
+  background: rgba(240, 255, 240, 0.97);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.12);
+}
+
+.paper-add-footer button {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 5px;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.paper-add-question-btn {
+  background: #27ae60;
+}
+
+.paper-draft-btn {
+  background: coral;
+}
+
+.paper-save-all-btn {
+  background: #3498db;
+}
+
+.paper-add-footer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .error-form {
   margin-top: 20px;
 }
@@ -21161,6 +25214,327 @@ export default {
 
 .img-delete-btn:hover {
   background-color: #e74c3c;
+}
+
+.img-edit-btn {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 20px;
+  height: 20px;
+  background-color: rgba(0, 0, 0, 0.7);
+  color: white;
+  text-align: center;
+  line-height: 20px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background-color 0.2s;
+}
+
+.img-edit-btn:hover {
+  background-color: #2196f3;
+}
+
+.img-erase-btn {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 20px;
+  height: 20px;
+  background-color: rgba(0, 0, 0, 0.7);
+  color: white;
+  text-align: center;
+  line-height: 20px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 11px;
+  transition: background-color 0.2s;
+}
+
+.img-erase-btn:hover {
+  background-color: #4caf50;
+}
+
+.eraser-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+.eraser-stage canvas {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  touch-action: none;
+  background: #fff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.2);
+  transform-origin: 0 0;
+}
+
+.eraser-hint {
+  height: 2em;
+  line-height: 2em;
+  font-size: 12px;
+  padding: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.eraser-stage canvas.ers-moving {
+  cursor: grab;
+}
+
+.eraser-move-btn.is-active {
+  background: #3498db;
+  color: #fff;
+  border-color: #3498db;
+}
+
+.eraser-color-btn,
+.eraser-move-btn {
+  height: 30px;
+  box-sizing: border-box;
+}
+
+.eraser-color-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #f6f6f6;
+  color: #222;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.eraser-move-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #f6f6f6;
+  color: #222;
+  cursor: pointer;
+}
+
+.eraser-shape-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #f6f6f6;
+  color: #222;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.eraser-shape-icon {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  background: #222;
+  border-radius: 2px;
+}
+
+.eraser-shape-icon.is-round {
+  border-radius: 50%;
+}
+
+.eraser-color-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.eraser-reset-color-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #f6f6f6;
+  color: #444;
+  cursor: pointer;
+  padding: 0;
+}
+
+.eraser-color-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+}
+
+.eraser-color-btn input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.paper-rows {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.paper-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.paper-thumb {
+  position: relative;
+  flex: 0 0 120px;
+  width: 120px;
+  height: 150px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fafafa;
+}
+
+.paper-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: pointer;
+}
+
+.paper-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.paper-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.95em;
+}
+
+.paper-meta-label {
+  flex: 0 0 auto;
+  color: #555;
+  white-space: nowrap;
+}
+
+.paper-meta-input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 0.95em;
+}
+
+.paper-meta-combo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.paper-meta-combo .paper-meta-input {
+  width: 100%;
+  padding-right: 26px;
+}
+
+.paper-meta-caret {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  bottom: 1px;
+  width: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f6f6f6;
+  border-left: 1px solid #ddd;
+  border-radius: 0 3px 3px 0;
+  color: #666;
+  font-size: 0.8em;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.paper-meta-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 1200;
+  max-height: 240px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.paper-meta-menu-item {
+  padding: 8px 10px;
+  font-size: 0.95em;
+  color: #333;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.paper-meta-menu-item:hover,
+.paper-meta-menu-item.active {
+  background: #e8f2ff;
+}
+
+.paper-meta-menu-empty {
+  padding: 8px 10px;
+  font-size: 0.9em;
+  color: #999;
 }
 
 .form-actions {
@@ -21355,6 +25729,28 @@ export default {
 .error-list,
 .task-list {
   margin-top: 0;
+}
+
+/* 平铺列表分页条 */
+.list-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 4px 20px;
+}
+
+.list-pager-info {
+  font-size: 0.95em;
+  color: #333;
+  white-space: nowrap;
+}
+
+.list-pager button:disabled {
+  background-color: #bbbbbb;
+  color: #f0f0f0;
+  cursor: not-allowed;
 }
 
 .task-calendar-wrap {
@@ -21638,6 +26034,45 @@ export default {
   position: relative;
 }
 
+.large-errorbook-warning-modal {
+  width: calc(100% - 32px);
+  max-width: 420px;
+  padding: 20px;
+  line-height: 1.6;
+}
+
+.large-errorbook-warning-modal h3 {
+  margin: 0 0 12px;
+  color: #333;
+}
+
+.large-errorbook-warning-modal p {
+  margin: 0;
+  color: #333;
+}
+
+.large-errorbook-warning-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 16px;
+  color: #333;
+  cursor: pointer;
+}
+
+.large-errorbook-warning-option input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.large-errorbook-warning-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
 .close-btn {
   position: absolute;
   top: 10px;
@@ -21671,7 +26106,35 @@ export default {
 .data-manage-section h5 {
   margin: 0 0 16px 0;
   font-size: 15px;
-  color: #333;
+  /* 原来是 #333，在 #999 的底色上对比度太低，手机上看起来像“禁用”状态 */
+  color: #fff;
+}
+
+/* 勾选框整行都可点，并把点击热区放大到手机好按的尺寸（原来只有 18px 的小方块可点） */
+.setting-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.setting-checkbox-row .completion-checkbox {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+/* 手机端禁用自动同步选项：置灰并禁止点击 */
+.setting-checkbox-row.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.setting-checkbox-row.is-disabled .completion-checkbox {
+  cursor: not-allowed;
 }
 
 .setting-item {
@@ -21716,6 +26179,27 @@ export default {
   height: 100%;
   z-index: 3000;
   background-color: black;
+  display: flex;
+  flex-direction: column;
+}
+
+.crop-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.crop-stage :deep(.cropper-modal) {
+  opacity: 0.3;
+}
+
+.crop-stage > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .modal-overlay {
@@ -21877,44 +26361,6 @@ export default {
 .trap-summary-view .summary-text {
   background-color: #fff5f5;
   border-left: 3px solid #e74c3c;
-}
-
-.split-button-container {
-  margin-top: 12px;
-  padding: 12px;
-  background-color: #f8f9fa;
-  border-radius: 6px;
-  border-left: 4px solid #3498db;
-}
-
-.split-btn {
-  padding: 10px 16px;
-  background-color: #3498db;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 500;
-  transition: all 0.3s;
-}
-
-.split-btn:hover:not(:disabled) {
-  background-color: #2980b9;
-  transform: translateY(-1px);
-}
-
-.split-btn:disabled {
-  background-color: #95a5a6;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.split-tip {
-  margin: 8px 0 0 0;
-  font-size: 12px;
-  color: #7f8c8d;
-  line-height: 1.4;
 }
 
 .custom-toolbar {
@@ -23920,6 +28366,26 @@ img {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
 }
 
+.print-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.print-option-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.print-option-item input {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
 .cancel-btn {
   padding: 8px 16px;
   background-color: #95a5a6;
@@ -24004,6 +28470,91 @@ img {
 
 .cheat-sheet-header:hover {
   background-color: #d0ebff;
+}
+
+.paper-list-view {
+  background-color: white;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.paper-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.paper-list-groups {
+  margin-top: 10px;
+}
+
+.paper-group {
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.paper-group-header {
+  background-color: #e3f2fd;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.3s ease;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+}
+
+.paper-group-header:hover {
+  background-color: #d0ebff;
+}
+
+.paper-group-title {
+  font-weight: 600;
+}
+
+.paper-group-body {
+  background-color: white;
+}
+
+.paper-row {
+  padding: 12px 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.paper-row:last-child {
+  border-bottom: none;
+}
+
+.paper-date {
+  display: block;
+  color: #666;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.paper-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.paper-thumb {
+  width: 90px !important;
+  height: 120px !important;
+  object-fit: cover;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+
+.paper-list-empty {
+  text-align: center;
+  color: #888;
+  padding: 30px 0;
 }
 
 .cheat-sheet-item {
@@ -25489,6 +30040,162 @@ img {
   top: 4.8em;
   left: 5px;
   z-index: 99;
+}
+
+/* 导航栏录音按钮：复用 AudioClips，视觉与相邻 dt-btn 统一 */
+.dt-toolbar-recorder {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.audio-clips.dt-toolbar-recorder::v-deep .audio-mic-btn {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  line-height: 1;
+  flex-shrink: 0;
+  border: 1px solid #409eff;
+  border-radius: 8px;
+  background: #fff;
+  color: #409eff;
+}
+
+.audio-clips.dt-toolbar-recorder::v-deep .audio-mic-btn:hover {
+  background: #ecf5ff;
+}
+
+.audio-clips.dt-toolbar-recorder::v-deep .audio-mic-btn .material-icons {
+  font-size: 32px;
+}
+
+.audio-clips.dt-toolbar-recorder::v-deep .audio-mic-btn.is-recording {
+  background: #e53935;
+  border-color: #e53935;
+  color: #fff;
+}
+
+.dt-toolbar-recorder.is-disabled {
+  opacity: 0.45;
+}
+
+.dt-theme-dark .audio-clips.dt-toolbar-recorder::v-deep .audio-mic-btn {
+  background: black;
+  border: none;
+  color: #1296db;
+  box-shadow: 0 2px 6px rgba(64, 158, 255, 0.25);
+}
+
+.dt-theme-dark .audio-clips.dt-toolbar-recorder::v-deep .audio-mic-btn:hover {
+  background: skyblue;
+  color: #fff;
+}
+
+.dt-theme-dark
+  .audio-clips.dt-toolbar-recorder::v-deep
+  .audio-mic-btn.is-recording {
+  background: #e53935;
+  color: #fff;
+  box-shadow: none;
+}
+
+/* 录音中提示，显示在导航栏下方，避免挤坏按钮图标 */
+.dt-recording-hint {
+  position: fixed;
+  top: calc(4em + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgba(229, 57, 53, 0.9);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  animation: dt-recording-blink 1.2s ease-in-out infinite;
+}
+
+.dt-recording-hint .material-icons {
+  font-size: 14px;
+}
+
+@keyframes dt-recording-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* 节点上边框的录音条，与下边框的标签/收藏位置对称 */
+.dt-node-audios {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin-bottom: 1px;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  z-index: 10;
+  pointer-events: auto;
+  overflow-x: auto;
+  max-width: 100%;
+  transform: translateX(-50%);
+  user-select: none;
+}
+
+.dt-node-audios::-webkit-scrollbar {
+  height: 3px;
+}
+
+.dt-node-audios::-webkit-scrollbar-thumb {
+  background-color: #c1c1c1;
+  border-radius: 2px;
+}
+
+.dt-node-audios::v-deep .audio-clips {
+  flex-wrap: nowrap;
+  gap: 3px;
+}
+
+.dt-node-audios::v-deep .audio-clips .audio-clip {
+  padding: 0 1px 0 4px;
+  border: 1px solid #91d5ff;
+  border-radius: 3px;
+  background-color: #e6f7ff;
+  color: #1890ff;
+  font-size: 10px;
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+.dt-node-audios::v-deep .audio-clips .audio-clip.is-playing {
+  border-color: #67c23a;
+  background-color: #f0f9eb;
+  color: #529b2e;
+}
+
+.dt-node-audios::v-deep .audio-clips .audio-clip-name .material-icons,
+.dt-node-audios::v-deep .audio-clips .audio-clip-delete .material-icons {
+  font-size: 12px;
+}
+
+.dt-node-audios.dt-note-audios {
+  position: static;
+  left: auto;
+  bottom: auto;
+  margin: 0 0 6px;
+  transform: none;
+  flex: 0 0 auto;
 }
 
 .dt-mind-map-title {
@@ -27657,11 +32364,56 @@ img {
   color: #999;
   flex-shrink: 0;
 }
+
+/* 题卡音频：位于“题卡题目”上方，靠左显示 */
+.card-audio-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 2px 0 4px;
+}
+
+/* 试卷列表：每张试卷缩略图右侧的音频 */
+.paper-row-audio {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex: 0 0 auto;
+}
+
+/* 语音连播滚动定位：题号行下移 4.2em，避开顶部标题条遮挡 */
+.list-view .error-item,
+.list-view .error-item .error-header {
+  scroll-margin-top: 4.2em;
+}
 </style>
 
 <style src="@wangeditor/editor/dist/css/style.css"></style>
 
 <style>
+/* 图片悬浮条上方的自定义“编辑”按钮：占位收缩，按钮绝对定位浮到工具条上方 */
+.w-e-hover-bar .w-e-bar-item:has(> button[data-menu-key="myImageEdit"]) {
+  width: 0;
+  height: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.w-e-hover-bar button[data-menu-key="myImageEdit"] {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 1;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  color: #222;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
 .vel-modal {
   background-color: rgba(0, 0, 0, 0.88) !important;
 }
@@ -27672,6 +32424,12 @@ img {
 
 .v-html-content p:last-child {
   margin-block-end: 4px;
+}
+
+.v-html-content img,
+.html-content img {
+  max-width: 100%;
+  height: auto;
 }
 details details {
   margin-left: 16px;

@@ -28,6 +28,19 @@ export async function fetch(url) {
   return data;
 }
 
+// 直接读取文件的原始字节文本（走 /api/raw，服务端流式输出，无大小上限）。
+// 与 fetch()（走 /api/resources 且内部 res.json()）不同：后者会把整份文件内容
+// 作为 JSON 字段先解析一次，调用方再 JSON.parse 一次，超大文件会产生双份内存峰值。
+// 这里只返回一份文本，由调用方自行单次解析。
+export async function fetchRawText(url) {
+  url = removePrefix(url);
+  const res = await fetchURL(`/api/raw${url}`, {});
+  const sizeHeader = res.headers.get("Content-Length");
+  const size = sizeHeader ? Number(sizeHeader) : undefined;
+  const text = await res.text();
+  return { text, size };
+}
+
 async function resourceAction(url, method, content) {
   url = removePrefix(url);
 

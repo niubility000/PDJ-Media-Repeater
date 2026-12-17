@@ -49,7 +49,13 @@
       }"
     >
       <div class="max-w-md mx-auto bg-white p-6 rounded-lg shadow-md mt-8">
+        <div class="paste-toggle-row">
+          <button @click="togglePasteMode" class="btn btn-primary">
+            {{ $t("repeater.subconvertor38") }}
+          </button>
+        </div>
         <div
+          v-if="!showPasteMode"
           style="
             margin: 0.5em 0.5em 2em 0.5em;
             font-size: 0.9em;
@@ -59,7 +65,7 @@
         >
           {{ $t("repeater.subconvertor2") }}
         </div>
-        <div class="mb-4">
+        <div v-if="!showPasteMode" class="mb-4">
           <p>
             <input
               type="range"
@@ -86,7 +92,7 @@
             </button>
           </div>
         </div>
-        <div class="mb-4">
+        <div v-if="!showPasteMode" class="mb-4">
           <label class="block text-sm font-medium text-gray-700">{{
             $t("repeater.subconvertor6")
           }}</label>
@@ -105,6 +111,37 @@
           <p class="mt-1 text-xs text-gray-500">
             {{ $t("repeater.subconvertor8") }}
           </p>
+        </div>
+        <div v-if="showPasteMode" class="mb-4">
+          <div class="paste-mode-choice">
+            <label>
+              <input type="radio" value="single" v-model="pasteMode" />
+              {{ $t("repeater.subconvertor39") }}
+            </label>
+            <label>
+              <input type="radio" value="double" v-model="pasteMode" />
+              {{ $t("repeater.subconvertor40") }}
+            </label>
+          </div>
+          <textarea
+            v-model="pasteText"
+            class="paste-textarea"
+            :placeholder="pastePlaceholder"
+          ></textarea>
+          <div style="text-align: center">
+            <button
+              :disabled="isPasteSaving"
+              @click="confirmPaste"
+              class="btn btn-primary"
+              style="margin-top: 1em"
+            >
+              {{
+                isPasteSaving
+                  ? $t("repeater.subconvertor27")
+                  : $t("repeater.subconvertor41")
+              }}
+            </button>
+          </div>
         </div>
         <div class="mb-4">
           <p style="text-align: center; margin-top: 3em">
@@ -329,6 +366,42 @@ input[type="text"] {
   border-radius: 0.375rem;
   padding: 1rem;
   background-color: white;
+}
+
+.paste-toggle-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5em;
+}
+
+.paste-mode-choice {
+  display: flex;
+  gap: 2em;
+  margin-bottom: 0.8em;
+  font-size: 0.95em;
+}
+
+.paste-mode-choice label {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: normal;
+}
+
+.paste-mode-choice input {
+  margin-right: 0.4em;
+}
+
+.paste-textarea {
+  width: 100%;
+  min-height: 16em;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  box-sizing: border-box;
+  resize: vertical;
 }
 
 .progress-bar {
@@ -579,6 +652,12 @@ export default {
       // 新增自动整理英文字幕状态
       autoFormatEnglishSubtitles: false,
       autoDeleteFormat: true,
+      // 文本粘贴页面状态
+      showPasteMode: false,
+      pasteMode: "single",
+      pasteText: "",
+      isPasteSaving: false,
+      pasteTimeLabel: "",
       showInputDirPickerModal: false,
       showOutputDirPickerModal: false,
     };
@@ -603,6 +682,11 @@ export default {
     },
     subConvertor14() {
       return this.$t("repeater.subconvertor14");
+    },
+    pastePlaceholder() {
+      return this.$t("repeater.subconvertor42", {
+        name: "新字幕-" + this.pasteTimeLabel,
+      });
     },
   },
   watch: {
@@ -802,6 +886,115 @@ export default {
       });
 
       return srt;
+    },
+    togglePasteMode() {
+      this.showPasteMode = !this.showPasteMode;
+      if (this.showPasteMode) {
+        this.pasteTimeLabel = this.formatTimestamp(new Date());
+      }
+    },
+    formatTimestamp(date) {
+      const pad = (value) => String(value).padStart(2, "0");
+      return (
+        date.getFullYear() +
+        pad(date.getMonth() + 1) +
+        pad(date.getDate()) +
+        pad(date.getHours()) +
+        pad(date.getMinutes()) +
+        pad(date.getSeconds())
+      );
+    },
+    async confirmPaste() {
+      const lines = this.pasteText
+        .replace(/^\uFEFF/, "")
+        .split(/\r\n|\r|\n/)
+        .map((line) => line.trim())
+        .filter((line) => line);
+      if (lines.length === 0) {
+        alert(this.$t("repeater.subconvertor43"));
+        return;
+      }
+      if (this.isFromLocal == 1 && !this.outputDirectoryHandle) {
+        alert(this.$t("repeater.subconvertor32"));
+        return;
+      }
+
+      this.isPasteSaving = true;
+      try {
+        // 双行字幕：每两行组成一句（一行原文，一行译文），行间无空行也可
+        const blocks = [];
+        if (this.pasteMode === "double") {
+          for (let i = 0; i < lines.length; i += 2) {
+            const pair = [lines[i]];
+            if (lines[i + 1]) pair.push(lines[i + 1]);
+            blocks.push(pair.join("\n"));
+          }
+        } else {
+          blocks.push(...lines);
+        }
+
+        // 空行作为句子分隔符，走txt转srt流程
+        let content = this.txtToSrt(blocks.join("\n\n"));
+
+        if (this.autoDeleteFormat) content = content.replace(/<[^>]*>/g, "");
+
+        if (this.searchString) {
+          const regex = new RegExp(this.searchString, "g");
+          content = content.replace(regex, this.replaceString);
+        }
+
+        if (this.autoFormatEnglishSubtitles) {
+          const contentLines = content.split("\n");
+          const formattedLines = contentLines.map((line) => {
+            if (/^[a-zA-Z]/.test(line)) {
+              return formatEnglishSubtitle(line);
+            }
+            return line;
+          });
+          content = formattedLines.join("\n");
+        }
+
+        const timestamp = this.formatTimestamp(new Date());
+        this.pasteTimeLabel = timestamp;
+        const outputFileName = `新字幕-${timestamp}.srt`;
+        const encodedContent = iconv.encode(content, this.outputEncoding);
+
+        if (this.isFromLocal == 0) {
+          const reqPath = (this.req && this.req.path) || "/";
+          const currentDir = reqPath.replace(/\/$/, "");
+          await api.post(
+            "/files" + currentDir + "/" + outputFileName,
+            encodedContent,
+            true
+          );
+          alert(
+            this.$t("repeater.subconvertor44") +
+              "\n" +
+              (currentDir === "" ? "/" : currentDir + "/") +
+              outputFileName
+          );
+        } else {
+          const outputFileHandle =
+            await this.outputDirectoryHandle.getFileHandle(outputFileName, {
+              create: true,
+            });
+          const writable = await outputFileHandle.createWritable();
+          await writable.write(encodedContent);
+          await writable.close();
+          alert(
+            this.$t("repeater.subconvertor44") +
+              "\n" +
+              this.outputDirectoryHandle.name +
+              "/" +
+              outputFileName
+          );
+        }
+      } catch (error) {
+        alert(this.$t("repeater.subconvertor45") + error.message);
+        console.error("文本粘贴转换出错:", error);
+      } finally {
+        this.isPasteSaving = false;
+      }
     },
     lrcToSrt(lrcText) {
       const splitChar = this.splitChar.trim();

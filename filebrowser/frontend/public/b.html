@@ -1,0 +1,4931 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
+<script>
+  !function(){if(document.getElementById("baidu-tongji-script"))return;window._hmt=window._hmt||[];var t=document.createElement("script");t.id="baidu-tongji-script",t.src="https://hm.baidu.com/hm.js?8cd25f4a6ff603e61707fa049681a149";var e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(t,e)}();
+</script>
+<title>PDJ阅读天天练</title>
+<style>
+  :root {
+    --primary: #4A90D9;
+    --primary-dark: #357ABD;
+    --bg: #F5F0E8;
+    --card-bg: #FFFFFF;
+    --text: #333;
+    --border: #DDD;
+    --star-color: #FFB300;
+    --highlight-bg: #FFF9C4;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-top: 60px;
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 800;
+    background: linear-gradient(135deg, #4A90D9, #7B68EE);
+    color: #fff;
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  }
+  .header h1 { font-size: 24px; font-weight: 700; letter-spacing: 2px; }
+.header-actions { display: flex; gap: 10px; }
+
+/* Search bar */
+.search-bar {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  padding: 12px 16px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0,0,0,.2);
+  display: none;
+  z-index: 850;
+  gap: 8px;
+  align-items: center;
+}
+.search-bar.show { display: flex; }
+.search-bar input {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 14px;
+  width: 200px;
+}
+.search-bar input:focus { outline: none; border-color: #4A90D9; }
+.search-bar .search-count {
+  font-size: 12px;
+  color: #666;
+  min-width: 50px;
+}
+.search-bar button {
+  background: #4A90D9;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.search-bar button:hover { background: #3a7bc8; }
+.search-bar button:disabled { background: #ccc; cursor: not-allowed; }
+.search-highlight { background: yellow; border-radius: 2px; }
+
+  /* ===== BUTTONS ===== */
+  .btn {
+    padding: 8px 18px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all .2s;
+    font-family: inherit;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,.15); }
+  .btn-primary { background: #fff; color: var(--primary-dark); font-weight: 600; }
+  .btn-secondary { background: rgba(255,255,255,.2); color: #fff; }
+  .btn-secondary:hover { background: rgba(255,255,255,.35); }
+  .btn-star { font-size: 22px; background: none; border: none; cursor: pointer; padding: 4px; transition: transform .2s; }
+  .btn-star:hover { transform: scale(1.2); }
+  .btn-star.active { animation: starPop .4s ease; }
+  @keyframes starPop { 0%{transform:scale(1)} 50%{transform:scale(1.4)} 100%{transform:scale(1)} }
+
+  /* ===== TOOLBAR (removed, now in settings panel) ===== */
+
+  /* ===== FILE UPLOAD AREA ===== */
+  .upload-area {
+    max-width: 600px;
+    margin: 10px auto 16px;
+    padding: 30px 40px;
+    text-align: center;
+    background: var(--card-bg);
+    border: 3px dashed var(--border);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all .3s;
+  }
+  .upload-area:hover, .upload-area.dragover {
+    border-color: var(--primary);
+    background: #EDF4FB;
+    transform: scale(1.01);
+  }
+  .upload-area .icon { font-size: 48px; margin-bottom: 10px; }
+  .upload-area h2 { font-size: 20px; color: #555; margin-bottom: 8px; }
+  .upload-area p { font-size: 14px; color: #999; }
+  .upload-area input[type="file"] { display: none; }
+  .paste-area {
+    max-width: 600px;
+    margin: 8px auto;
+    background: var(--card-bg);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 10px;
+    text-align: center;
+  }
+  .paste-area h3 { font-size: 15px; color: #555; margin-bottom: 10px; }
+  .paste-area textarea {
+    width: 100%;
+    height: 120px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    font-size: 14px;
+    resize: vertical;
+    box-sizing: border-box;
+    font-family: inherit;
+    line-height: 1.6;
+  }
+  .paste-area textarea:focus { outline: none; border-color: var(--primary); }
+  .paste-area .paste-btn {
+    margin-top: 10px;
+    padding: 8px 24px;
+    font-size: 14px;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .paste-area .paste-btn:hover { background: var(--primary-dark); }
+
+  /* ===== READER ===== */
+  .reader {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px;
+    display: none;
+  }
+  .reader.show { display: block; }
+  .reader-content {
+    background: var(--card-bg);
+    border-radius: 16px;
+    padding: 32px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.06);
+    line-height: 2;
+    white-space: pre-wrap;
+    word-break: normal;
+    overflow-wrap: break-word;
+    text-align: justify;
+    cursor: default;
+  }
+  .reader-content .para-gap {
+    display: block;
+    height: 4px;
+  }
+  .reader-content .para-gap.empty-line {
+    height: 2em;
+  }
+  .reader-content .para-block {
+    contain: layout;
+  }
+  .reader-content .para-block.para-heading-bold {
+    font-weight: bold;
+  }
+  .reader-content .para-block.para-heading-large {
+    font-weight: bold;
+    font-size: 1.4em;
+    margin: 0.5em 0;
+  }
+  .reader-content.zh-mode .para-block {
+    text-indent: 0em;
+  }
+  .reader-content.zh-mode .para-block.no-indent {
+    text-indent: 0;
+  }
+  .reader-content.zh-mode .para-block:not(.no-indent) .para-speaker {
+    margin-left: 3em;
+  }
+  .reader-content .char {
+    cursor: pointer;
+    transition: background .15s, color .15s, border-radius .15s;
+    display: inline;
+    position: relative;
+  }
+  .reader-content .char:hover {
+    background: rgba(74,144,217,.12);
+    border-radius: 2px;
+  }
+  .reader-content .char.collected {
+    font-weight: 900;
+    color: #FF0000;
+  }
+  .reader-content .char.collected.collected-phrase {
+    font-weight: normal;
+    color: blue;
+  }
+  .reader-content .char.collected.collected-phrase.collected-single {
+    font-weight: 900;
+    color: #FF0000;
+  }
+  .reader-content .char.speaking {
+    background: rgba(74,144,217,.18);
+    border-radius: 2px;
+  }
+
+  /* Paragraph speaker icon */
+  .para-speaker {
+    display: inline-block;
+    cursor: pointer;
+    opacity: 0.6;
+    font-size: 14px;
+    vertical-align: middle;
+    margin-right: 4px;
+    transition: opacity .2s;
+    line-height: 2;
+    user-select: none;
+  }
+  .para-speaker:hover {
+    opacity: 1;
+  }
+  .para-speaker.active {
+    opacity: 1;
+    color: var(--primary-dark);
+  }
+
+  /* User switcher buttons */
+  .user-btn.active {
+    background: linear-gradient(135deg, #4A90D9, #7B68EE) !important;
+    color: #fff !important;
+    box-shadow: 0 2px 8px rgba(74,144,217,.3);
+  }
+
+  /* Paragraph word count and checkbox */
+  .para-word-count {
+    font-size: 0.6em;
+    vertical-align: super;
+    color: #999;
+    margin-left: 4px;
+    user-select: none;
+  }
+  /* Alternate Zh-En mode: click word-count to toggle Chinese translation */
+  .zh-en-tooltip {
+    display: none;
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    background: #333;
+    color: #fff;
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 8px 14px;
+    border-radius: 8px;
+    white-space: pre-wrap;
+    max-width: 90vw;
+    min-width: 120px;
+    z-index: 900;
+    box-shadow: 0 4px 16px rgba(0,0,0,.25);
+    word-break: break-all;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  }
+  .zh-en-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 20px;
+    border: 6px solid transparent;
+    border-top-color: #333;
+  }
+  .para-word-count.zh-en-toggle {
+    cursor: pointer;
+    color: var(--primary);
+    text-decoration: underline dotted;
+  }
+  .zh-en-para.active .zh-en-tooltip {
+    display: block;
+  }
+  .zh-en-para {
+    position: relative;
+    display: inline-block;
+    vertical-align: top;
+  }
+  .para-checkbox {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-left: 6px;
+    vertical-align: middle;
+    cursor: pointer;
+    accent-color: var(--primary);
+  }
+  .para-checkbox:checked {
+    cursor: default;
+  }
+  .para-check-date {
+    font-size: 0.6em;
+    vertical-align: super;
+    color: #66BB6A;
+    margin-left: 4px;
+    user-select: none;
+  }
+  .para-read-stats {
+    font-size: 13px;
+    color: #888;
+    margin-top: 6px;
+  }
+  .para-read-stats strong {
+    color: var(--primary-dark);
+  }
+
+  /* Clickable total read words */
+  .total-read-clickable {
+    cursor: pointer;
+    text-decoration: underline dotted;
+    transition: color .2s;
+  }
+  .total-read-clickable:hover {
+    color: var(--primary) !important;
+  }
+
+  /* History stats modal */
+  .history-modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.45);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    animation: fadeIn .2s;
+  }
+  .history-modal-overlay.show { display: flex; }
+
+  .history-modal {
+    background: var(--card-bg);
+    border-radius: 20px;
+    width: 420px;
+    max-width: 90vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 16px 48px rgba(0,0,0,.2);
+    animation: slideUp .3s ease;
+  }
+  @keyframes slideUp { from{transform:translateY(30px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+  .history-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--card-bg);
+    border-radius: 20px 20px 0 0;
+    z-index: 1;
+  }
+  .history-modal-header h2 {
+    font-size: 18px;
+    color: #333;
+  }
+  .history-modal-close {
+    font-size: 22px;
+    background: none;
+    border: none;
+    color: #999;
+    cursor: pointer;
+    padding: 2px 6px;
+    line-height: 1;
+    transition: color .2s;
+  }
+  .history-modal-close:hover { color: #333; }
+
+  .history-modal-body {
+    padding: 16px 24px 24px;
+  }
+
+  .history-summary {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, #E3F2FD, #E8F5E9);
+    border-radius: 12px;
+  }
+  .history-summary-item {
+    flex: 1;
+    text-align: center;
+  }
+  .history-summary-item .num {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--primary-dark);
+  }
+  .history-summary-item .label {
+    font-size: 12px;
+    color: #888;
+    margin-top: 2px;
+  }
+
+  .history-day-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .history-day-item:last-child { border-bottom: none; }
+
+  .history-day-date {
+    font-size: 14px;
+    color: #555;
+  }
+  .history-day-date .weekday {
+    font-size: 12px;
+    color: #999;
+    margin-left: 8px;
+  }
+
+  .history-day-words {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--primary-dark);
+  }
+
+  .history-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: #999;
+    font-size: 14px;
+  }
+
+  /* Reading guide */
+  .reading-guide {
+    margin-top: 20px;
+    padding: 16px;
+    background: #f9fafb;
+    border-radius: 10px;
+    border: 1px solid #eef0f2;
+  }
+  .reading-guide-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 12px;
+  }
+  .reading-guide-section {
+    margin-bottom: 12px;
+  }
+  .reading-guide-section:last-child { margin-bottom: 0; }
+  .reading-guide-grade {
+    font-size: 13px;
+    font-weight: 600;
+    color: #666;
+    margin-bottom: 4px;
+  }
+  .reading-guide-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 12px;
+    color: #888;
+    padding: 2px 0 2px 16px;
+    line-height: 1.8;
+  }
+  .reading-guide-row .guide-year {
+    flex-shrink: 0;
+    width: 48px;
+    font-weight: 500;
+    color: #777;
+  }
+  .reading-guide-note {
+    font-size: 12px;
+    color: #999;
+    padding: 4px 0 0 16px;
+    font-style: italic;
+  }
+
+  /* Word selection highlight */
+  .word-selection {
+    background: rgba(255, 193, 7, 0.35) !important;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .word-selection:hover {
+    background: rgba(255, 193, 7, 0.55) !important;
+  }
+
+  /* Hover tooltip for collected chars */
+  .char-tooltip {
+    display: none;
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #fff;
+    color: #333;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 15px;
+    white-space: nowrap;
+    z-index: 850;
+    pointer-events: none;
+    box-shadow: 0 2px 10px rgba(0,0,0,.18);
+    line-height: 1.4;
+    border: 1px solid #e0e0e0;
+    max-width: 500px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .char-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top-color: #fff;
+  }
+  .reader-content .char.collected:hover .char-tooltip { display: block; }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.45);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    animation: fadeIn .2s;
+  }
+  .modal-overlay.show { display: flex; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+  .modal {
+    background: var(--card-bg);
+    border-radius: 20px;
+    width: 480px;
+    max-width: 95vw;
+    max-height: 90vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 16px 48px rgba(0,0,0,.2);
+    animation: slideLeft .3s ease;
+    position: fixed;
+    top: 80px;
+    left: 24px;
+  }
+  @keyframes slideLeft { from{transform:translateX(-30px);opacity:0} to{transform:translateX(0);opacity:1} }
+
+  .modal-header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px 24px 12px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--card-bg);
+    z-index: 1;
+    border-radius: 20px 20px 0 0;
+  }
+  .modal-header .header-actions {
+    width: 100%;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .category-selector {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px;
+    background: rgba(74,144,217,.1);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background .2s;
+    position: relative;
+    height: 28px;
+    line-height: 1;
+  }
+  .category-selector:hover {
+    background: rgba(74,144,217,.2);
+  }
+  .category-selector.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+  .category-label {
+    color: #666;
+  }
+  .category-value {
+    color: var(--primary-dark);
+    font-weight: 600;
+    min-width: 40px;
+  }
+  .category-arrow {
+    font-size: 11px;
+    color: #999;
+  }
+  .category-dropdown {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin-top: 4px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.15);
+    padding: 6px 0;
+    z-index: 950;
+    min-width: 140px;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+  .category-dropdown.show {
+    display: block;
+  }
+  .category-option {
+    padding: 8px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    color: #333;
+    white-space: nowrap;
+  }
+  .category-option:hover {
+    background: #F0F4FF;
+  }
+  .category-option.active {
+    color: var(--primary-dark);
+    font-weight: 600;
+    background: rgba(74,144,217,.1);
+  }
+  .category-custom-input {
+    margin: 6px 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 13px;
+    width: calc(100% - 16px);
+    outline: none;
+  }
+  .category-custom-input:focus {
+    border-color: var(--primary);
+  }
+  .category-custom-btn {
+    margin: 0 8px 6px;
+    padding: 6px 12px;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 13px;
+    cursor: pointer;
+    width: calc(100% - 16px);
+  }
+  .category-custom-btn:hover {
+    opacity: 0.85;
+  }
+  .modal-header .char-display {
+    font-size: 48px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    line-height: 1;
+  }
+  .modal-header .star-btn {
+    font-size: 28px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px 4px;
+    transition: transform .25s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    height: 28px;
+  }
+  .modal-header .star-btn:hover { transform: scale(1.25); }
+  .modal-header .star-btn.active { color: var(--star-color); }
+
+  .modal-close {
+    font-size: 24px;
+    background: none;
+    border: none;
+    color: #999;
+    cursor: pointer;
+    padding: 2px 4px;
+    transition: color .2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    height: 28px;
+  }
+  .modal-close:hover { color: #333; }
+
+  .modal-body { padding: 16px 24px 24px; }
+
+  .modal-section {
+    margin-bottom: 16px;
+  }
+  .modal-section h3 {
+    font-size: 14px;
+    color: #888;
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+  .modal-section p {
+    font-size: 16px;
+    line-height: 1.8;
+  }
+  .modal-section .pinyin {
+    font-size: 28px;
+    color: var(--primary-dark);
+    font-weight: 600;
+    letter-spacing: 4px;
+  }
+
+  /* Stroke canvas */
+  .stroke-controls {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .stroke-controls .btn { font-size: 13px; padding: 6px 14px; }
+
+  .modal-section .ai-tips {
+    background: linear-gradient(135deg, #E8F5E9, #FFF8E1);
+    border-left: 4px solid #66BB6A;
+    padding: 12px 16px;
+    border-radius: 0 8px 8px 0;
+    font-size: 15px;
+    line-height: 1.8;
+    color: #555;
+  }
+  .modal-section .ai-tips::before {
+    content: '💡 ';
+  }
+
+  .modal-section textarea {
+    width: 100%;
+    min-height: 120px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    resize: vertical;
+    transition: border-color .2s;
+  }
+  .modal-section textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+
+  .loading-hint {
+    text-align: center;
+    padding: 12px;
+    color: #999;
+    font-size: 14px;
+  }
+
+  /* ===== COLLECTIONS PANEL ===== */
+  .collections-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.4);
+    z-index: 900;
+    animation: fadeIn .2s;
+  }
+  .collections-overlay.show { display: block; }
+
+  .collections-panel {
+    position: fixed;
+    top: 0; right: -420px;
+    width: 400px;
+    max-width: 90vw;
+    height: 100vh;
+    background: var(--card-bg);
+    box-shadow: -4px 0 20px rgba(0,0,0,.15);
+    z-index: 901;
+    transition: right .3s ease;
+    display: flex;
+    flex-direction: column;
+  }
+  .collections-panel.show { right: 0; }
+  .collections-panel.show.fullscreen { width: 100vw; max-width: 100vw; }
+
+  .collections-header {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .collections-header h2 { font-size: 18px; margin: 0; }
+  .col-filter-wrap {
+    position: relative;
+    display: inline-block;
+    margin-left: 8px;
+  }
+  .col-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    color: #888;
+    padding: 2px 4px;
+    vertical-align: middle;
+  }
+  .col-filter-btn:hover { color: var(--primary-dark); }
+  .col-filter-btn .filter-arrow {
+    font-size: 12px;
+    transition: transform .2s;
+  }
+  .col-filter-btn .filter-arrow.open { transform: rotate(180deg); }
+  .col-filter-dropdown {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.15);
+    padding: 6px 0;
+    z-index: 910;
+    min-width: 120px;
+  }
+  .col-filter-dropdown.show { display: block; }
+  .col-filter-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    color: #333;
+    white-space: nowrap;
+  }
+  .col-filter-option:hover { background: #F0F4FF; }
+  .col-filter-option.active { color: var(--primary-dark); font-weight: 600; }
+  .col-filter-search {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    margin-top: 2px;
+    border-top: 1px solid var(--border);
+  }
+  .col-filter-search input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-size: 13px;
+    outline: none;
+  }
+  .col-filter-search input:focus { border-color: var(--primary); }
+  .col-filter-search button {
+    flex-shrink: 0;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 13px;
+    cursor: pointer;
+    background: var(--primary);
+    color: #fff;
+  }
+  .col-filter-search button:hover { opacity: 0.85; }
+  .collections-body {
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 16px;
+  }
+  .collection-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    transition: background .2s;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .collection-item:hover { background: #F5F5F5; }
+  .collection-item .col-char {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    text-align: left;
+    max-width: 50%;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    hyphens: auto;
+    -webkit-hyphens: auto;
+  }
+  .collection-item .col-info { flex: 1; }
+  .collection-item .col-pinyin { font-size: 16px; color: blue; font-weight: bold;}
+  .collection-item .col-translation {
+    font-size: 14px;
+    color: #555;
+    margin-top: 4px;
+    word-break: break-all;
+  }
+  .collection-item .col-note {
+    font-size: 16px;
+    color: red;
+    font-weight: bold;
+    margin-top: 4px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .collection-item .col-del {
+    background: none;
+    border: none;
+    font-size: 18px;
+    color: #CCC;
+    cursor: pointer;
+    padding: 4px;
+    transition: color .2s;
+  }
+  .collection-item .col-del:hover { color: #E53935; }
+
+  /* Category display in collection items */
+  .col-category {
+    padding: 4px 8px;
+    background: rgba(74,144,217,.1);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--primary-dark);
+    font-weight: 500;
+    margin-right: 8px;
+    flex-shrink: 0;
+  }
+
+  .collections-footer {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+  }
+
+  .empty-hint {
+    text-align: center;
+    padding: 40px 20px;
+    color: #BBB;
+    font-size: 15px;
+  }
+
+  /* ===== SETTINGS PANEL ===== */
+  .settings-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.4);
+    z-index: 900;
+    animation: fadeIn .2s;
+  }
+  .settings-overlay.show { display: block; }
+  .settings-panel {
+    position: fixed;
+    top: 0; right: -420px;
+    width: 340px;
+    max-width: 90vw;
+    height: 100vh;
+    background: var(--card-bg);
+    box-shadow: -4px 0 20px rgba(0,0,0,.15);
+    z-index: 901;
+    transition: right .3s ease;
+    display: flex;
+    flex-direction: column;
+  }
+  .settings-panel.show { right: 0; }
+
+  /* ===== SCROLLBAR ===== */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: #CCC; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #AAA; }
+
+  /* ===== ARTICLE LIST ===== */
+  .article-list {
+    max-width: 600px;
+    margin: 0 auto 40px;
+    padding: 0 24px;
+  }
+  .article-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--card-bg);
+    border-radius: 12px;
+    margin-bottom: 8px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    transition: box-shadow .2s;
+    cursor: pointer;
+  }
+  .article-item:hover { box-shadow: 0 3px 12px rgba(0,0,0,.1); }
+  .article-item .art-icon { font-size: 24px; flex-shrink: 0; }
+  .article-item .art-info { flex: 1; min-width: 0; }
+  .article-item .art-name {
+    font-size: 15px;
+    color: #333;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .article-item .art-meta { font-size: 12px; color: #AAA; margin-top: 4px; }
+  .article-item .art-del {
+    background: none;
+    border: none;
+    font-size: 18px;
+    color: #CCC;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: all .2s;
+    flex-shrink: 0;
+  }
+  .article-item .art-del:hover { color: #E53935; background: #FFEBEE; }
+
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(0,0,0,.75);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .3s, transform .3s;
+    z-index: 10000;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ===== DESKTOP LAYOUT (3-column) ===== */
+  @media (min-width: 769px) {
+    .reader {
+      max-width: 60%;
+      width: 60%;
+    }
+
+    /* Char modal (query) - left 20% */
+    .modal-overlay {
+      left: 0;
+      right: auto;
+      top: 84px;
+      bottom: 0;
+      width: 20%;
+      justify-content: flex-start;
+      align-items: flex-start;
+    }
+    .modal-overlay.show {
+      display: flex;
+    }
+    .modal {
+      position: relative;
+      top: 0;
+      left: 0;
+      width: 100%;
+      max-width: 100%;
+      height: 100%;
+      max-height: 100%;
+      border-radius: 0;
+      animation: slideLeft .3s ease;
+    }
+
+    /* Settings panel - right 20% */
+    .settings-overlay {
+      left: auto;
+      right: 0;
+      top: 84px;
+      bottom: 0;
+      width: 20%;
+    }
+    .settings-panel {
+      top: 84px;
+      right: -20vw;
+      width: 20%;
+      max-width: 20%;
+      height: calc(100vh - 84px);
+    }
+    .settings-panel.show {
+      right: 0;
+    }
+
+    /* Collections panel - right 20% */
+    .collections-overlay {
+      left: auto;
+      right: 0;
+      top: 84px;
+      bottom: 0;
+      width: 20%;
+    }
+    .collections-panel {
+      top: 84px;
+      right: -20vw;
+      width: 20%;
+      max-width: 20%;
+      height: calc(100vh - 84px);
+    }
+    .collections-panel.show {
+      right: 0;
+    }
+
+    /* History modal - center overlay on the 60% area */
+    .history-modal-overlay {
+      left: 20%;
+      right: 20%;
+      top: 84px;
+      bottom: 0;
+      width: 60%;
+    }
+  }
+
+  /* ===== MOBILE ADAPTATION ===== */
+  @media (max-width: 768px) {
+    .header {
+      padding: 10px 12px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .header h1 { font-size: 18px; letter-spacing: 1px; }
+    .header-actions { gap: 6px; }
+    .btn { padding: 8px 12px; font-size: 13px; min-height: 40px; }
+
+    .upload-area {
+      margin: 8px auto;
+      padding: 40px 20px;
+      border-radius: 14px;
+    }
+    .upload-area .icon { font-size: 36px; }
+    .upload-area h2 { font-size: 17px; }
+    .paste-area { margin: 12px auto; padding: 14px; }
+    .paste-area textarea { height: 90px; font-size: 13px; }
+    .paste-area .paste-btn { padding: 7px 18px; font-size: 13px; }
+
+    .reader { padding: 12px; }
+    .reader-content {
+      padding: 16px;
+      border-radius: 12px;
+      line-height: 1.8;
+    }
+    .reader-content .char { font-size: inherit; }
+
+    .modal {
+      width: calc(100vw - 24px);
+      max-height: 85vh;
+      border-radius: 14px;
+    }
+    .modal-header .char-display { font-size: 36px; }
+    .modal-body { padding: 12px 16px 16px; }
+    .modal-section textarea { min-height: 60px; }
+
+    .collections-panel, .settings-panel {
+      width: 100vw;
+      max-width: 100vw;
+      right: -110vw;
+    }
+    .collections-panel.show, .settings-panel.show { right: 0; }
+
+    .collection-item { padding: 10px; gap: 8px; }
+    .collection-item .col-char { font-size: 26px; }
+    .user-btn { padding: 6px 14px !important; font-size: 14px !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<div class="header">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <h1>📚 PDJ阅读天天练</h1>
+    <button class="btn btn-secondary" id="headerHomeBtn" onclick="goHome()" style="font-size:16px;padding:6px 10px;display:none;" title="返回首页">🏠</button>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-secondary" id="headerSearchBtn" onclick="toggleSearch()" style="font-size:16px;padding:6px 10px;display:none;" title="搜索">🔍</button>
+    <button class="btn btn-secondary" id="headerEditBtn" onclick="toggleEditMode()" style="font-size:16px;padding:6px 10px;display:none;" title="编辑">✏</button>
+    <button class="btn btn-secondary" onclick="toggleCollections()" style="font-size:16px;padding:6px 10px;position:relative;" title="收藏夹">⭐<span id="colCount" style="position:absolute;top:-4px;right:-6px;background:#FF7043;color:#fff;font-size:10px;padding:0 4px;border-radius:8px;line-height:1.3;min-width:16px;text-align:center;">0</span></button>
+    <button class="btn btn-secondary" onclick="toggleSettings()" style="font-size:16px;padding:6px 10px;" title="设置">⚙</button>
+  </div>
+</div>
+
+<!-- Search bar -->
+<div class="search-bar" id="searchBar">
+  <input type="text" id="searchInput" placeholder="搜索..." onkeyup="if(event.key==='Enter')performSearch()">
+  <span class="search-count" id="searchCount"></span>
+  <button onclick="performSearch()">查找</button>
+  <button id="searchPrevBtn" onclick="searchPrev()" disabled>↑</button>
+  <button id="searchNextBtn" onclick="searchNext()" disabled>↓</button>
+  <button onclick="closeSearch()" style="background:#999;">✕</button>
+</div>
+
+<!-- ===== USER SWITCHER ===== -->
+<div id="userSwitcher" style="max-width:600px;margin:8px auto 0px;padding:0 24px;text-align:center;">
+  <div style="display:inline-flex;gap:8px;background:#fff;padding:4px;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);">
+    <button class="user-btn active" id="user1Btn" onclick="switchUser('user1')" style="padding:8px 20px;border:none;border-radius:10px;font-size:15px;cursor:pointer;background:transparent;color:#666;transition:all .2s;">👶 用户一</button>
+    <button class="user-btn" id="user2Btn" onclick="switchUser('user2')" style="padding:8px 20px;border:none;border-radius:10px;font-size:15px;cursor:pointer;background:transparent;color:#666;transition:all .2s;">👶 用户二</button>
+  </div>
+  <div id="currentUserLabel" style="margin-top:8px;font-size:13px;color:#999;"><span id="currentUserName">当前：用户一</span> &nbsp;|&nbsp; 今日已读 <strong id="todayReadWords" style="color:#4A90D9;">0</strong> 字 &nbsp;|&nbsp; 共读 <strong id="totalReadWords" class="total-read-clickable" style="color:#66BB6A;" onclick="openHistoryModal()" title="点击查看历史阅读统计">0</strong> 字</div>
+</div>
+
+<!-- ===== UPLOAD AREA ===== -->
+<div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+  <div class="icon">📖</div>
+  <h2>选择一个 TXT 文件开始阅读</h2>
+  <p>支持拖拽文件到此处，或点击选择文件</p>
+  <input type="file" id="fileInput" accept=".txt" onchange="handleFile(this.files[0])">
+</div>
+
+<!-- ===== PASTE AREA ===== -->
+<div class="paste-area" id="pasteArea">
+  <h3>📋 或直接粘贴文本开始阅读</h3>
+  <textarea id="pasteTextarea" placeholder="在此粘贴文章内容。支持中文文章、英文文章、中英对照文本(格式为一行英文，一行中文...，可用豆包ai生成)&#10;若为.pdf文件，可使用免费tools.pdf24.org/zh/compress-pdf在线压缩，再用豆包提取文字版即可。"></textarea>
+  <button class="paste-btn" onclick="handlePasteText()">开始阅读</button>
+</div>
+
+<!-- ===== ARTICLE LIST ===== -->
+<div class="article-list" id="articleList" style="display:none;">
+  <h3 style="font-size:16px;color:#888;margin-bottom:12px;">📂 最近阅读的文章</h3>
+  <div id="articleListBody"></div>
+</div>
+
+<!-- ===== READER ===== -->
+<div class="reader" id="reader">
+  <div class="reader-content" id="readerContent"></div>
+</div>
+
+<!-- ===== CHARACTER MODAL ===== -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="charModal">
+    <div class="modal-header">
+      <div class="header-actions">
+        <button class="star-btn" id="modalStar" onclick="toggleCollect()" title="收藏此字">☆</button>
+        <div class="category-selector" id="modalCategorySelector" onclick="toggleModalCategoryDropdown(event)">
+          <span class="category-label">类别</span>
+          <span class="category-value" id="modalCategoryValue">未掌握</span>
+          <span class="category-arrow">▾</span>
+          <div class="category-dropdown" id="modalCategoryDropdown" onclick="event.stopPropagation()"></div>
+        </div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <span class="char-display" id="modalChar">字</span>
+    </div>
+    <div class="modal-body">
+      <div class="modal-section">
+        <h3 id="modalPinyinLabel">汉语拼音</h3>
+        <p class="pinyin" id="modalPinyin" onclick="speakChar()" title="点击朗读" style="cursor:pointer;user-select:none;">加载中...</p>
+      </div>
+      <div class="modal-section">
+        <h3>笔画顺序</h3>
+        <div style="text-align:center;">
+          <img id="strokeImg" style="width:180px;height:180px;border:2px solid var(--border);border-radius:12px;background:#FAFAFA;display:block;margin:0 auto 8px;object-fit:contain;" alt="笔画动画加载中...">
+          <div id="strokeLoading" style="color:#999;font-size:13px;margin-bottom:8px;">加载中...</div>
+          <div class="stroke-controls">
+            <button class="btn btn-primary" onclick="replayStrokeAnimation()">▶ 重新播放</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-section">
+        <h3>我的笔记 <a href="https://www.doubao.com" target="_blank" style="font-size:13px;color:#4a90d9;text-decoration:none;margin-left:8px;font-weight:normal;">问AI</a></h3>
+        <textarea id="modalNotes" placeholder="助记法、要点、多音字区分方法等..." oninput="saveCurrentNote()"></textarea>
+      </div>
+      <div class="modal-section">
+        <h3>基本解释</h3>
+        <p id="modalDefinition">加载中...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SETTINGS PANEL ===== -->
+<div class="settings-overlay" id="settingsOverlay" onclick="closeSettings()"></div>
+<div class="settings-panel" id="settingsPanel">
+  <div class="collections-header">
+    <h2>⚙ 阅读设置</h2>
+    <button class="btn btn-primary" onclick="closeSettings()" style="font-size:13px;padding:6px 14px;">关闭</button>
+  </div>
+  <div style="padding:24px 20px;overflow-y:auto;overscroll-behavior:contain;flex:1;">
+    <div style="margin-bottom:24px;">
+      <label style="font-size:15px;color:#555;display:block;margin-bottom:10px;">字号：<strong id="fontSizeVal">32</strong>px</label>
+      <input type="range" id="fontSizeRange" min="18" max="80" value="32" oninput="updateFontSize(this.value)" style="width:100%;cursor:pointer;">
+    </div>
+    <div style="margin-bottom:24px;">
+      <label style="font-size:15px;color:#555;display:block;margin-bottom:10px;">字体</label>
+      <select id="fontFamilySelect" onchange="updateFontFamily(this.value)" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:15px;font-family:inherit;">
+        <option value="Microsoft YaHei, PingFang SC, sans-serif">微软雅黑</option>
+        <option value="楷体, KaiTi, STKaiti">楷体</option>
+        <option value="宋体, SimSun, STSong">宋体</option>
+        <option value="黑体, SimHei, STHeiti">黑体</option>
+        <option value="仿宋, FangSong, STFangsong">仿宋</option>
+        <optgroup label="── 英文字体 ──">
+          <option value="Times New Roman, Times, serif">Times New Roman</option>
+          <option value="Georgia, serif">Georgia</option>
+          <option value="Arial, Helvetica, sans-serif">Arial</option>
+          <option value="Verdana, Geneva, sans-serif">Verdana</option>
+          <option value="Trebuchet MS, Helvetica, sans-serif">Trebuchet MS</option>
+          <option value="Tahoma, Geneva, sans-serif">Tahoma</option>
+          <option value="Segoe UI, Helvetica, Arial, sans-serif">Segoe UI</option>
+          <option value="Calibri, Segoe UI, sans-serif">Calibri</option>
+          <option value="Cambria, Georgia, serif">Cambria</option>
+          <option value="Consolas, Monaco, monospace">Consolas</option>
+          <option value="Courier New, Courier, monospace">Courier New</option>
+          <option value="Garamond, Times New Roman, serif">Garamond</option>
+          <option value="Palatino Linotype, Palatino, serif">Palatino</option>
+          <option value="Book Antiqua, Palatino, serif">Book Antiqua</option>
+        </optgroup>
+      </select>
+    </div>
+    <div style="border-top:1px solid #eee;margin:20px 0;"></div>
+    <div style="margin-bottom:24px;">
+      <label style="font-size:15px;color:#555;display:block;margin-bottom:10px;">🔊 语音朗读设置</label>
+    </div>
+    <div style="margin-bottom:20px;">
+      <label style="font-size:14px;color:#666;display:block;margin-bottom:8px;">朗读语言</label>
+      <select id="speechLangSelect" onchange="onSpeechLangChange();saveSettings();" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:15px;font-family:inherit;">
+        <option value="zh-CN">中文</option>
+        <option value="en-US">英文</option>
+        <option value="ja-JP">日语</option>
+        <option value="ko-KR">韩语</option>
+        <option value="fr-FR">法语</option>
+        <option value="de-DE">德语</option>
+        <option value="es-ES">西班牙语</option>
+        <option value="ru-RU">俄语</option>
+      </select>
+    </div>
+    <div style="margin-bottom:20px;">
+      <label style="font-size:14px;color:#666;display:block;margin-bottom:8px;">发音人</label>
+      <div style="display:flex;gap:8px;align-items:center;min-width:0;">
+        <select id="speechVoiceSelect" onchange="saveSettings()" style="flex:1;min-width:0;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:15px;font-family:inherit;">
+          <option value="">系统默认</option>
+        </select>
+        <button onclick="testSpeechVoice()" style="flex-shrink:0;padding:6px 10px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;font-size:16px;" title="测试发音">🔊</button>
+      </div>
+    </div>
+    <div style="margin-bottom:24px;">
+      <label style="font-size:14px;color:#666;display:flex;align-items:center;gap:8px;margin-bottom:8px;">朗读速度：<strong id="speechRateVal">0.6</strong>x</label>
+      <input type="range" id="speechRateRange" min="0.5" max="2" step="0.1" value="0.6" oninput="updateSpeechRate(this.value)" style="width:100%;cursor:pointer;">
+    </div>
+    <div style="margin-bottom:20px;">
+      <label style="font-size:14px;color:#666;display:block;margin-bottom:8px;">朗读模式</label>
+      <select id="speechModeSelect" onchange="saveSettings()" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:15px;font-family:inherit;">
+        <option value="continuous">连续朗读（读完后继续下一段）</option>
+        <option value="loop">循环朗读（重复当前段）</option>
+        <option value="single">单段朗读（读完当前段停止）</option>
+      </select>
+    </div>
+    <div style="margin-bottom:24px;">
+      <label style="font-size:14px;color:#666;display:flex;align-items:center;gap:8px;margin-bottom:8px;">段间停顿：<strong id="speechPauseVal">0.5</strong>秒</label>
+      <input type="range" id="speechPauseRange" min="0" max="5" step="0.1" value="0.5" oninput="updateSpeechPause(this.value)" style="width:100%;cursor:pointer;">
+    </div>
+    <div style="border-top:1px solid #eee;margin:24px 0;"></div>
+    <div style="margin-bottom:20px;">
+      <label style="font-size:15px;color:#555;display:block;margin-bottom:10px;">🔍 查询引擎设置</label>
+      <select id="queryEngineSelect" onchange="onQueryEngineChange();saveSettings();" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:15px;font-family:inherit;">
+        <option value="zh">中文（查询汉字拼音和释义）</option>
+        <option value="en">英文（查询英语单词音标和翻译）</option>
+      </select>
+      <div style="color:red;font-size:12px;margin-top:4px;">请正确设置，否则阅读时无法点击查询。</div>
+    </div>
+    <div style="border-top:1px solid #eee;margin:24px 0;"></div>
+    <div style="margin-bottom:20px;">
+      <label style="font-size:15px;color:#555;display:block;margin-bottom:12px;">⭐ 收藏设置</label>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;color:#666;cursor:pointer;">
+        <input type="checkbox" id="autoCollectCheckbox" onchange="saveSettings()" checked style="width:18px;height:18px;cursor:pointer;">
+        查询单字时自动加入收藏
+      </label>
+    </div>
+    <div style="border-top:1px solid #eee;margin:24px 0;"></div>
+    <div style="margin-bottom:16px;">
+      <label style="font-size:15px;color:#555;display:block;margin-bottom:12px;">📦 数据备份与恢复</label>
+      <p style="font-size:12px;color:#999;margin-bottom:12px;">导出或导入全部数据，包括已读文章、收藏夹和设置参数</p>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-primary" onclick="exportAllData()" style="flex:1;background:#4A90D9;color:#fff;">📤 导出全部数据</button>
+      <button class="btn btn-primary" onclick="document.getElementById('importAllInput').click()" style="flex:1;background:#4A90D9;color:#fff;">📥 导入全部数据</button>
+      <input type="file" id="importAllInput" accept=".json" style="display:none" onchange="importAllData(this.files[0])">
+    </div>
+    <div style="margin-top:16px;">
+      <button class="btn btn-primary" onclick="clearAllData()" style="width:100%;background:#E74C3C;color:#fff;">🗑️ 清空当前用户的数据</button>
+    </div>
+    <div style="margin-top:24px;">
+      <label style="font-size:15px;color:#555;display:block;margin-bottom:8px;">🔄 软件更新地址</label>
+      <a href="https://note.youdao.com/s/MI81scdr" target="_blank" style="font-size:14px;color:#4A90D9;text-decoration:none;">https://note.youdao.com/s/MI81scdr</a>
+    </div>
+  </div>
+</div>
+
+<!-- ===== HISTORY STATS MODAL ===== -->
+<div class="history-modal-overlay" id="historyModalOverlay" onclick="if(event.target===this)closeHistoryModal()">
+  <div class="history-modal">
+    <div class="history-modal-header">
+      <h2>📊 阅读历史统计</h2>
+      <button class="history-modal-close" onclick="closeHistoryModal()">✕</button>
+    </div>
+    <div class="history-modal-body" id="historyModalBody">
+      <!-- Content will be rendered by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- ===== COLLECTIONS PANEL ===== -->
+<div class="collections-overlay" id="collectionsOverlay" onclick="closeCollections()"></div>
+<div class="collections-panel" id="collectionsPanel">
+  <div class="collections-header">
+    <h2><span id="colPanelToggle" onclick="toggleCollectionsFullscreen()" style="cursor:pointer;display:inline-block;transition:transform .2s;" title="展开/收起">◀</span> 收藏夹<span class="col-filter-wrap">
+      <button class="col-filter-btn" onclick="toggleColFilter(event)">
+        <span class="filter-arrow" id="filterArrow">0 ▾</span>
+      </button>
+      <div class="col-filter-dropdown" id="colFilterDropdown"></div>
+    </span></h2>
+    <button class="btn btn-primary" onclick="closeCollections()" style="font-size:13px;padding:6px 14px;">关闭</button>
+  </div>
+  <div class="collections-body" id="collectionsBody"></div>
+</div>
+
+<script>
+// ============================================================
+//  STATE
+// ============================================================
+let collections = {};        // { "字": { pinyin, note } }
+let removedNotes = {};       // { "字": note } — 已删除收藏的笔记缓存
+let colCategoryFilter = '';   // '' = 全部, 其他值 = 筛选对应类别
+let colSearchText = '';       // 搜索文字，匹配字/词、拼音、笔记
+let userCategories = [];      // 用户自定义类别列表
+let lastUsedCategory = '未掌握'; // 查询框中最后一次选择的类别，用于新收藏默认值
+let currentChar = '';
+let queryEngine = 'zh'; // 'zh' = 中文查询, 'en' = 英文查询
+let ecdictData = null;    // ECDICT 本地词典数据（大对象，惰性加载）
+let ecdictLoaded = false; // 是否已加载
+let rawText = '';
+let speechVoices = [];
+let lastReadStartIndex = -1;  // index in rawText where the last clicked char's paragraph starts
+let justSelectedWord = false; // flag to prevent click from clearing selection immediately
+let voiceByLang = {};         // saved voice for each language, e.g., {'zh-CN': 'voice_name', 'en-US': 'voice_name'}
+let searchResults = [];       // search result elements
+let currentSearchIndex = -1;  // current highlighted search result index
+
+const DB_VERSION = 7;
+const DB_STORE = 'articles';
+let currentUser = 'user1'; // 'user1' or 'user2'
+let currentArticleName = '';
+let paraReadRecords = {}; // { "articleName::paraIndex": { wordCount, date: "YYYY-MM-DD" } }
+
+function getDBName() {
+  return 'PDJReadingDB_' + currentUser;
+}
+
+// ============================================================
+//  INDEXEDDB HELPERS
+// ============================================================
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(getDBName(), DB_VERSION);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      const oldVersion = e.oldVersion;
+      if (oldVersion < 1) {
+        if (!db.objectStoreNames.contains('articles')) {
+          db.createObjectStore('articles', { keyPath: 'name' });
+        }
+      }
+      if (oldVersion < 2) {
+        if (!db.objectStoreNames.contains('collections')) {
+          db.createObjectStore('collections', { keyPath: 'char' });
+        }
+        if (!db.objectStoreNames.contains('settings')) {
+          db.createObjectStore('settings', { keyPath: 'id' });
+        }
+      }
+      if (oldVersion < 3) {
+        if (!db.objectStoreNames.contains('para_read')) {
+          db.createObjectStore('para_read', { keyPath: 'id' });
+        }
+      }
+      if (oldVersion < 4) {
+        if (!db.objectStoreNames.contains('scroll_pos')) {
+          db.createObjectStore('scroll_pos', { keyPath: 'id' });
+        }
+      }
+      if (oldVersion < 5) {
+        if (!db.objectStoreNames.contains('removed_notes')) {
+          db.createObjectStore('removed_notes', { keyPath: 'char' });
+        }
+      }
+      if (oldVersion < 6) {
+        if (!db.objectStoreNames.contains('ecdict_cache')) {
+          db.createObjectStore('ecdict_cache', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('article_lang')) {
+          db.createObjectStore('article_lang', { keyPath: 'name' });
+        }
+      }
+      if (oldVersion < 7) {
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => {
+      const err = e.target.error;
+      if (err.name === 'VersionError') {
+        const req2 = indexedDB.open(getDBName());
+        req2.onsuccess = e2 => resolve(e2.target.result);
+        req2.onerror = e2 => reject(e2.target.error);
+      } else {
+        reject(err);
+      }
+    };
+  });
+}
+
+async function dbPut(storeName, data) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).put(data);
+    tx.oncomplete = resolve;
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+
+async function dbGet(storeName, key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+async function dbGetAll(storeName) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+async function dbDelete(storeName, key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).delete(key);
+    tx.oncomplete = resolve;
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+
+async function dbSaveArticle(name, content) {
+  return dbPut(DB_STORE, { name, content, time: Date.now() });
+}
+
+async function dbDeleteArticle(name) {
+  return dbDelete(DB_STORE, name);
+}
+
+// ============================================================
+//  PARAGRAPH READ RECORDS
+// ============================================================
+function getParaRecordId(articleName, paraIndex) {
+  return articleName + '::' + paraIndex;
+}
+
+function getTodayStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+async function loadParaReadRecords() {
+  try {
+    const all = await dbGetAll('para_read');
+    paraReadRecords = {};
+    for (const rec of all) {
+      paraReadRecords[rec.id] = { wordCount: rec.wordCount, date: rec.date };
+    }
+  } catch(e) { console.error('Load para read records failed:', e); }
+}
+
+async function saveParaReadRecord(articleName, paraIndex, wordCount) {
+  const id = getParaRecordId(articleName, paraIndex);
+  const date = getTodayStr();
+  const record = { id, wordCount, date };
+  try {
+    await dbPut('para_read', record);
+    paraReadRecords[id] = { wordCount, date };
+  } catch(e) { console.error('Save para read record failed:', e); }
+}
+
+function getParaReadRecord(articleName, paraIndex) {
+  const id = getParaRecordId(articleName, paraIndex);
+  return paraReadRecords[id] || null;
+}
+
+function countWordsWithoutPunctuation(text) {
+  // Remove punctuation and whitespace, count remaining characters
+  // CJK chars count as 1 each, English words count as 1 each
+  let count = 0;
+  // Count CJK characters
+  const cjkMatch = text.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g);
+  if (cjkMatch) count += cjkMatch.length;
+  // Count English words (sequences of letters)
+  const enWords = text.match(/[a-zA-Z]+/g);
+  if (enWords) count += enWords.length;
+  return count;
+}
+
+function getTodayReadWords() {
+  const today = getTodayStr();
+  let total = 0;
+  for (const id in paraReadRecords) {
+    if (paraReadRecords[id].date === today) {
+      total += paraReadRecords[id].wordCount;
+    }
+  }
+  return total;
+}
+
+function getTotalReadWords() {
+  let total = 0;
+  for (const id in paraReadRecords) {
+    total += paraReadRecords[id].wordCount;
+  }
+  return total;
+}
+
+function updateReadStatsDisplay() {
+  const todayWords = getTodayReadWords();
+  const totalWords = getTotalReadWords();
+  const todayEl = document.getElementById('todayReadWords');
+  const totalEl = document.getElementById('totalReadWords');
+  if (todayEl) todayEl.textContent = todayWords;
+  if (totalEl) totalEl.textContent = totalWords;
+}
+
+function getDailyReadStats() {
+  const daily = {};
+  for (const id in paraReadRecords) {
+    const record = paraReadRecords[id];
+    if (!daily[record.date]) {
+      daily[record.date] = 0;
+    }
+    daily[record.date] += record.wordCount;
+  }
+  // Sort by date descending
+  const sorted = Object.entries(daily).sort((a, b) => b[0].localeCompare(a[0]));
+  return sorted;
+}
+
+// ============================================================
+//  SCROLL POSITION PERSISTENCE
+// ============================================================
+let scrollSaveTimer = null;
+
+function saveScrollPos() {
+  if (!currentArticleName) return;
+  dbPut('scroll_pos', { id: currentArticleName, scrollY: window.scrollY });
+}
+
+function restoreScrollPos(articleName) {
+  return dbGet('scroll_pos', articleName).then(record => {
+    if (record && record.scrollY > 0) {
+      window.scrollTo(0, record.scrollY);
+    }
+  }).catch(() => {});
+}
+
+function startScrollTracking() {
+  window.addEventListener('scroll', () => {
+    if (scrollSaveTimer) clearTimeout(scrollSaveTimer);
+    scrollSaveTimer = setTimeout(saveScrollPos, 300);
+  });
+}
+
+function getWeekdayStr(dateStr) {
+  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const d = new Date(dateStr + 'T00:00:00');
+  return weekdays[d.getDay()];
+}
+
+function getReadDaysCount() {
+  const days = new Set();
+  for (const id in paraReadRecords) {
+    days.add(paraReadRecords[id].date);
+  }
+  return days.size;
+}
+
+function openHistoryModal() {
+  const overlay = document.getElementById('historyModalOverlay');
+  const body = document.getElementById('historyModalBody');
+  const dailyStats = getDailyReadStats();
+  const totalWords = getTotalReadWords();
+  const daysCount = getReadDaysCount();
+
+  let html = '';
+
+  // Summary section
+  html += `<div class="history-summary">
+    <div class="history-summary-item">
+      <div class="num">${totalWords}</div>
+      <div class="label">累计阅读（字）</div>
+    </div>
+    <div class="history-summary-item">
+      <div class="num">${daysCount}</div>
+      <div class="label">阅读天数</div>
+    </div>
+    <div class="history-summary-item">
+      <div class="num">${dailyStats.length > 0 ? Math.round(totalWords / daysCount) : 0}</div>
+      <div class="label">日均阅读（字）</div>
+    </div>
+  </div>`;
+
+  // Daily list
+  if (dailyStats.length === 0) {
+    html += '<div class="history-empty">暂无阅读记录<br>开始阅读后这里会显示统计数据</div>';
+  } else {
+    html += '<div style="font-size:14px;color:#888;margin-bottom:8px;">每日阅读详情</div>';
+    for (const [date, words] of dailyStats) {
+      const isToday = date === getTodayStr();
+      const weekday = getWeekdayStr(date);
+      html += `<div class="history-day-item">
+        <div class="history-day-date">${date}<span class="weekday">${weekday}${isToday ? ' · 今天' : ''}</span></div>
+        <div class="history-day-words">${words} 字</div>
+      </div>`;
+    }
+  }
+
+  // Reference reading guide
+  html += `<div class="reading-guide">
+    <div class="reading-guide-title">九年义务教育推荐最低课外阅读量</div>
+    <div class="reading-guide-section">
+      <div class="reading-guide-grade">低年级（1-2 年级，合计 5 万字）</div>
+      <div class="reading-guide-row"><span class="guide-year">一年级</span><span>约 2 万字，日均 150 字，每日 15 分钟</span></div>
+      <div class="reading-guide-row"><span class="guide-year">二年级</span><span>约 3 万字，日均 250 字，每日 20 分钟</span></div>
+    </div>
+    <div class="reading-guide-section">
+      <div class="reading-guide-grade">中年级（3-4 年级，合计 40 万字）</div>
+      <div class="reading-guide-row"><span class="guide-year">三年级</span><span>约 19 万字，日均 1300 字，每日 25–30 分钟</span></div>
+      <div class="reading-guide-row"><span class="guide-year">四年级</span><span>约 21 万字，日均 1500 字，每日 30 分钟</span></div>
+    </div>
+    <div class="reading-guide-section">
+      <div class="reading-guide-grade">高年级（5-6 年级，合计 100 万字）</div>
+      <div class="reading-guide-row"><span class="guide-year">五年级</span><span>45 万字，日均 2000 字</span></div>
+      <div class="reading-guide-row"><span class="guide-year">六年级</span><span>55 万字，日均 2200 字</span></div>
+    </div>
+    <div class="reading-guide-section">
+      <div class="reading-guide-grade">初中三年（合计 260 万字）</div>
+      <div class="reading-guide-row"><span class="guide-year">七年级</span><span>80 万字</span></div>
+      <div class="reading-guide-row"><span class="guide-year">八年级</span><span>90 万字</span></div>
+      <div class="reading-guide-row"><span class="guide-year">九年级</span><span>90 万字</span></div>
+      <div class="reading-guide-note">日均阅读 2500–3500 字，兼顾名著精读与泛读。</div>
+    </div>
+  </div>`;
+
+  body.innerHTML = html;
+  overlay.classList.add('show');
+}
+
+function closeHistoryModal() {
+  document.getElementById('historyModalOverlay').classList.remove('show');
+}
+
+async function dbGetAllArticles() {
+  return dbGetAll(DB_STORE);
+}
+
+async function renderArticleList() {
+  const articles = await dbGetAllArticles();
+  const container = document.getElementById('articleList');
+  const body = document.getElementById('articleListBody');
+
+  if (articles.length === 0) {
+    container.style.display = 'none';
+    return;
+  }
+
+  container.style.display = '';
+  // Sort by time desc
+  articles.sort((a, b) => (b.time || 0) - (a.time || 0));
+
+  let html = '';
+  articles.forEach(a => {
+    const date = a.time ? new Date(a.time).toLocaleString('zh-CN') : '';
+    const size = a.content ? a.content.length : 0;
+    html += `<div class="article-item" onclick="openArticle('${escapeHtml(a.name)}')" oncontextmenu="event.preventDefault();copyArticleToClipboard('${escapeHtml(a.name)}')">
+      <span class="art-icon">📄</span>
+      <div class="art-info">
+        <div class="art-name">${escapeHtml(a.name)}</div>
+        <div class="art-meta">${date} · ${size} 字</div>
+      </div>
+      <button class="art-del" onclick="event.stopPropagation();deleteArticle('${escapeHtml(a.name)}')" title="删除">✕</button>
+    </div>`;
+  });
+  body.innerHTML = html;
+}
+
+async function openArticle(name) {
+  const db = await openDB();
+  const tx = db.transaction(DB_STORE, 'readonly');
+  const req = tx.objectStore(DB_STORE).get(name);
+  req.onsuccess = async () => {
+    if (!req.result) return;
+    rawText = req.result.content;
+    currentArticleName = name;
+    await detectAndSetLanguage(rawText);
+    currentAlternateMode = detectAlternateZhEn(rawText);
+    renderText(rawText);
+    document.getElementById('uploadArea').style.display = 'none';
+    document.getElementById('pasteArea').style.display = 'none';
+    document.getElementById('articleList').style.display = 'none';
+    document.getElementById('userSwitcher').style.display = 'none';
+    document.getElementById('reader').classList.add('show');
+    document.getElementById('headerHomeBtn').style.display = '';
+    document.getElementById('headerSearchBtn').style.display = '';
+    document.getElementById('headerEditBtn').style.display = '';
+    restoreScrollPos(name);
+  };
+}
+
+async function deleteArticle(name) {
+  if (!confirm('确定要删除这篇文章吗？\n\n单击右键可先复制到剪贴板以便备份。')) return;
+  await dbDeleteArticle(name);
+  dbDelete('scroll_pos', name).catch(() => {});
+  renderArticleList();
+}
+
+async function copyArticleToClipboard(name) {
+  const db = await openDB();
+  const tx = db.transaction(DB_STORE, 'readonly');
+  const req = tx.objectStore(DB_STORE).get(name);
+  req.onsuccess = () => {
+    if (!req.result) return;
+    const text = req.result.content;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast('文章已复制到剪贴板')).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  };
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    showToast('文章已复制到剪贴板');
+  } catch (err) {
+    showToast('复制失败');
+  }
+  document.body.removeChild(ta);
+}
+
+function showToast(msg) {
+  let toast = document.getElementById('globalToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'globalToast';
+    toast.className = 'toast';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+(async function init() {
+  await loadCollections();
+  await loadRemovedNotes();
+  renderCollections();
+  await loadSettings();
+  await loadParaReadRecords();
+  updateReadStatsDisplay();
+  await renderArticleList();
+
+  // Load speech voices
+  if (window.speechSynthesis) {
+    loadSpeechVoices();
+    window.speechSynthesis.addEventListener('voiceschanged', loadSpeechVoices);
+  }
+
+  // Drag & drop
+  const area = document.getElementById('uploadArea');
+  area.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('dragover'); });
+  area.addEventListener('dragleave', () => area.classList.remove('dragover'));
+  area.addEventListener('drop', e => {
+    e.preventDefault();
+    area.classList.remove('dragover');
+    if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+  });
+
+  // Text selection (划词选字)
+  document.getElementById('readerContent').addEventListener('mouseup', e => {
+    if (isEditMode) return;
+    handleTextSelection(e);
+  });
+
+  // Click blank area to stop read aloud / clear word selection
+  document.getElementById('readerContent').addEventListener('click', e => {
+    // In edit mode, do nothing (allow normal text cursor)
+    if (isEditMode) return;
+    // Skip clearing if a word was just selected (mouseup -> click sequence)
+    if (justSelectedWord) {
+      justSelectedWord = false;
+      return;
+    }
+    if (!e.target.classList.contains('word-selection')) {
+      clearWordSelection();
+    }
+    if (isReadAloud && !e.target.classList.contains('char') && !e.target.classList.contains('para-speaker')) {
+      stopReadAloud();
+    }
+  });
+  // Prevent pinch-zoom and double-tap zoom on mobile
+  document.addEventListener('touchmove', function(e) {
+    if (e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', function(e) {
+    const now = Date.now();
+    if (now - lastTouchEnd <= 300) e.preventDefault();
+    lastTouchEnd = now;
+  }, false);
+  document.addEventListener('gesturestart', function(e) { e.preventDefault(); });
+  document.addEventListener('gesturechange', function(e) { e.preventDefault(); });
+  document.addEventListener('gestureend', function(e) { e.preventDefault(); });
+
+  startScrollTracking();
+})();
+
+// ============================================================
+//  FILE HANDLING
+// ============================================================
+function handleFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async e => {
+    rawText = e.target.result.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    const name = file.name.replace(/\.txt$/i, '');
+    currentArticleName = name;
+    await detectAndSetLanguage(rawText);
+    renderText(rawText);
+    showReader();
+    await dbSaveArticle(name, rawText);
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function handlePasteText() {
+  const textarea = document.getElementById('pasteTextarea');
+  const text = textarea.value.trim();
+  if (!text) return;
+  rawText = text;
+  // Generate a name from first 20 chars
+  const firstLine = text.split('\n')[0].trim();
+  const name = '粘贴文本_' + (firstLine.length > 20 ? firstLine.substring(0, 20) : firstLine);
+  currentArticleName = name;
+  detectAndSetLanguage(rawText);
+  renderText(rawText);
+  showReader();
+  dbSaveArticle(name, rawText);
+}
+
+function showReader() {
+  document.getElementById('uploadArea').style.display = 'none';
+  document.getElementById('pasteArea').style.display = 'none';
+  document.getElementById('articleList').style.display = 'none';
+  document.getElementById('reader').classList.add('show');
+  document.getElementById('headerHomeBtn').style.display = '';
+  document.getElementById('headerEditBtn').style.display = '';
+  document.getElementById('headerSearchBtn').style.display = '';
+}
+
+function goHome() {
+  if (isReadAloud) stopReadAloud();
+  if (isEditMode) exitEditMode();
+  saveScrollPos();
+  closeModal();
+  closeCollections();
+  closeSettings();
+  closeSearch();
+  document.getElementById('uploadArea').style.display = '';
+  document.getElementById('pasteArea').style.display = '';
+  document.getElementById('userSwitcher').style.display = '';
+  document.getElementById('reader').classList.remove('show');
+  document.getElementById('headerHomeBtn').style.display = 'none';
+  document.getElementById('headerEditBtn').style.display = 'none';
+  document.getElementById('headerSearchBtn').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('pasteTextarea').value = '';
+  rawText = '';
+  currentArticleName = '';
+  lastReadStartIndex = -1;
+  window.scrollTo(0, 0);
+  updateReadStatsDisplay();
+  renderArticleList();
+}
+
+// ============================================================
+//  EDIT MODE
+// ============================================================
+function toggleEditMode() {
+  if (isEditMode) {
+    exitEditMode();
+  } else {
+    enterEditMode();
+  }
+}
+
+// Helper: find the raw text index of the first visible char in reading mode
+function getFirstVisibleRawIdx() {
+  const chars = document.querySelectorAll('#readerContent .char');
+  for (const char of chars) {
+    const rect = char.getBoundingClientRect();
+    if (rect.bottom >= 80) {
+      return parseInt(char.dataset.rawIdx) || 0;
+    }
+  }
+  return 0;
+}
+
+// Helper: scroll to a raw text index inside the editable (plain text) container
+function scrollToRawIdxInEditable(rawIdx) {
+  const container = document.getElementById('readerContent');
+  // Walk text nodes, accumulating character offset to find the one containing rawIdx
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let cumulative = 0;
+  let node;
+  while (node = walker.nextNode()) {
+    const text = node.textContent;
+    const startIdx = cumulative;
+    const endIdx = cumulative + text.length;
+    if (rawIdx >= startIdx && rawIdx <= endIdx) {
+      const range = document.createRange();
+      const offset = Math.min(rawIdx - startIdx, text.length);
+      range.setStart(node, offset);
+      range.collapse(true);
+      const rect = range.getBoundingClientRect();
+      if (rect.top !== 0 || rect.left !== 0) {
+        window.scrollTo(0, rect.top + window.scrollY - 80);
+        return;
+      }
+    }
+    cumulative = endIdx;
+  }
+}
+
+// Helper: find the raw text index at the top of the viewport in editable mode
+function getRawIdxAtViewportTopEditable() {
+  const container = document.getElementById('readerContent');
+  const containerRect = container.getBoundingClientRect();
+  const tryY = Math.max(10, containerRect.top + 35);
+  let targetNode = null, targetOffset = 0;
+
+  if (document.caretRangeFromPoint) {
+    const range = document.caretRangeFromPoint(50, tryY);
+    if (range && range.startContainer.nodeType === 3) {
+      targetNode = range.startContainer;
+      targetOffset = range.startOffset;
+    }
+  }
+
+  if (!targetNode) {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    targetNode = walker.nextNode();
+    targetOffset = 0;
+  }
+  if (!targetNode) return 0;
+
+  // Walk text nodes, accumulating offset to find the raw index of targetNode
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let cumulative = 0;
+  let node;
+  while (node = walker.nextNode()) {
+    const text = node.textContent;
+    if (node === targetNode) {
+      return cumulative + Math.min(targetOffset, text.length);
+    }
+    cumulative += text.length;
+  }
+  return 0;
+}
+
+// Helper: scroll to a raw text index in reading mode (find nearest char span)
+function scrollToRawIdxInReading(rawIdx) {
+  const chars = document.querySelectorAll('#readerContent .char');
+  let bestChar = null;
+  let bestIdx = Infinity;
+  for (const char of chars) {
+    const idx = parseInt(char.dataset.rawIdx) || 0;
+    if (idx >= rawIdx && idx < bestIdx) {
+      bestIdx = idx;
+      bestChar = char;
+    }
+  }
+  if (!bestChar && chars.length > 0) {
+    // Find the closest char before rawIdx
+    let closestIdx = -1;
+    for (const char of chars) {
+      const idx = parseInt(char.dataset.rawIdx) || 0;
+      if (idx <= rawIdx && idx > closestIdx) {
+        closestIdx = idx;
+        bestChar = char;
+      }
+    }
+  }
+  if (bestChar) {
+    const rect = bestChar.getBoundingClientRect();
+    window.scrollTo(0, rect.top + window.scrollY - 80);
+  }
+}
+
+function enterEditMode() {
+  isEditMode = true;
+  if (isReadAloud) stopReadAloud();
+  const container = document.getElementById('readerContent');
+  // Record the pixel scroll position before editing (for exact restore on exit)
+  container._scrollTopBeforeEdit = window.scrollY;
+  // Also record the first visible character's raw index (for editing alignment)
+  const firstVisibleIdx = getFirstVisibleRawIdx();
+  // Switch to plain text editing: fill with rawText
+  container.setAttribute('contenteditable', 'true');
+  container.innerText = rawText;
+  container.style.outline = '2px solid #4A90D9';
+  container.style.borderRadius = '16px';
+  // Scroll to the same text position after DOM settles
+  requestAnimationFrame(() => {
+    scrollToRawIdxInEditable(firstVisibleIdx);
+  });
+  // Update button text
+  document.getElementById('headerEditBtn').textContent = '💾';
+  document.getElementById('headerEditBtn').title = '保存';
+  document.getElementById('headerEditBtn').style.background = '#4CAF50';
+  document.getElementById('headerEditBtn').style.color = '#fff';
+}
+
+function exitEditMode() {
+  const container = document.getElementById('readerContent');
+  // Get the pixel scroll position saved when entering edit mode
+  const savedWindowScroll = container._scrollTopBeforeEdit || 0;
+  // Get edited text
+  const newText = container.innerText;
+  container.removeAttribute('contenteditable');
+  container.style.outline = '';
+  isEditMode = false;
+
+  // Restore button
+  document.getElementById('headerEditBtn').textContent = '✏';
+  document.getElementById('headerEditBtn').title = '编辑';
+  document.getElementById('headerEditBtn').style.background = '';
+  document.getElementById('headerEditBtn').style.color = '';
+
+  // Check if text changed
+  if (newText !== rawText) {
+    rawText = newText;
+    // Re-render with char spans
+    renderText(rawText);
+    // Save to database
+    if (currentArticleName) {
+      dbSaveArticle(currentArticleName, rawText);
+    }
+  } else {
+    // No change, just re-render to restore char spans
+    renderText(rawText);
+  }
+  // Restore exact pixel scroll position (layout is identical if text unchanged)
+  requestAnimationFrame(() => {
+    window.scrollTo(0, savedWindowScroll);
+  });
+}
+
+async function switchUser(user) {
+  if (user === currentUser) return;
+  if (isReadAloud) stopReadAloud();
+
+  currentUser = user;
+
+  // Update UI
+  document.getElementById('user1Btn').classList.toggle('active', user === 'user1');
+  document.getElementById('user2Btn').classList.toggle('active', user === 'user2');
+  document.getElementById('currentUserName').textContent = '当前：' + (user === 'user1' ? '用户一' : '用户二');
+
+  // Go back to home and reload data for the new user
+  document.getElementById('uploadArea').style.display = '';
+  document.getElementById('userSwitcher').style.display = '';
+  document.getElementById('reader').classList.remove('show');
+  document.getElementById('headerHomeBtn').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+  rawText = '';
+  lastReadStartIndex = -1;
+
+  // Reload all user data
+  await loadCollections();
+  await loadRemovedNotes();
+  renderCollections();
+  await loadSettings();
+  await loadParaReadRecords();
+  updateReadStatsDisplay();
+  await renderArticleList();
+}
+
+function openSettings() {
+  closeCollections();
+  document.getElementById('settingsOverlay').classList.add('show');
+  document.getElementById('settingsPanel').classList.add('show');
+}
+
+function toggleSettings() {
+  const isOpen = document.getElementById('settingsPanel').classList.contains('show');
+  if (isOpen) {
+    closeSettings();
+  } else {
+    openSettings();
+  }
+}
+
+function closeSettings() {
+  document.getElementById('settingsOverlay').classList.remove('show');
+  document.getElementById('settingsPanel').classList.remove('show');
+}
+
+// ============================================================
+//  SEARCH
+// ============================================================
+function toggleSearch() {
+  const searchBar = document.getElementById('searchBar');
+  if (searchBar.classList.contains('show')) {
+    closeSearch();
+  } else {
+    searchBar.classList.add('show');
+    document.getElementById('searchInput').focus();
+  }
+}
+
+function closeSearch() {
+  clearSearchHighlights();
+  document.getElementById('searchBar').classList.remove('show');
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchCount').textContent = '';
+  searchResults = [];
+  currentSearchIndex = -1;
+}
+
+function clearSearchHighlights() {
+  const highlights = document.querySelectorAll('.search-highlight');
+  highlights.forEach(el => {
+    const parent = el.parentNode;
+    parent.insertBefore(document.createTextNode(el.textContent), el);
+    parent.removeChild(el);
+    parent.normalize();
+  });
+}
+
+function performSearch() {
+  const keyword = document.getElementById('searchInput').value.trim();
+  if (!keyword) {
+    clearSearchHighlights();
+    document.getElementById('searchCount').textContent = '';
+    searchResults = [];
+    currentSearchIndex = -1;
+    return;
+  }
+
+  clearSearchHighlights();
+
+  if (!isEditMode) {
+    const container = document.getElementById('readerContent');
+    const textNodes = [];
+    const textParts = [];
+
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null, false);
+    let node;
+    while ((node = walker.nextNode())) {
+      textNodes.push(node);
+      textParts.push(node.textContent);
+    }
+
+    const domText = textParts.join('');
+    const regex = new RegExp(escapeRegex(keyword), 'gi');
+    let match;
+    searchResults = [];
+
+    while ((match = regex.exec(domText)) !== null) {
+      const matchStart = match.index;
+      const matchEnd = matchStart + match[0].length;
+      const resultSpans = [];
+
+      let currentPos = 0;
+      for (let i = 0; i < textNodes.length; i++) {
+        const textNode = textNodes[i];
+        const nodeLen = textNode.textContent.length;
+        const nodeEnd = currentPos + nodeLen;
+
+        if (nodeEnd > matchStart && currentPos < matchEnd) {
+          const spanStart = Math.max(0, matchStart - currentPos);
+          const spanEnd = Math.min(nodeLen, matchEnd - currentPos);
+          const spanText = textNode.textContent.substring(spanStart, spanEnd);
+
+          const span = document.createElement('span');
+          span.className = 'search-highlight';
+          span.textContent = spanText;
+
+          if (spanStart === 0 && spanEnd === nodeLen) {
+            textNode.parentNode.replaceChild(span, textNode);
+            textNodes[i] = span;
+          } else if (spanStart === 0) {
+            textNode.textContent = textNode.textContent.substring(spanEnd);
+            textNode.parentNode.insertBefore(span, textNode);
+            textNodes.splice(i, 0, span);
+            i++;
+          } else if (spanEnd === nodeLen) {
+            textNode.textContent = textNode.textContent.substring(0, spanStart);
+            textNode.parentNode.insertBefore(span, textNode.nextSibling);
+            textNodes.splice(i + 1, 0, span);
+            i++;
+          } else {
+            const before = document.createTextNode(textNode.textContent.substring(0, spanStart));
+            const after = document.createTextNode(textNode.textContent.substring(spanEnd));
+            textNode.parentNode.insertBefore(before, textNode);
+            textNode.parentNode.insertBefore(span, textNode);
+            textNode.parentNode.insertBefore(after, textNode.nextSibling);
+            textNode.parentNode.removeChild(textNode);
+            textNodes.splice(i, 1, before, span, after);
+            i += 2;
+          }
+          resultSpans.push(span);
+        }
+        currentPos = nodeEnd;
+      }
+
+      if (resultSpans.length > 0) {
+        searchResults.push(resultSpans);
+      }
+    }
+  } else {
+    const container = document.getElementById('readerContent');
+    const text = container.innerText;
+    const regex = new RegExp(escapeRegex(keyword), 'gi');
+    let match;
+    searchResults = [];
+    while ((match = regex.exec(text)) !== null) {
+      searchResults.push({ start: match.index, end: regex.lastIndex, text: match[0] });
+    }
+    container.focus();
+    window.find(keyword, false, false, true, false, false, false);
+  }
+
+  currentSearchIndex = searchResults.length > 0 ? 0 : -1;
+  updateSearchCount();
+}
+
+function updateSearchCount() {
+  const keyword = document.getElementById('searchInput').value.trim();
+  if (!keyword || searchResults.length === 0) {
+    document.getElementById('searchCount').textContent = '';
+    document.getElementById('searchPrevBtn').disabled = true;
+    document.getElementById('searchNextBtn').disabled = true;
+  } else {
+    document.getElementById('searchCount').textContent = `${currentSearchIndex >= 0 ? currentSearchIndex + 1 : 0}/${searchResults.length}`;
+    document.getElementById('searchPrevBtn').disabled = false;
+    document.getElementById('searchNextBtn').disabled = false;
+  }
+}
+
+function searchNext() {
+  if (searchResults.length === 0) return;
+  currentSearchIndex = (currentSearchIndex + 1) % searchResults.length;
+  if (isEditMode) {
+    const keyword = document.getElementById('searchInput').value.trim();
+    window.find(keyword, false, false, true, false, false, false);
+  } else {
+    scrollToSearchResult();
+  }
+  updateSearchCount();
+}
+
+function searchPrev() {
+  if (searchResults.length === 0) return;
+  currentSearchIndex = (currentSearchIndex - 1 + searchResults.length) % searchResults.length;
+  if (isEditMode) {
+    const keyword = document.getElementById('searchInput').value.trim();
+    window.find(keyword, false, true, true, false, false, false);
+  } else {
+    scrollToSearchResult();
+  }
+  updateSearchCount();
+}
+
+function scrollToSearchResult() {
+  if (!isEditMode) {
+    const resultSpans = searchResults[currentSearchIndex];
+    if (resultSpans && resultSpans.length > 0) {
+      resultSpans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  } else {
+    const result = searchResults[currentSearchIndex];
+    if (result) {
+      const container = document.getElementById('readerContent');
+      container.focus();
+      const selection = window.getSelection();
+      const range = document.createRange();
+
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null, false);
+      let textNode = walker.nextNode();
+      let currentPos = 0;
+
+      while (textNode) {
+        const nodeLen = textNode.textContent.length;
+        if (currentPos + nodeLen > result.start) {
+          const offset = result.start - currentPos;
+          range.setStart(textNode, offset);
+
+          let endNode = textNode;
+          let endOffset = offset + result.end - result.start;
+          while (endOffset > endNode.textContent.length) {
+            endOffset -= endNode.textContent.length;
+            endNode = walker.nextNode();
+            if (!endNode) break;
+          }
+
+          if (endNode) {
+            range.setEnd(endNode, endOffset);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            range.startContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          break;
+        }
+        currentPos += nodeLen;
+        textNode = walker.nextNode();
+      }
+    }
+  }
+}
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// ============================================================
+//  ARTICLE LANGUAGE SETTINGS (per-article persistence)
+// ============================================================
+async function saveArticleLangSettings() {
+  if (!currentArticleName) return;
+  try {
+    const db = await openDB();
+    const tx = db.transaction('article_lang', 'readwrite');
+    tx.objectStore('article_lang').put({
+      name: currentArticleName,
+      queryEngine: document.getElementById('queryEngineSelect').value,
+      speechLang: document.getElementById('speechLangSelect').value,
+      speechVoice: document.getElementById('speechVoiceSelect').value,
+      speechRate: document.getElementById('speechRateRange').value,
+      speechMode: document.getElementById('speechModeSelect').value,
+      speechPause: document.getElementById('speechPauseRange').value
+    });
+  } catch(e) { /* silent */ }
+}
+
+async function loadArticleLangSettings(name) {
+  try {
+    const db = await openDB();
+    const tx = db.transaction('article_lang', 'readonly');
+    const req = tx.objectStore('article_lang').get(name);
+    return new Promise(resolve => {
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch(e) { return null; }
+}
+
+function applyArticleLangSettings(settings) {
+  if (!settings) return;
+  if (settings.queryEngine) {
+    queryEngine = settings.queryEngine;
+    document.getElementById('queryEngineSelect').value = settings.queryEngine;
+  }
+  const pendingVoice = settings.speechVoice;
+  if (settings.speechLang) {
+    document.getElementById('speechLangSelect').value = settings.speechLang;
+    populateVoices();
+  }
+  if (pendingVoice) {
+    document.getElementById('speechVoiceSelect').value = pendingVoice;
+    window._pendingSpeechVoice = pendingVoice;
+  }
+  if (settings.speechRate) {
+    document.getElementById('speechRateRange').value = settings.speechRate;
+    document.getElementById('speechRateVal').textContent = settings.speechRate;
+  }
+  if (settings.speechMode) {
+    document.getElementById('speechModeSelect').value = settings.speechMode;
+  }
+  if (settings.speechPause) {
+    document.getElementById('speechPauseRange').value = settings.speechPause;
+    document.getElementById('speechPauseVal').textContent = settings.speechPause;
+  }
+  populateVoices();
+}
+
+// ============================================================
+//  TEXT RENDER
+// ============================================================
+// Auto-detect language (Chinese vs English) and switch query engine + TTS language
+// Detect if article text follows an alternating Chinese-English line pattern
+function detectAlternateZhEn(text) {
+  const lines = text.split(/\n/).filter(l => l.trim().length > 0);
+  if (lines.length < 2) return null;
+
+  // Classify each line: if >= 80% of non-whitespace, non-punctuation chars are English letters → English line, else Chinese
+  function isEnLine(line) {
+    let enCount = 0, total = 0;
+    for (const ch of line) {
+      if (/\s/.test(ch)) continue;
+      if (/[a-zA-Z]/.test(ch)) { enCount++; total++; }
+      else if (/[\u4e00-\u9fff\u3400-\u4dbf]/.test(ch)) { total++; }
+      // punctuation is ignored for ratio
+    }
+    if (total === 0) return false;
+    return enCount / total >= 0.8;
+  }
+
+  const types = lines.map(l => isEnLine(l) ? 'en' : 'zh');
+
+  // Check if it strictly alternates (en,zh,en,zh,... or zh,en,zh,en,...)
+  let matchCount = 0;
+  for (let i = 1; i < types.length; i++) {
+    if (types[i] !== types[i - 1]) matchCount++;
+  }
+  // For alternating pattern, matchCount should be lines.length - 1
+  if (matchCount < lines.length - 2) return null; // allow at most 1 break in alternation
+
+  // Determine first line type
+  const firstType = types[0];
+  // Build mapping: for each English line, find its paired Chinese line
+  const enToZh = {};
+  const zhToEn = {};
+  for (let i = 0; i < lines.length; i++) {
+    if (types[i] === 'en') {
+      // paired Chinese is next line if next is zh, else previous line
+      let pairedZh = null;
+      if (i + 1 < lines.length && types[i + 1] === 'zh') pairedZh = lines[i + 1];
+      else if (i - 1 >= 0 && types[i - 1] === 'zh') pairedZh = lines[i - 1];
+      enToZh[i] = pairedZh;
+    }
+  }
+
+  return { types, enToZh, firstType };
+}
+
+let currentAlternateMode = null; // null or { types, enToZh, firstType } from detectAlternateZhEn
+
+async function detectAndSetLanguage(text) {
+  // First, try to restore per-article language settings
+  if (currentArticleName) {
+    const saved = await loadArticleLangSettings(currentArticleName);
+    if (saved) {
+      applyArticleLangSettings(saved);
+      return;
+    }
+  }
+  // No saved settings: auto-detect
+  let cnCount = 0, enCount = 0;
+  for (const ch of text) {
+    if (/[\u4e00-\u9fff\u3400-\u4dbf]/.test(ch)) cnCount++;
+    else if (/[a-zA-Z]/.test(ch)) enCount++;
+  }
+  if (cnCount + enCount === 0) return; // no detectable chars
+  const isEnglish = enCount > cnCount;
+  const newEngine = isEnglish ? 'en' : 'zh';
+  queryEngine = newEngine;
+  document.getElementById('queryEngineSelect').value = newEngine;
+  // Auto-switch TTS language
+  const newLang = isEnglish ? 'en-US' : 'zh-CN';
+  document.getElementById('speechLangSelect').value = newLang;
+  populateVoices();
+  // Switch to saved voice for this language, or use default
+  if (voiceByLang[newLang]) {
+    document.getElementById('speechVoiceSelect').value = voiceByLang[newLang];
+  }
+  // Save system settings to update voiceByLang mapping
+  await saveSettings();
+  // Save as this article's language settings
+  await saveArticleLangSettings();
+}
+
+function renderText(text) {
+  const container = document.getElementById('readerContent');
+  // Set language mode class for paragraph indentation
+  container.classList.toggle('zh-mode', queryEngine === 'zh');
+  // Split into paragraphs for speaker icons
+  const paragraphs = text.split(/\n/);
+
+  // In alternate Zh-En mode, build a mapping of non-empty line indices
+  let altMode = null;
+  let nonEmptyIndices = []; // maps non-empty line index -> paragraph array index
+  if (currentAlternateMode) {
+    altMode = currentAlternateMode;
+    for (let i = 0; i < paragraphs.length; i++) {
+      if (paragraphs[i].trim().length > 0) nonEmptyIndices.push(i);
+    }
+  }
+
+  let html = '';
+  let rawIdx = 0; // track position in rawText
+  let paraIndex = 0; // actual paragraph index (skipping empty lines)
+  let nonEmptyIdx = 0; // index into nonEmptyIndices (for alternate mode)
+  let lastWasEmpty = false; // for collapsing consecutive empty lines to at most 1
+
+  for (let p = 0; p < paragraphs.length; p++) {
+    const para = paragraphs[p];
+
+    // Empty line = line break (collapse consecutive empty lines to at most 1)
+    if (para.trim().length === 0) {
+      if (!lastWasEmpty) {
+        html += '<span class="para-gap empty-line"></span>';
+      }
+      lastWasEmpty = true;
+      rawIdx += para.length + 1; // +1 for the \n
+      continue;
+    }
+    lastWasEmpty = false;
+
+    // In alternate mode, skip Chinese lines
+    if (altMode) {
+      const neIdx = nonEmptyIdx; // position in the non-empty filtered list
+      nonEmptyIdx++;
+      if (altMode.types[neIdx] === 'zh') {
+        // Advance rawIdx same as normal: para.length for chars + 1 for \n
+        rawIdx += para.length + 1;
+        continue;
+      }
+    }
+
+    const currentParaIdx = paraIndex;
+    paraIndex++;
+
+    // Check for # heading prefix (1 or more #, treated as heading)
+    const headingMatch = para.match(/^(#+)\s*/);
+    let paraContent = para;
+    let headingLevel = 0;
+    if (headingMatch) {
+      const prefixLen = headingMatch[0].length;
+      headingLevel = headingMatch[1].length;
+      paraContent = para.substring(prefixLen);
+      rawIdx += prefixLen; // advance rawIdx past the # prefix
+    }
+
+    // Start paragraph block wrapper for content-visibility optimization
+    // Chinese mode: skip text-indent if original paragraph already has leading whitespace
+    const hasLeadingSpace = queryEngine === 'zh' && /^\s/.test(para);
+    const headingClass = headingMatch ? (headingLevel >= 2 ? ' para-heading-large' : ' para-heading-bold') : '';
+    html += `<div class="para-block${hasLeadingSpace ? ' no-indent' : ''}${headingClass}">`;
+
+    // In alternate mode, wrap with zh-en-para for tooltip
+    if (altMode) {
+      const neIdx = nonEmptyIdx - 1; // the non-empty index for this English line
+      const zhText = altMode.enToZh[neIdx] || '';
+      // We'll close the wrapper after word count and checkbox
+      html += `<span class="zh-en-para">`;
+      // Store the zh text to append later; use a data attribute approach
+      // Actually, let's build the content first, then close with tooltip
+    }
+
+    // Add paragraph speaker icon
+    const paraStartRawIdx = rawIdx;
+    html += `<span class="para-speaker" data-para-start="${paraStartRawIdx}" onclick="readFromPara(${paraStartRawIdx})" title="从此段开始朗读">🔈</span>`;
+
+    // Render characters in this paragraph
+    let engBuf = '';
+    let engStartIdx = 0;
+    function flushEngBuf() {
+      if (engBuf) {
+        const ew = engBuf.trim();
+        if (ew.length > 0) {
+          const colKey = resolveCollectionKey(ew);
+          const isCollected = colKey ? isInFilteredCollection(colKey) : false;
+          html += `<span class="char${isCollected ? ' collected' : ''}" data-char="${ew}" data-raw-idx="${engStartIdx}" onclick="openEnglishSpan(this)" style="cursor:pointer;">${escapeHtml(engBuf)}`;
+          if (isCollected) {
+            const item = collections[colKey];
+            const pinyin = item.pinyin || '';
+            const translation = item.translation || '';
+            const note = item.note || '';
+            const firstMeaning = getFirstChineseWord(translation);
+            let tip = pinyin;
+            if (firstMeaning) tip += (tip ? ' | ' : '') + firstMeaning;
+            if (note) tip += (tip ? ' | ' : '') + note;
+            html += `<span class="char-tooltip">${escapeHtml(tip)}</span>`;
+          }
+          html += '</span>';
+        }
+        engBuf = '';
+      }
+    }
+    for (let i = 0; i < paraContent.length; i++) {
+      const ch = paraContent[i];
+      rawIdx++;
+      if (ch === ' ' || ch === '\t' || ch === '\r') {
+        flushEngBuf();
+        html += ch;
+      } else {
+        const isCJK = /[\u4e00-\u9fff\u3400-\u4dbf]/.test(ch);
+        const isEng = /[a-zA-Z'-]/.test(ch);
+        if (isCJK) {
+          flushEngBuf();
+          const isCollected = isInFilteredCollection(ch);
+          html += `<span class="char${isCollected ? ' collected' : ''}" data-char="${ch}" data-raw-idx="${rawIdx - 1}" onclick="openCharModal(this)">${ch}`;
+          if (isCollected) {
+            const pinyin = collections[ch].pinyin || '';
+            const note = collections[ch].note || '';
+            let tip = pinyin;
+            if (note) tip += ' | ' + note;
+            html += `<span class="char-tooltip">${escapeHtml(tip)}</span>`;
+          }
+          html += '</span>';
+        } else if (isEng && queryEngine === 'en') {
+          if (!engBuf) engStartIdx = rawIdx - 1;
+          engBuf += ch;
+        } else {
+          flushEngBuf();
+          html += escapeHtml(ch);
+        }
+      }
+    }
+    flushEngBuf();
+
+    // Add word count (superscript, small font)
+    const wordCount = countWordsWithoutPunctuation(paraContent);
+    if (altMode) {
+      const neIdx = nonEmptyIdx - 1;
+      const zhText = altMode.enToZh[neIdx] || '';
+      html += `<span class="para-word-count zh-en-toggle" onclick="toggleZhEnTranslation(this)">${wordCount}字</span>`;
+      html += `<span class="zh-en-tooltip">${escapeHtml(zhText)}</span>`;
+    } else {
+      html += `<span class="para-word-count">${wordCount}字</span>`;
+    }
+
+    // Add checkbox with date as title
+    const record = getParaReadRecord(currentArticleName, currentParaIdx);
+    const isChecked = record ? 'checked disabled' : '';
+    const dateTitle = record ? ` title="${record.date} 已读"` : '';
+    html += `<input type="checkbox" class="para-checkbox" data-para-index="${currentParaIdx}" data-word-count="${wordCount}" ${isChecked}${dateTitle} onchange="onParaCheckboxChange(this)">`;
+
+    // Close zh-en-para wrapper
+    if (altMode) {
+      html += `</span>`;
+    }
+
+    // Close paragraph block wrapper
+    html += `</div>`;
+
+    // Add line break after paragraph (unless last or next is empty line)
+    if (p < paragraphs.length - 1 && paragraphs[p + 1].trim().length > 0) {
+      html += '<span class="para-gap"></span>';
+      rawIdx++; // for the \n
+    }
+  }
+  container.innerHTML = html;
+
+  // Highlight collected multi-char words in the text
+  highlightCollectedWords();
+}
+
+function toggleZhEnTranslation(el) {
+  const paraWrap = el.closest('.zh-en-para');
+  if (!paraWrap) return;
+  paraWrap.classList.toggle('active');
+}
+
+async function onParaCheckboxChange(checkbox) {
+  if (!checkbox.checked) {
+    // Prevent unchecking - re-check it
+    checkbox.checked = true;
+    return;
+  }
+  const paraIndex = parseInt(checkbox.dataset.paraIndex);
+  const wordCount = parseInt(checkbox.dataset.wordCount);
+
+  // Check if there are unread paragraphs before this one
+  const allCheckboxes = document.querySelectorAll('.para-checkbox');
+  const unreadBefore = [];
+  allCheckboxes.forEach(cb => {
+    const idx = parseInt(cb.dataset.paraIndex);
+    if (idx < paraIndex && !cb.checked) {
+      unreadBefore.push(cb);
+    }
+  });
+
+  if (unreadBefore.length > 0) {
+    const confirmed = confirm('是否将此段前所有未读段落都标记为已读？\n选择"取消"则只标记当前段。');
+    if (confirmed) {
+      for (const cb of unreadBefore) {
+        const idx = parseInt(cb.dataset.paraIndex);
+        const wc = parseInt(cb.dataset.wordCount);
+        cb.checked = true;
+        cb.disabled = true;
+        cb.title = getTodayStr() + ' 已读';
+        await saveParaReadRecord(currentArticleName, idx, wc);
+      }
+    }
+  }
+
+  // Save current paragraph record
+  await saveParaReadRecord(currentArticleName, paraIndex, wordCount);
+
+  // Disable checkbox (cannot uncheck) and set date title
+  checkbox.disabled = true;
+  checkbox.title = getTodayStr() + ' 已读';
+
+  // Update stats display
+  updateReadStatsDisplay();
+}
+
+function highlightCollectedWords() {
+  const wordKeys = Object.keys(collections).filter(k => k.length > 1 && isInFilteredCollection(k));
+  if (wordKeys.length === 0) return;
+
+  const chars = document.querySelectorAll('#readerContent .char');
+  if (chars.length === 0) return;
+
+  const charList = Array.from(chars);
+  const text = charList.map(span => span.dataset.char).join('');
+  const textLower = text.toLowerCase();
+
+  for (const word of wordKeys) {
+    // English word/phrase: match case-insensitively (e.g. "there" highlights "There")
+    const isEn = /^[a-zA-Z'\u2018\u2019\- ]+$/.test(word);
+    const needle = isEn ? word.toLowerCase() : word;
+    const haystack = isEn ? textLower : text;
+
+    // English multi-word phrase (contains space): match consecutive word spans separated by space text nodes
+    if (word.indexOf(' ') !== -1) {
+      const parts = word.split(' ');
+      const partsLower = parts.map(p => p.toLowerCase());
+      for (let si = 0; si <= charList.length - parts.length; si++) {
+        let match = true;
+        for (let p = 0; p < parts.length; p++) {
+          const spanChar = charList[si + p] ? charList[si + p].dataset.char : null;
+          if (spanChar === null || (isEn ? spanChar.toLowerCase() !== partsLower[p] : spanChar !== parts[p])) {
+            match = false; break;
+          }
+          // Check that word spans are adjacent (only whitespace between them)
+          if (p > 0) {
+            const prevSpan = charList[si + p - 1];
+            const currSpan = charList[si + p];
+            const between = document.createRange();
+            between.setStartAfter(prevSpan);
+            between.setEndBefore(currSpan);
+            const betweenText = between.toString();
+            if (!/^\s*$/.test(betweenText)) { match = false; break; }
+          }
+        }
+        if (match) {
+          for (let p = 0; p < parts.length; p++) {
+            charList[si + p].classList.add('collected', 'collected-phrase');
+            if (isInFilteredCollection(charList[si + p].dataset.char)) charList[si + p].classList.add('collected-single');
+          }
+        }
+      }
+      continue;
+    }
+
+    let idx = 0;
+    while ((idx = haystack.indexOf(needle, idx)) !== -1) {
+      // For English word span (one span = whole word), match directly
+      if (charList[idx] && (isEn ? charList[idx].dataset.char.toLowerCase() === needle : charList[idx].dataset.char === word)) {
+        charList[idx].classList.add('collected', 'collected-phrase');
+      } else {
+        // For Chinese multi-char word: highlight each individual char span,
+        // but only if the word fits within consecutive single-char spans
+        let valid = true;
+        for (let i = 0; i < word.length; i++) {
+          if (!charList[idx + i] || charList[idx + i].dataset.char.length > 1) {
+            valid = false;
+            break;
+          }
+        }
+        if (valid) {
+          for (let i = 0; i < word.length; i++) {
+            const span = charList[idx + i];
+            span.classList.add('collected', 'collected-phrase');
+            if (isInFilteredCollection(span.dataset.char)) span.classList.add('collected-single');
+          }
+        }
+      }
+      idx += 1;
+    }
+  }
+}
+
+function updateFontSize(val) {
+  document.getElementById('readerContent').style.fontSize = val + 'px';
+  document.getElementById('fontSizeVal').textContent = val;
+  saveSettings();
+}
+
+function updateFontFamily(val) {
+  document.getElementById('readerContent').style.fontFamily = val;
+  saveSettings();
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Extract the first Chinese word/phrase from a definition string (e.g. "vt. 采用；收养" -> "采用")
+function getFirstChineseWord(text) {
+  return '';
+  // if (!text) return '';
+  // // Remove leading English POS tags like "vt.", "n.", "adj." etc.
+  // text1 = text.replace(/^[a-zA-Z]+\.\s*/, '');  
+  // // Match the first continuous Chinese character sequence
+  // const match = text1.match(/[\u4e00-\u9fff]+/);
+  // return match ? text.split(match[0])[0] + match[0] : '';
+}
+
+// ============================================================
+//  CHARACTER MODAL
+// ============================================================
+function openCharModal(el) {
+  // In edit mode, do not open char modal
+  if (isEditMode) return;
+  // Support both DOM element and plain char string
+  let ch, isElement = false;
+  if (typeof el === 'string') {
+    ch = el;
+    // Close existing modal when opened from collection
+    closeModal();
+  } else {
+    ch = el.dataset.char;
+    isElement = true;
+  }
+  if (!ch) return;
+
+  // If this char is part of a word selection, open word modal instead
+  if (isElement && el.classList.contains('word-selection') && el.dataset.selectedWord) {
+    openWordModal(el.dataset.selectedWord);
+    return;
+  }
+
+  currentChar = ch;
+
+  // Find paragraph start index in rawText (only when clicking from reader)
+  if (isElement && rawText) {
+    const allChars = document.querySelectorAll('#readerContent .char');
+    const charIndex = Array.from(allChars).indexOf(el);
+    if (charIndex >= 0) {
+      let domIdx = 0;
+      for (let i = 0; i < rawText.length; i++) {
+        if (/[\u4e00-\u9fff\u3400-\u4dbf]/.test(rawText[i])) {
+          if (domIdx === charIndex) {
+            let paraStart = i;
+            while (paraStart > 0 && rawText[paraStart - 1] !== '\n') paraStart--;
+            while (paraStart < rawText.length && (rawText[paraStart] === ' ' || rawText[paraStart] === '\t')) paraStart++;
+            lastReadStartIndex = paraStart;
+            break;
+          }
+          domIdx++;
+        }
+      }
+    }
+  }
+
+  document.getElementById('modalChar').textContent = ch;
+  // Restore note: prefer active collection, fall back to saved removed note
+  const restoredNote = collections[ch] ? (collections[ch].note || '') : (removedNotes[ch] || '');
+  document.getElementById('modalNotes').value = restoredNote;
+
+  // Update labels for Chinese
+  document.getElementById('modalPinyinLabel').textContent = '汉语拼音';
+
+  // Star state
+  const starBtn = document.getElementById('modalStar');
+  starBtn.textContent = collections[ch] ? '★' : '☆';
+  starBtn.className = 'star-btn' + (collections[ch] ? ' active' : '');
+
+  // Category selector
+  const categorySelector = document.getElementById('modalCategorySelector');
+  const categoryVal = document.getElementById('modalCategoryValue');
+  categoryVal.textContent = collections[ch] ? (collections[ch].category || '未掌握') : lastUsedCategory;
+  categorySelector.classList.toggle('disabled', !collections[ch]);
+
+  // Auto-collect immediately if enabled (pinyin will be filled in later by fetchCharInfo)
+  const autoCollect = document.getElementById('autoCollectCheckbox');
+  if (autoCollect && autoCollect.checked && !collections[ch]) {
+    collections[ch] = { pinyin: '', translation: '', note: removedNotes[ch] || '', category: lastUsedCategory, order: Date.now() };
+    persistCollections();
+    renderCollections();
+    starBtn.textContent = '★';
+    starBtn.className = 'star-btn active';
+    categorySelector.classList.remove('disabled');
+    if (rawText) renderText(rawText);
+  }
+
+  // Load stroke animation for Chinese
+  loadStrokeAnimation(ch);
+
+  document.getElementById('modalOverlay').classList.add('show');
+
+  // Show loading and fetch using Chinese engine
+  document.getElementById('modalPinyin').textContent = '加载中...';
+  document.getElementById('modalDefinition').textContent = '加载中...';
+  fetchCharInfo(ch);
+
+  // Auto-read after 1s
+  setTimeout(() => {
+    if (currentChar === ch) speakSingleChar(ch);
+  }, 1000);
+}
+
+function clearWordSelection() {
+  document.querySelectorAll('#readerContent .word-selection').forEach(el => {
+    el.classList.remove('word-selection');
+    el.removeAttribute('data-selected-word');
+  });
+}
+
+function handleTextSelection(e) {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+
+  const selectedText = selection.toString().trim();
+
+  if (queryEngine === 'en') {
+    // English mode: detect English words, highlight them like Chinese word selection
+    const engWords = selectedText.match(/[a-zA-Z'-]+/g);
+    if (!engWords || engWords.length === 0) return;
+    const word = engWords.join(' ').trim();
+    if (word.length < 2) return;
+    clearWordSelection();
+
+    // Find all .char spans within the selection range and highlight them
+    const range = selection.getRangeAt(0);
+    const chars = [];
+    document.querySelectorAll('#readerContent .char').forEach(span => {
+      const spanRange = document.createRange();
+      spanRange.selectNodeContents(span);
+      const isBefore = range.compareBoundaryPoints(Range.START_TO_END, spanRange) < 0;
+      const isAfter = range.compareBoundaryPoints(Range.END_TO_START, spanRange) > 0;
+      if (!isBefore && !isAfter) chars.push(span);
+    });
+    if (chars.length < 1) return;
+
+    chars.forEach(span => {
+      span.classList.add('word-selection');
+      span.dataset.selectedWord = word;
+    });
+    selection.removeAllRanges();
+    justSelectedWord = true;
+    e.stopPropagation();
+    return;
+  }
+
+  // Chinese mode: Filter only CJK chars
+  const cjkText = selectedText.replace(/[^\u4e00-\u9fff\u3400-\u4dbf]/g, '');
+  if (cjkText.length < 2) return;
+
+  // Clear previous selection highlight
+  clearWordSelection();
+
+  // Find all .char spans within the selection range
+  const range = selection.getRangeAt(0);
+  const chars = [];
+  // Walk through all char spans in readerContent and check if inside range
+  document.querySelectorAll('#readerContent .char').forEach(span => {
+    const spanRange = document.createRange();
+    spanRange.selectNodeContents(span);
+    // Check overlap
+    const isBefore = range.compareBoundaryPoints(Range.START_TO_END, spanRange) < 0;
+    const isAfter = range.compareBoundaryPoints(Range.END_TO_START, spanRange) > 0;
+    if (!isBefore && !isAfter) {
+      chars.push(span);
+    }
+  });
+
+  if (chars.length < 2) return;
+
+  // Highlight and attach click handler
+  chars.forEach(span => {
+    span.classList.add('word-selection');
+    span.dataset.selectedWord = cjkText;
+  });
+
+  // Clear native selection
+  selection.removeAllRanges();
+
+  // Mark that a word was just selected so the upcoming click event
+  // knows not to clear the highlight immediately
+  justSelectedWord = true;
+
+  // Prevent the click event from opening single-char modal immediately
+  // (the click will be handled by the .word-selection handler instead)
+  e.stopPropagation();
+}
+
+// English span click handler: use selected phrase if available, else single word
+function openEnglishSpan(el) {
+  if (el.classList.contains('word-selection') && el.dataset.selectedWord) {
+    openWordModal(el.dataset.selectedWord);
+  } else {
+    openWordModal(el.dataset.char);
+  }
+}
+
+function openWordModal(word) {
+  if (!word) return;
+  // 句首大写等统一转小写后再查询，加入收藏夹时也保存小写
+  word = word.toLowerCase();
+  // Close existing modal
+  closeModal();
+  currentChar = word; // reuse currentChar for simplicity
+
+  document.getElementById('modalChar').textContent = word;
+  // Restore note: prefer active collection, fall back to saved removed note
+  const restoredNote = collections[word] ? (collections[word].note || '') : (removedNotes[word] || '');
+  document.getElementById('modalNotes').value = restoredNote;
+
+  // Update labels for English
+  document.getElementById('modalPinyinLabel').textContent = '音标 (Phonetic)';
+
+  // Star state
+  const starBtn = document.getElementById('modalStar');
+  starBtn.style.visibility = '';
+  starBtn.textContent = collections[word] ? '★' : '☆';
+  starBtn.className = 'star-btn' + (collections[word] ? ' active' : '');
+
+  // Category selector
+  const categorySelector = document.getElementById('modalCategorySelector');
+  const categoryVal = document.getElementById('modalCategoryValue');
+  categoryVal.textContent = collections[word] ? (collections[word].category || '未掌握') : lastUsedCategory;
+  categorySelector.classList.toggle('disabled', !collections[word]);
+
+  // Auto-collect immediately if enabled (pinyin will be filled in later by fetchWordInfo)
+  const autoCollect = document.getElementById('autoCollectCheckbox');
+  if (autoCollect && autoCollect.checked && !collections[word]) {
+    collections[word] = { pinyin: '', translation: '', note: removedNotes[word] || '', category: lastUsedCategory, order: Date.now() };
+    persistCollections();
+    renderCollections();
+    starBtn.textContent = '★';
+    starBtn.className = 'star-btn active';
+    categorySelector.classList.remove('disabled');
+    if (rawText) renderText(rawText);
+  }
+
+  // Hide stroke animation section for multi-char words
+  document.getElementById('strokeImg').parentElement.parentElement.style.display = 'none';
+
+  document.getElementById('modalOverlay').classList.add('show');
+
+  // If already in collections, load phonetic directly
+  if (collections[word]) {
+    document.getElementById('modalPinyin').textContent = collections[word].pinyin || '未知';
+    document.getElementById('modalDefinition').textContent = '加载中...';
+    fetchEnglishWordInfo(word);
+  } else {
+    // Show loading and fetch using English engine
+    document.getElementById('modalPinyin').textContent = '加载中...';
+    document.getElementById('modalDefinition').textContent = '加载中...';
+    fetchEnglishWordInfo(word);
+  }
+
+  // Auto-read after 1s
+  setTimeout(() => {
+    if (currentChar === word) speakSingleChar(word);
+  }, 1000);
+}
+
+async function fetchWordInfo(word) {
+  let pinyin = '';
+
+  // Priority 1: local pinyin-pro
+  try {
+    if (window.pinyinPro && typeof window.pinyinPro.pinyin === 'function') {
+      pinyin = window.pinyinPro.pinyin(word) || '';
+    }
+  } catch (e) {}
+
+  // Try moedict for word definition (moedict supports multi-char entries)
+  let defText = '';
+  try {
+    const res = await fetch(`https://www.moedict.tw/raw/${encodeURIComponent(word)}`);
+    if (res.ok) {
+      const data = await res.json();
+      const defs = data.heteronyms && data.heteronyms[0] && data.heteronyms[0].definitions;
+      if (defs && defs.length) {
+        defs.forEach((d, i) => {
+          if (d.type) defText += `【${d.type}】`;
+          defText += d.def;
+          if (d.example) defText += `\n例：${d.example}`;
+          if (i < defs.length - 1) defText += '\n';
+        });
+      }
+      // Use online pinyin if local missing
+      if (!pinyin) {
+        pinyin = (data.heteronyms && data.heteronyms[0] && data.heteronyms[0].pinyin) || '';
+      }
+    }
+  } catch (err) {
+    console.error('Word dictionary fetch error:', err);
+  }
+
+  // Fallback: query each char separately
+  if (!defText) {
+    const charDefs = [];
+    for (const ch of word) {
+      if (/[\u4e00-\u9fff\u3400-\u4dbf]/.test(ch)) {
+        try {
+          const res = await fetch(`https://www.moedict.tw/raw/${encodeURIComponent(ch)}`);
+          if (res.ok) {
+            const data = await res.json();
+            const defs = data.heteronyms && data.heteronyms[0] && data.heteronyms[0].definitions;
+            if (defs && defs.length) {
+              const firstDef = defs[0];
+              let d = firstDef.def;
+              if (firstDef.type) d = `【${firstDef.type}】${d}`;
+              charDefs.push(`${ch}：${d}`);
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    if (charDefs.length) {
+      defText = charDefs.join('\n');
+    }
+  }
+
+  // Fallback pinyin
+  if (!pinyin) {
+    try {
+      const pyRes = await fetch(`https://pinyinapi.sstration.cn/api/v1/pinyin/${encodeURIComponent(word)}`);
+      if (pyRes.ok) {
+        const pyData = await pyRes.json();
+        if (pyData && pyData.pinyin) pinyin = pyData.pinyin;
+      }
+    } catch (e) {}
+  }
+
+  // Display pinyin
+  if (currentChar === word) {
+    document.getElementById('modalPinyin').textContent = pinyin || '未知';
+    document.getElementById('modalDefinition').textContent = defText || '暂无释义';
+  }
+
+  // Auto-collect (respect user setting)
+  const autoCollect = document.getElementById('autoCollectCheckbox');
+  if (pinyin && autoCollect && autoCollect.checked) {
+    autoCollectChar(word, pinyin);
+  } else if (collections[word] && pinyin) {
+    collections[word].pinyin = pinyin;
+    persistCollections();
+    updateCharTooltip(word);
+  }
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('show');
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  // Save note if any
+  saveCurrentNote();
+  currentChar = '';
+  // Reset star button visibility
+  document.getElementById('modalStar').style.visibility = '';
+  // Show stroke animation section back
+  document.getElementById('strokeImg').parentElement.parentElement.style.display = '';
+  // Refresh collections panel to show updated notes
+  renderCollections();
+}
+
+function speakSingleChar(ch) {
+  if (!ch || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(ch);
+  
+  const systemLang = document.getElementById('speechLangSelect').value;
+  const hasChinese = /[\u4e00-\u9fa5]/.test(ch);
+  let useLang = systemLang;
+  
+  if (hasChinese && systemLang !== 'zh-CN') {
+    useLang = 'zh-CN';
+  } else if (!hasChinese && systemLang !== 'en-US') {
+    useLang = 'en-US';
+  }
+  
+  utt.lang = useLang;
+  utt.rate = parseFloat(document.getElementById('speechRateRange').value);
+  utt.pitch = 1;
+  
+  if (useLang === systemLang) {
+    const voiceName = document.getElementById('speechVoiceSelect').value;
+    if (voiceName) {
+      const voice = speechVoices.find(v => v.name === voiceName);
+      if (voice) utt.voice = voice;
+    }
+  } else {
+    if (voiceByLang[useLang]) {
+      const savedVoice = speechVoices.find(v => v.name === voiceByLang[useLang]);
+      if (savedVoice) utt.voice = savedVoice;
+    }
+    if (!utt.voice) {
+      const defaultVoice = speechVoices.find(v => v.lang.startsWith(useLang.split('-')[0]));
+      if (defaultVoice) utt.voice = defaultVoice;
+    }
+  }
+  
+  window.speechSynthesis.speak(utt);
+}
+
+function speakChar() {
+  if (!currentChar) return;
+  speakSingleChar(currentChar);
+}
+
+function updateSpeechRate(val) {
+  document.getElementById('speechRateVal').textContent = val;
+  saveSettings();
+}
+
+function updateSpeechPause(val) {
+  document.getElementById('speechPauseVal').textContent = val;
+  saveSettings();
+}
+
+function onSpeechLangChange() {
+  const newLang = document.getElementById('speechLangSelect').value;
+  populateVoices();
+  if (voiceByLang[newLang]) {
+    document.getElementById('speechVoiceSelect').value = voiceByLang[newLang];
+  }
+}
+
+function onQueryEngineChange() {
+  queryEngine = document.getElementById('queryEngineSelect').value;
+  if (rawText) renderText(rawText);
+  saveArticleLangSettings();
+}
+
+function populateVoices() {
+  const lang = document.getElementById('speechLangSelect').value;
+  const select = document.getElementById('speechVoiceSelect');
+  const savedVoice = select.value;
+  select.innerHTML = '<option value="">系统默认</option>';
+  const filtered = speechVoices.filter(v => v.lang.startsWith(lang.split('-')[0]));
+  filtered.forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v.name;
+    opt.textContent = v.name;
+    select.appendChild(opt);
+  });
+  if (savedVoice) {
+    select.value = savedVoice;
+  }
+}
+
+function loadSpeechVoices() {
+  speechVoices = window.speechSynthesis.getVoices();
+  populateVoices();
+  // Restore saved voice
+  if (window._pendingSpeechVoice) {
+    document.getElementById('speechVoiceSelect').value = window._pendingSpeechVoice;
+    window._pendingSpeechVoice = null;
+  }
+}
+
+function testSpeechVoice() {
+  if (!window.speechSynthesis) { alert('您的浏览器不支持语音朗读'); return; }
+  window.speechSynthesis.cancel();
+  const lang = document.getElementById('speechLangSelect').value;
+  const testText = lang === 'zh-CN' ? '你好，这是一个语音测试' : lang === 'en-US' ? 'Hello, this is a speech test' : '测试';
+  const utt = new SpeechSynthesisUtterance(testText);
+  utt.lang = lang;
+  utt.rate = parseFloat(document.getElementById('speechRateRange').value);
+  utt.pitch = 1;
+  const voiceName = document.getElementById('speechVoiceSelect').value;
+  if (voiceName) {
+    const voice = speechVoices.find(v => v.name === voiceName);
+    if (voice) utt.voice = voice;
+  }
+  window.speechSynthesis.speak(utt);
+}
+
+// Read from a specific paragraph start index (called by para speaker icons)
+function readFromPara(startIdx) {
+  if (isReadAloud) {
+    stopReadAloud();
+  }
+  lastReadStartIndex = startIdx;
+  toggleReadAloud();
+}
+
+// Highlight the active para speaker icon
+function setActiveParaSpeaker(paraStart) {
+  document.querySelectorAll('.para-speaker').forEach(el => el.classList.remove('active'));
+  const el = document.querySelector(`.para-speaker[data-para-start="${paraStart}"]`);
+  if (el) el.classList.add('active');
+}
+
+function clearActiveParaSpeaker() {
+  document.querySelectorAll('.para-speaker').forEach(el => el.classList.remove('active'));
+}
+
+// ============================================================
+//  READ ALOUD
+// ============================================================
+let isReadAloud = false;
+let isEditMode = false;
+let readAloudTimer = null;
+let lastSpeakingEl = null;
+
+function clearSpeakingHighlight() {
+  document.querySelectorAll('#readerContent .char.speaking').forEach(el => {
+    el.classList.remove('speaking');
+  });
+  lastSpeakingEl = null;
+}
+
+function highlightCharAtRawIdx(idx) {
+  clearSpeakingHighlight();
+  if (idx < 0 || idx >= rawText.length) return;
+  const el = document.querySelector(`#readerContent .char[data-raw-idx="${idx}"]`);
+  if (el) {
+    el.classList.add('speaking');
+    // Only scroll when the element is outside the visible viewport
+    const rect = el.getBoundingClientRect();
+    const viewH = window.innerHeight;
+    if (rect.top < 80 || rect.bottom > viewH - 40) {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    lastSpeakingEl = el;
+  }
+}
+
+// Move to the next CJK char in rawText starting from idx (inclusive)
+function nextCjkIdx(idx) {
+  let i = idx;
+  while (i < rawText.length) {
+    if (/[\u4e00-\u9fff\u3400-\u4dbf]/.test(rawText[i])) return i;
+    i++;
+  }
+  return -1;
+}
+
+// Split a paragraph text into sentence segments by punctuation
+// Returns array of {start, end, text} where start/end are offsets within paraText
+function splitIntoSentences(paraText) {
+  const segments = [];
+  let segStart = 0;
+  for (let i = 0; i < paraText.length; i++) {
+    const ch = paraText[i];
+    // After a punctuation mark, end the current segment (include the punctuation)
+    if (/[，。、；：！？,.;?!;:…—·\u3001\uff01\uff0c\u3002\uff1b\uff1f\uff1a]/.test(ch)) {
+      segments.push({ start: segStart, end: i + 1, text: paraText.substring(segStart, i + 1) });
+      segStart = i + 1;
+    }
+  }
+  // Remaining text after last punctuation
+  if (segStart < paraText.length) {
+    segments.push({ start: segStart, end: paraText.length, text: paraText.substring(segStart) });
+  }
+  return segments;
+}
+
+// Highlight all .char elements within a sentence range [segStart, segEnd) in rawText coordinates
+function highlightSentenceAtRawRange(rawStart, rawEnd) {
+  clearSpeakingHighlight();
+  // Find the first char element inside the range and the last, then highlight all between
+  const allChars = document.querySelectorAll('#readerContent .char');
+  let firstInRange = null;
+  let lastInRange = null;
+  for (const el of allChars) {
+    const idx = parseInt(el.dataset.rawIdx);
+    if (idx >= rawStart && idx < rawEnd) {
+      if (!firstInRange) firstInRange = el;
+      el.classList.add('speaking');
+      lastInRange = el;
+    }
+  }
+  // Scroll to the first highlighted element
+  if (firstInRange) {
+    const rect = firstInRange.getBoundingClientRect();
+    const viewH = window.innerHeight;
+    if (rect.top < 80 || rect.bottom > viewH - 40) {
+      firstInRange.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    lastSpeakingEl = firstInRange;
+  }
+}
+
+function toggleReadAloud() {
+  if (!window.speechSynthesis) { alert('您的浏览器不支持语音朗读'); return; }
+
+  if (isReadAloud) {
+    stopReadAloud();
+    return;
+  }
+
+  if (!rawText) { alert('请先导入文件'); return; }
+
+  // Determine start position
+  let startIdx = 0;
+  if (lastReadStartIndex >= 0 && lastReadStartIndex < rawText.length) {
+    startIdx = lastReadStartIndex;
+  }
+
+  // Split text into paragraphs from startIdx
+  const remaining = rawText.substring(startIdx);
+  const paragraphs = remaining.split(/\n+/).filter(p => p.trim().length > 0);
+
+  if (paragraphs.length === 0) { alert('没有可朗读的内容'); return; }
+
+  isReadAloud = true;
+
+  const lang = document.getElementById('speechLangSelect').value;
+  const rate = parseFloat(document.getElementById('speechRateRange').value);
+  const voiceName = document.getElementById('speechVoiceSelect').value;
+
+  let paraIdx = 0;
+  let paraRawStart = startIdx;
+  // Sentence-level highlight state
+  let sentences = [];
+  let sentIdx = 0;
+
+  function startHighlightTimer(paraText) {
+    // Split paragraph into sentence segments
+    sentences = splitIntoSentences(paraText);
+    sentIdx = 0;
+    if (sentences.length > 0) {
+      highlightSentenceAtRawRange(
+        paraRawStart + sentences[0].start,
+        paraRawStart + sentences[0].end
+      );
+    }
+  }
+
+  function advanceToNextSentence(rawIdx) {
+    // Find the next sentence whose start is >= rawIdx
+    for (let i = 0; i < sentences.length; i++) {
+      const s = sentences[i];
+      const sRawStart = paraRawStart + s.start;
+      const sRawEnd = paraRawStart + s.end;
+      if (sRawStart >= rawIdx) {
+        sentIdx = i;
+        highlightSentenceAtRawRange(sRawStart, sRawEnd);
+        return;
+      }
+      // If rawIdx falls within this sentence, highlight it and move to next
+      if (rawIdx >= sRawStart && rawIdx < sRawEnd) {
+        sentIdx = i;
+        highlightSentenceAtRawRange(sRawStart, sRawEnd);
+        return;
+      }
+    }
+    // If no sentence found ahead, highlight the last one
+    if (sentences.length > 0) {
+      const last = sentences[sentences.length - 1];
+      sentIdx = sentences.length - 1;
+      highlightSentenceAtRawRange(paraRawStart + last.start, paraRawStart + last.end);
+    }
+  }
+
+  function stopHighlightTimer() {
+    // No interval to clear anymore
+  }
+
+  function speakNextPara() {
+    if (!isReadAloud || paraIdx >= paragraphs.length) {
+      stopReadAloud();
+      return;
+    }
+
+    // Strip ## heading prefix for TTS (consistent with renderText display)
+    let rawParaText = paragraphs[paraIdx];
+    const headingMatch = rawParaText.match(/^##(?!#)\s*/);
+    if (headingMatch) {
+      paraRawStart += headingMatch[0].length;
+      rawParaText = rawParaText.substring(headingMatch[0].length);
+    }
+
+    setActiveParaSpeaker(paraRawStart);
+
+    const text = rawParaText.trim();
+    const utt = new SpeechSynthesisUtterance(text);
+    
+    const hasChinese = /[\u4e00-\u9fa5]/.test(text);
+    let useLang = lang;
+    
+    if (hasChinese && lang !== 'zh-CN') {
+      useLang = 'zh-CN';
+    } else if (!hasChinese && lang !== 'en-US') {
+      useLang = 'en-US';
+    }
+    
+    utt.lang = useLang;
+    utt.rate = rate;
+    utt.pitch = 1;
+    
+    if (useLang === lang) {
+      if (voiceName) {
+        const voice = speechVoices.find(v => v.name === voiceName);
+        if (voice) utt.voice = voice;
+      }
+    } else {
+      if (voiceByLang[useLang]) {
+        const savedVoice = speechVoices.find(v => v.name === voiceByLang[useLang]);
+        if (savedVoice) utt.voice = savedVoice;
+      }
+      if (!utt.voice) {
+        const defaultVoice = speechVoices.find(v => v.lang.startsWith(useLang.split('-')[0]));
+        if (defaultVoice) utt.voice = defaultVoice;
+      }
+    }
+
+    // Use boundary event to advance sentence highlight when TTS reaches a word boundary
+    utt.onboundary = (e) => {
+      if (e.name === 'word' && e.charIndex >= 0) {
+        const rawIdx = paraRawStart + e.charIndex;
+        advanceToNextSentence(rawIdx);
+      }
+    };
+
+    utt.onend = () => {
+      stopHighlightTimer();
+      clearSpeakingHighlight();
+
+      const mode = document.getElementById('speechModeSelect').value;
+      const pauseSec = parseFloat(document.getElementById('speechPauseRange').value);
+
+      if (mode === 'loop') {
+        // Repeat current paragraph
+        if (isReadAloud) {
+          readAloudTimer = setTimeout(speakNextPara, pauseSec * 1000);
+        }
+      } else if (mode === 'single') {
+        stopReadAloud();
+      } else {
+        // continuous: advance to next paragraph
+        paraIdx++;
+        paraRawStart += text.length;
+        while (paraRawStart < rawText.length && (rawText[paraRawStart] === '\n' || rawText[paraRawStart] === '\r')) {
+          paraRawStart++;
+        }
+        if (paraIdx < paragraphs.length && isReadAloud) {
+          readAloudTimer = setTimeout(speakNextPara, pauseSec * 1000);
+        } else {
+          stopReadAloud();
+        }
+      }
+    };
+    utt.onerror = () => { stopReadAloud(); };
+
+    // Start highlight timer
+    startHighlightTimer(text);
+    window.speechSynthesis.speak(utt);
+  }
+
+  speakNextPara();
+}
+
+function stopReadAloud() {
+  isReadAloud = false;
+  if (readAloudTimer) { clearTimeout(readAloudTimer); readAloudTimer = null; }
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  clearSpeakingHighlight();
+  clearActiveParaSpeaker();
+}
+
+function saveCurrentNote() {
+  if (!currentChar) return;
+  const note = document.getElementById('modalNotes').value;
+  if (collections[currentChar]) {
+    collections[currentChar].note = note;
+  }
+  persistCollections();
+  updateCharTooltip(currentChar);
+}
+
+// ============================================================
+//  AUTO COLLECT
+// ============================================================
+function autoCollectChar(char, pinyin, translation) {
+  const wasNew = !collections[char];
+  // Only keep translation for English mode
+  const newTranslation = queryEngine !== 'zh' ? (translation || '') : '';
+  
+  if (collections[char]) {
+    collections[char].pinyin = pinyin;
+    if (newTranslation) collections[char].translation = newTranslation;
+  } else {
+    const oldNote = removedNotes[char] || '';
+    collections[char] = { pinyin: pinyin, translation: newTranslation, note: oldNote, category: lastUsedCategory, order: Date.now() };
+  }
+  
+  // Clear saved note since it's been restored
+  if (removedNotes[char]) {
+    delete removedNotes[char];
+    removeRemovedNote(char);
+  }
+  // If still viewing this char, fill the textarea with restored note
+  if (currentChar === char && collections[char].note) {
+    const notesArea = document.getElementById('modalNotes');
+    if (notesArea && !notesArea.value) notesArea.value = collections[char].note;
+  }
+  persistCollections();
+  renderCollections();
+  if (wasNew && rawText) renderText(rawText);
+  updateCharTooltip(char);
+  // Light up the star only if still viewing this char
+  if (currentChar === char) {
+    const starBtn = document.getElementById('modalStar');
+    starBtn.textContent = '★';
+    starBtn.classList.add('active');
+  }
+}
+
+// ============================================================
+//  DICTIONARY API
+// ============================================================
+
+// --- ECDICT Local Dictionary ---
+async function loadEcdict() {
+  if (ecdictLoaded) return;
+  try {
+    const db = await openDB();
+    const tx = db.transaction('ecdict_cache', 'readonly');
+    const store = tx.objectStore('ecdict_cache');
+    const req = store.get('data');
+    return new Promise((resolve) => {
+      req.onsuccess = () => {
+        if (req.result && req.result.data) {
+          ecdictData = req.result.data;
+          ecdictLoaded = true;
+          console.log('ECDICT loaded from IndexedDB cache');
+          resolve(true);
+        } else {
+          resolve(false);
+        }
+      };
+      req.onerror = () => resolve(false);
+    });
+  } catch(e) {
+    console.error('Load ECDICT from cache failed:', e);
+    return false;
+  }
+}
+
+function fetchAndCacheEcdict() {
+  return new Promise((resolve) => {
+    // Use script tag to bypass file:// CORS restriction
+    const script = document.createElement('script');
+    script.src = './ecdict.js';
+    script.onload = () => {
+      if (typeof ECDICT_DATA !== 'undefined') {
+        ecdictData = ECDICT_DATA;
+        ecdictLoaded = true;
+        // Cache to IndexedDB in background
+        try {
+          openDB().then(db => {
+            const tx = db.transaction('ecdict_cache', 'readwrite');
+            tx.objectStore('ecdict_cache').put({ id: 'data', data: ecdictData });
+          });
+        } catch(e) {
+          console.error('Cache ECDICT failed:', e);
+        }
+        console.log('ECDICT loaded from script and cached');
+        resolve(true);
+      } else {
+        resolve(false);
+      }
+    };
+    script.onerror = () => {
+      console.error('Failed to load ecdict.js');
+      resolve(false);
+    };
+    document.head.appendChild(script);
+  });
+}
+
+// Query a word from ECDICT. Returns { phonetic, translation, exchange, tag, bnc, frq } or null
+function queryEcdict(word) {
+  if (!ecdictData || !word) return null;
+  let entry = ecdictData[word.toLowerCase()];
+  if (!entry) return null;
+  // Handle @ redirect (e.g. "ages" -> "@age" -> lookup "age")
+  if (entry.startsWith('@')) {
+    const lemma = entry.substring(1);
+    entry = ecdictData[lemma] || null;
+    if (!entry) return null;
+  }
+  const parts = entry.split('|');
+  return {
+    phonetic: parts[0] || '',
+    translation: parts[1] || '',
+    exchange: parts[2] || '',
+    tag: parts[3] || '',
+    bnc: parts[4] || '',
+    frq: parts[5] || ''
+  };
+}
+
+// Ensure ECDICT is loaded (tries cache first, then fetches file)
+async function ensureEcdictLoaded() {
+  if (ecdictLoaded) return true;
+  const cached = await loadEcdict();
+  if (cached) return true;
+  return await fetchAndCacheEcdict();
+}
+
+// --- English Dictionary (ECDICT local + Online API fallback) ---
+async function fetchEnglishWordInfo(word) {
+  let phonetic = '';
+  let translation = '';
+  let fromLocal = false;
+
+  // Priority 1: Query ECDICT local dictionary
+  await ensureEcdictLoaded();
+  const local = queryEcdict(word);
+  if (local) {
+    phonetic = local.phonetic || '';
+    translation = local.translation || '';
+    fromLocal = true;
+  }
+
+  // Priority 2: Online API fallback (if local not found)
+  if (!fromLocal) {
+    // Fetch Chinese translation from MyMemory API
+    try {
+      const trRes = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|zh-CN`);
+      if (trRes.ok) {
+        const trData = await trRes.json();
+        if (trData.responseStatus === 200 && trData.responseData) {
+          translation = trData.responseData.translatedText || '';
+        }
+      }
+    } catch (err) {
+      console.error('Translation fetch error:', err);
+    }
+
+    // Fetch phonetic from Free Dictionary API
+    try {
+      const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.toLowerCase())}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          const entry = data[0];
+          if (entry.phonetic) {
+            phonetic = entry.phonetic;
+          } else if (entry.phonetics && entry.phonetics.length > 0) {
+            const ph = entry.phonetics.find(p => p.text) || entry.phonetics[0];
+            phonetic = ph.text || '';
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Phonetic fetch error:', err);
+    }
+  }
+
+  // Display phonetic
+  if (currentChar === word) {
+    document.getElementById('modalPinyin').textContent = phonetic || '未知';
+  }
+
+  // Display definition + extra info if from ECDICT
+  if (currentChar === word) {
+    let defHtml = '';
+    if (translation) {
+      defHtml += escapeHtml(translation).replace(/\\n/g, '<br>');
+    }
+    if (fromLocal && local) {
+      // Show tag labels
+      if (local.tag) {
+        const tagLabels = local.tag.split(/\s+/).map(t => {
+          const names = { zk:'中考', gk:'高考', cet4:'四级', cet6:'六级', ky:'考研', toefl:'托福', gre:'GRE', ielts:'雅思' };
+          return names[t] || t;
+        });
+        defHtml += '<br><span style="color:#888;font-size:12px;">📚 ' + tagLabels.join(' | ') + '</span>';
+      }
+      // Show word frequency
+      if (local.bnc || local.frq) {
+        let freqParts = [];
+        if (local.bnc) freqParts.push('BNC:' + local.bnc);
+        if (local.frq) freqParts.push('FRQ:' + local.frq);
+        defHtml += '<br><span style="color:#888;font-size:12px;">📊 ' + freqParts.join(' | ') + '</span>';
+      }
+      // Show word forms
+      if (local.exchange) {
+        const formNames = { p:'过去式', d:'过去分词', i:'现在分词', '3':'三单', s:'复数', r:'比较级', t:'最高级', '0':'原形', '1':'变形' };
+        const forms = local.exchange.split('/').map(f => {
+          const parts = f.split(':');
+          const name = formNames[parts[0]] || parts[0];
+          return name + ':' + parts[1];
+        });
+        defHtml += '<br><span style="color:#888;font-size:12px;">🔄 ' + forms.join(' | ') + '</span>';
+      }
+    }
+    document.getElementById('modalDefinition').innerHTML = defHtml || '暂无释义';
+  }
+
+  // Auto-collect (respect user setting)
+  const autoCollect = document.getElementById('autoCollectCheckbox');
+  // Clean translation for single-line display
+  const cleanTranslation = translation.replace(/[\n\r]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (phonetic && autoCollect && autoCollect.checked) {
+    autoCollectChar(word, phonetic, cleanTranslation);
+  } else if (collections[word]) {
+    if (phonetic) collections[word].pinyin = phonetic;
+    if (cleanTranslation) collections[word].translation = cleanTranslation;
+    persistCollections();
+    updateCharTooltip(word);
+  }
+}
+
+// --- Chinese Dictionary (existing logic) ---
+async function fetchCharInfo(char) {
+  let pinyin = '';
+
+  // Priority 1: local pinyin-pro library
+  try {
+    if (window.pinyinPro && typeof window.pinyinPro.pinyin === 'function') {
+      pinyin = window.pinyinPro.pinyin(char) || '';
+    }
+  } catch (e) {
+    // silent fail
+  }
+
+  // Priority 2: online API (moedict)
+  let defs = null;
+  try {
+    const res = await fetch(`https://www.moedict.tw/raw/${encodeURIComponent(char)}`);
+    if (res.ok) {
+      const data = await res.json();
+      // Use online pinyin if local is missing
+      if (!pinyin) {
+        pinyin = (data.heteronyms && data.heteronyms[0] && data.heteronyms[0].pinyin) || '';
+      }
+      defs = data.heteronyms && data.heteronyms[0] && data.heteronyms[0].definitions;
+
+      // Definition
+      if (defs && defs.length) {
+        let defText = '';
+        defs.forEach((d, i) => {
+          if (d.type) defText += `【${d.type}】`;
+          defText += d.def;
+          if (d.example) defText += `\n例：${d.example}`;
+          if (i < defs.length - 1) defText += '\n';
+        });
+        if (currentChar === char) {
+          document.getElementById('modalDefinition').textContent = defText.trim();
+        }
+      } else {
+        if (currentChar === char) {
+          document.getElementById('modalDefinition').textContent = '暂无释义';
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Dictionary fetch error:', err);
+    if (currentChar === char) {
+      document.getElementById('modalDefinition').textContent = '网络异常，请检查网络连接';
+    }
+  }
+
+  // Fallback: online pinyin-only API
+  if (!pinyin) {
+    try {
+      const pyRes = await fetch(`https://pinyinapi.sstration.cn/api/v1/pinyin/${encodeURIComponent(char)}`);
+      if (pyRes.ok) {
+        const pyData = await pyRes.json();
+        if (pyData && pyData.pinyin) {
+          pinyin = pyData.pinyin;
+        }
+      }
+    } catch(e2) {
+      // silent fallback
+    }
+  }
+
+  // Display pinyin
+  if (currentChar === char) {
+    document.getElementById('modalPinyin').textContent = pinyin || '未知';
+  }
+
+  // Auto-collect (respect user setting)
+  const autoCollect = document.getElementById('autoCollectCheckbox');
+  if (pinyin && autoCollect && autoCollect.checked) {
+    autoCollectChar(char, pinyin);
+  } else if (collections[char] && pinyin) {
+    collections[char].pinyin = pinyin;
+    persistCollections();
+    updateCharTooltip(char);
+  }
+}
+
+function generateAiTips(char, pinyin, defs) {
+  // Simple AI-style mnemonic generation based on character structure
+  const tips = generateMnemonic(char);
+  document.getElementById('modalAiTips').textContent = tips;
+}
+
+function generateMnemonic(char) {
+  const code = char.charCodeAt(0);
+
+  // Common radicals and their meanings
+  const radicalMap = {
+    '亻': '人', '彳': '行走', '氵': '水', '火': '火', '土': '土',
+    '艹': '草', '木': '树', '口': '口', '扌': '手', '女': '女',
+    '月': '月/肉', '日': '日', '目': '眼', '足': '脚', '石': '石',
+    '山': '山', '雨': '雨', '风': '风', '心': '心', '金': '金',
+    '饣': '食', '纟': '丝', '虫': '虫', '辶': '行走', '阝': '土丘',
+    '门': '门', '鸟': '鸟', '鱼': '鱼', '马': '马', '车': '车'
+  };
+
+  // Left/right radical extraction (simplified)
+  let tip = `"${char}"字的记忆小技巧：\n`;
+
+  // Try to decompose
+  if (char.length === 1) {
+    // Check if it looks like a simple character
+    if (code < 0x4E00 || code > 0x9FFF) {
+      tip += `这个字符比较特别，不属于常用汉字范围。`;
+      return tip;
+    }
+    tip += `这个字的部首可以从字形结构来理解。`;
+    tip += `\n试着联想它的形状和意思之间的联系。`;
+    tip += `\n多写几遍、多读几遍，加深印象！`;
+  }
+
+  return tip;
+}
+
+// ============================================================
+//  STROKE ANIMATION (from strokeorder.cc)
+// ============================================================
+function loadStrokeAnimation(ch) {
+  const img = document.getElementById('strokeImg');
+  const loading = document.getElementById('strokeLoading');
+  const url = `https://www.strokeorder.cc/assets/bishun/animation/bishun-${encodeURIComponent(ch)}.gif`;
+
+  loading.style.display = '';
+  loading.textContent = '加载中...';
+  img.style.opacity = '0.3';
+
+  img.onload = () => {
+    loading.style.display = 'none';
+    img.style.opacity = '1';
+  };
+  img.onerror = () => {
+    loading.textContent = '暂无笔画动画';
+    loading.style.display = '';
+    img.style.opacity = '0';
+  };
+
+  img.src = url;
+}
+
+function replayStrokeAnimation() {
+  if (!currentChar) return;
+  loadStrokeAnimation(currentChar);
+}
+
+// Update tooltip content for a character/word in the reader without full re-render
+function updateCharTooltip(ch) {
+  const chars = findReaderCharSpans(ch);
+  const key = resolveCollectionKey(ch);
+  chars.forEach(el => {
+    const coll = key ? collections[key] : null;
+    if (!coll || !isInFilteredCollection(ch)) {
+      el.classList.remove('collected');
+      const tip = el.querySelector('.char-tooltip');
+      if (tip) tip.remove();
+      return;
+    }
+    el.classList.add('collected');
+    let tip = el.querySelector('.char-tooltip');
+    if (!tip) {
+      tip = document.createElement('span');
+      tip.className = 'char-tooltip';
+      el.appendChild(tip);
+    }
+    const pinyin = coll.pinyin || '';
+    const translation = coll.translation || '';
+    const note = coll.note || '';
+    const firstMeaning = getFirstChineseWord(translation);
+    let text = pinyin;
+    if (firstMeaning) text += (text ? ' | ' : '') + firstMeaning;
+    if (note) text += (text ? ' | ' : '') + note;
+    tip.textContent = text;
+  });
+}
+
+// Find reader .char spans by data-char; for English words/phrases,
+// collect BOTH exact and case-variant matches (text may show both "acne" and "Acne")
+function findReaderCharSpans(ch) {
+  const safeCh = ch.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const els = document.querySelectorAll('.reader-content .char[data-char="' + safeCh + '"]');
+  // Non-English (Chinese): exact match only
+  if (!/^[a-zA-Z'\u2018\u2019\- ]+$/.test(ch)) return els;
+  const lower = ch.toLowerCase();
+  const matched = [];
+  els.forEach(el => matched.push(el));
+  document.querySelectorAll('#readerContent .char').forEach(el => {
+    if ((el.dataset.char || '').toLowerCase() === lower && !matched.includes(el)) matched.push(el);
+  });
+  return matched;
+}
+
+// Remove highlight from a character/word in the reader without full re-render
+function removeCharHighlight(ch) {
+  const els = findReaderCharSpans(ch);
+  if (els.length > 0) {
+    els.forEach(el => {
+      el.classList.remove('collected-phrase', 'collected-single');
+      // If this single char/word is still collected on its own (and matches filter), keep collected style
+      const spanChar = el.dataset.char;
+      if (isInFilteredCollection(spanChar)) {
+        el.classList.add('collected');
+        updateCharTooltip(spanChar);
+      } else {
+        el.classList.remove('collected');
+        const tip = el.querySelector('.char-tooltip');
+        if (tip) tip.remove();
+      }
+    });
+    return;
+  }
+  // For multi-char word with no direct span match, try localized removal
+  if (ch.length > 1 && ch.indexOf(' ') !== -1) {
+    // English multi-word phrase: find and unhighlight consecutive word spans
+    const parts = ch.split(' ');
+    const charList = Array.from(document.querySelectorAll('#readerContent .char'));
+    for (let si = 0; si <= charList.length - parts.length; si++) {
+      let match = true;
+      for (let p = 0; p < parts.length; p++) {
+        const spanChar = charList[si + p] ? charList[si + p].dataset.char : null;
+        if (spanChar === null || (spanChar !== parts[p] && spanChar.toLowerCase() !== parts[p].toLowerCase())) {
+          match = false; break;
+        }
+        if (p > 0) {
+          const between = document.createRange();
+          between.setStartAfter(charList[si + p - 1]);
+          between.setEndBefore(charList[si + p]);
+          if (!/^\s*$/.test(between.toString())) { match = false; break; }
+        }
+      }
+      if (match) {
+        for (let p = 0; p < parts.length; p++) {
+          const span = charList[si + p];
+          span.classList.remove('collected-phrase', 'collected-single');
+          if (isInFilteredCollection(span.dataset.char)) {
+            span.classList.add('collected');
+            updateCharTooltip(span.dataset.char);
+          } else {
+            span.classList.remove('collected');
+            const tip = span.querySelector('.char-tooltip');
+            if (tip) tip.remove();
+          }
+        }
+      }
+    }
+    return;
+  }
+  // Fallback: full re-render for other multi-char words (Chinese phrases)
+  if (ch.length > 1) {
+    renderText(rawText);
+  }
+}
+
+// ============================================================
+//  COLLECTIONS
+// ============================================================
+function toggleCollect() {
+  const ch = currentChar;
+  if (!ch) return;
+  // 兼容历史大小写不同的条目：优先解析为实际存在的 key（新增时用小写 ch）
+  const key = resolveCollectionKey(ch);
+
+  const starBtn = document.getElementById('modalStar');
+  const categorySelector = document.getElementById('modalCategorySelector');
+
+  if (key) {
+    // Remove — save note to removedNotes for future re-add
+    const note = document.getElementById('modalNotes').value;
+    if (note) {
+      removedNotes[key] = note;
+      persistRemovedNote(key, note);
+    }
+    delete collections[key];
+    starBtn.textContent = '☆';
+    starBtn.classList.remove('active');
+    categorySelector.classList.add('disabled');
+  } else {
+    // Add — use saved note if available, move to end of object
+    const savedNote = removedNotes[ch] || '';
+    // Get definition text only for English mode
+    let definition = '';
+    if (queryEngine !== 'zh') {
+      const defEl = document.getElementById('modalDefinition');
+      if (defEl) {
+        definition = defEl.innerText || defEl.textContent || '';
+        definition = definition.replace(/[\n\r]+/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+    }
+    collections[ch] = {
+      pinyin: document.getElementById('modalPinyin').textContent,
+      translation: definition,
+      note: document.getElementById('modalNotes').value || savedNote,
+      category: document.getElementById('modalCategoryValue').textContent || '未掌握',
+      order: Date.now()
+    };
+    // If there was a saved note and the textarea was empty, fill it in
+    if (savedNote && !document.getElementById('modalNotes').value) {
+      document.getElementById('modalNotes').value = savedNote;
+    }
+    // Clear the saved note since it's been restored
+    if (removedNotes[ch]) {
+      delete removedNotes[ch];
+      removeRemovedNote(ch);
+    }
+    starBtn.textContent = '★';
+    starBtn.classList.add('active');
+    categorySelector.classList.remove('disabled');
+  }
+
+  persistCollections();
+  renderCollections();
+  if (collections[ch]) {
+    updateCharTooltip(ch);
+  } else {
+    removeCharHighlight(ch); //局部移除高亮，避免全文重渲染
+  }
+}
+
+function deleteCollection(ch) {
+  // Save note to removedNotes for future re-add
+  if (collections[ch] && collections[ch].note) {
+    removedNotes[ch] = collections[ch].note;
+    persistRemovedNote(ch, collections[ch].note);
+  }
+  delete collections[ch];
+  persistCollections();
+  renderCollections();
+  removeCharHighlight(ch); //局部移除高亮，避免全文重渲染
+}
+
+function openCollections() {
+  closeSettings();
+  document.getElementById('collectionsPanel').classList.remove('fullscreen');
+  document.getElementById('colPanelToggle').textContent = '◀';
+  document.getElementById('collectionsOverlay').classList.add('show');
+  document.getElementById('collectionsPanel').classList.add('show');
+  renderCollections();
+}
+
+function toggleCollectionsFullscreen() {
+  const panel = document.getElementById('collectionsPanel');
+  const toggle = document.getElementById('colPanelToggle');
+  if (panel.classList.contains('fullscreen')) {
+    panel.classList.remove('fullscreen');
+    toggle.textContent = '◀';
+  } else {
+    closeModal();
+    panel.classList.add('fullscreen');
+    toggle.textContent = '▶';
+  }
+}
+
+function toggleCollections() {
+  const isOpen = document.getElementById('collectionsPanel').classList.contains('show');
+  if (isOpen) {
+    closeCollections();
+  } else {
+    openCollections();
+  }
+}
+
+function closeCollections() {
+  document.getElementById('collectionsOverlay').classList.remove('show');
+  document.getElementById('collectionsPanel').classList.remove('show');
+}
+
+function toggleCollectionDetail(itemEl) {
+  const detail = itemEl.querySelector('.col-detail');
+  const category = itemEl.querySelector('.col-category');
+  if (!detail) return;
+  const isExpanding = detail.style.display === 'none';
+  detail.style.display = isExpanding ? '' : 'none';
+  if (category) category.style.display = isExpanding ? 'none' : '';
+
+  // Speak the character when expanding detail
+  if (isExpanding) {
+    const ch = itemEl.querySelector('.col-char')?.textContent;
+    if (ch) speakSingleChar(ch);
+  }
+}
+
+function renderCollections() {
+  const body = document.getElementById('collectionsBody');
+  const allKeys = Object.keys(collections);
+  document.getElementById('colCount').textContent = allKeys.length;
+
+  // Skip expensive list rendering if panel is closed
+  const panel = document.getElementById('collectionsPanel');
+  if (panel && !panel.classList.contains('show')) {
+    return;
+  }
+
+  if (allKeys.length === 0) {
+    body.innerHTML = '<div class="empty-hint">还没有收藏任何字/词<br>阅读时单击一个字或选中的文本都可调出查询窗口，点击五角星即可加入\取消收藏</div>';
+    return;
+  }
+
+  // Apply category filter
+  let keys = allKeys;
+  if (colCategoryFilter && colCategoryFilter !== '') {
+    keys = allKeys.filter(ch => (collections[ch].category || '未掌握') === colCategoryFilter);
+  }
+
+  // Apply search filter
+  if (colSearchText) {
+    const q = colSearchText.toLowerCase();
+    keys = keys.filter(ch => {
+      const item = collections[ch];
+      return ch.toLowerCase().includes(q) ||
+             (item.pinyin || '').toLowerCase().includes(q) ||
+             (item.translation || '').toLowerCase().includes(q) ||
+             (item.note || '').toLowerCase().includes(q) ||
+             (item.category || '').toLowerCase().includes(q);
+    });
+  }
+
+  if (keys.length === 0) {
+    if (colSearchText) {
+      body.innerHTML = `<div class="empty-hint">没有匹配"${escapeHtml(colSearchText)}"的字/词<br>点击下拉箭头修改搜索</div>`;
+    } else if (colCategoryFilter) {
+      body.innerHTML = `<div class="empty-hint">没有类别为"${colCategoryFilter}"的字/词<br>点击下拉箭头切换筛选条件</div>`;
+    } else {
+      body.innerHTML = `<div class="empty-hint">还没有收藏任何字/词</div>`;
+    }
+    document.getElementById('filterArrow').textContent = '全部 0 ▾';
+    return;
+  }
+
+  const categoryText = colCategoryFilter ? colCategoryFilter : '全部';
+  document.getElementById('filterArrow').textContent = categoryText + ' ' + keys.length + ' ▾';
+
+  // Use array join instead of string concatenation for better performance with large lists
+  const parts = [];
+  for (let i = keys.length - 1; i >= 0; i--) {
+    const ch = keys[i];
+    const item = collections[ch];
+    const hasChinese = /[\u4e00-\u9fa5]/.test(ch);
+    // 中文词组（多个汉字）时，展开只显示拼音和笔记，不显示基本解释
+    const isZhWord = hasChinese && ch.length > 1;
+    const dblClick = hasChinese
+      ? `openCharModal('${escapeHtml(ch)}')`
+      : `openWordModal('${escapeHtml(ch)}')`;
+    parts.push(`<div class="collection-item" onclick="toggleCollectionDetail(this)">
+      <span class="col-char" lang="${hasChinese ? 'zh' : 'en'}" style="cursor:pointer;" onclick="event.stopPropagation();${dblClick}">${escapeHtml(ch)}</span>
+      <div class="col-info">
+        <div class="col-detail" style="display:none;">
+          <div class="col-pinyin">${escapeHtml(item.pinyin || '')}</div>
+          ${(!isZhWord && item.translation) ? `<div class="col-translation">${escapeHtml(item.translation.replace(/\\n/g, '; ').replace(/\n/g, '; '))}</div>` : ''}
+          ${item.note ? `<div class="col-note">${escapeHtml(item.note.replace(/\n/g, '; '))}</div>` : ''}
+        </div>
+      </div>
+      <div class="col-category">
+        ${escapeHtml(item.category || '未掌握')}
+      </div>
+      <button class="col-del" onclick="event.stopPropagation();deleteCollection('${escapeHtml(ch)}')" title="删除">✕</button>
+    </div>`);
+  }
+  body.innerHTML = parts.join('');
+}
+
+// Check if a collected char/word matches the current collection filter (category + search).
+// Used to decide whether to apply color highlight in the reading body.
+function isInFilteredCollection(ch) {
+  const key = resolveCollectionKey(ch);
+  if (!key) return false;
+  if (colCategoryFilter && colCategoryFilter !== '') {
+    if ((collections[key].category || '未掌握') !== colCategoryFilter) return false;
+  }
+  if (colSearchText) {
+    const q = colSearchText.toLowerCase();
+    const item = collections[key];
+    const matches = key.toLowerCase().includes(q) ||
+           (item.pinyin || '').toLowerCase().includes(q) ||
+           (item.translation || '').toLowerCase().includes(q) ||
+           (item.note || '').toLowerCase().includes(q) ||
+           (item.category || '').toLowerCase().includes(q);
+    if (!matches) return false;
+  }
+  return true;
+}
+
+// Cached lowercase -> actual-key index for case-insensitive English lookup
+let collectionLowerIdx = null;
+function invalidateCollectionLowerIdx() { collectionLowerIdx = null; }
+function getCollectionLowerIdx() {
+  if (!collectionLowerIdx) {
+    collectionLowerIdx = {};
+    for (const k of Object.keys(collections)) {
+      if (/^[a-zA-Z'\u2018\u2019\- ]+$/.test(k)) {
+        const lk = k.toLowerCase();
+        if (!(lk in collectionLowerIdx)) collectionLowerIdx[lk] = k;
+      }
+    }
+  }
+  return collectionLowerIdx;
+}
+
+// Resolve the actual collections key for a word: exact match first,
+// then case-insensitive match for English words (so "There" matches "there")
+function resolveCollectionKey(word) {
+  if (!word) return null;
+  if (collections[word]) return word;
+  if (!/^[a-zA-Z'\u2018\u2019\- ]+$/.test(word)) return null;
+  return getCollectionLowerIdx()[word.toLowerCase()] || null;
+}
+
+// ============================================================
+//  COLLECTIONS CATEGORY FILTER
+// ============================================================
+const defaultCategories = ['未掌握', '好词好句'];
+
+function toggleColFilter(e) {
+  e.stopPropagation();
+  const dd = document.getElementById('colFilterDropdown');
+  const arrow = document.getElementById('filterArrow');
+  const isOpen = dd.classList.contains('show');
+  if (isOpen) {
+    dd.classList.remove('show');
+    arrow.classList.remove('open');
+  } else {
+    buildFilterDropdown();
+    dd.classList.add('show');
+    arrow.classList.add('open');
+  }
+}
+
+function buildFilterDropdown() {
+  const dd = document.getElementById('colFilterDropdown');
+  let html = '';
+  html += `<div class="col-filter-option${!colCategoryFilter ? ' active' : ''}" onclick="setColFilter('')">全部类别</div>`;
+  const allCategories = getAllCategories();
+  for (const cat of allCategories) {
+    const active = colCategoryFilter === cat ? ' active' : '';
+    html += `<div class="col-filter-option${active}" onclick="setColFilter('${escapeHtml(cat)}')">${escapeHtml(cat)}</div>`;
+  }
+  html += `<div class="col-filter-search" onclick="event.stopPropagation()">
+    <input type="text" id="colSearchInput" placeholder="搜索字/拼音/笔记/类别" value="${escapeHtml(colSearchText)}" onkeydown="if(event.key==='Enter'){setColSearch();}">
+    <button onclick="setColSearch()">确定</button>
+  </div>`;
+  dd.innerHTML = html;
+}
+
+function getAllCategories() {
+  const cats = new Set([...defaultCategories, ...userCategories]);
+  for (const ch in collections) {
+    if (collections[ch].category) {
+      cats.add(collections[ch].category);
+    }
+  }
+  return Array.from(cats).sort();
+}
+
+function setColFilter(category) {
+  colCategoryFilter = category;
+  colSearchText = '';
+  document.getElementById('colFilterDropdown').classList.remove('show');
+  document.getElementById('filterArrow').classList.remove('open');
+  renderCollections();
+  if (rawText) renderText(rawText);
+}
+
+function setColSearch() {
+  const input = document.getElementById('colSearchInput');
+  colSearchText = input ? input.value.trim() : '';
+  document.getElementById('colFilterDropdown').classList.remove('show');
+  document.getElementById('filterArrow').classList.remove('open');
+  renderCollections();
+  if (rawText) renderText(rawText);
+}
+
+// Close dropdown when clicking outside
+document.addEventListener('click', function(e) {
+  const target = e.target;
+  if (target.closest('.category-dropdown') || 
+      target.closest('.category-selector')) {
+    return;
+  }
+  const dd = document.getElementById('colFilterDropdown');
+  if (dd && dd.classList.contains('show')) {
+    dd.classList.remove('show');
+    document.getElementById('filterArrow').classList.remove('open');
+  }
+  const modalDd = document.getElementById('modalCategoryDropdown');
+  if (modalDd && modalDd.classList.contains('show')) {
+    modalDd.classList.remove('show');
+  }
+});
+
+function toggleModalCategoryDropdown(e) {
+  if (e) e.stopPropagation();
+  const dd = document.getElementById('modalCategoryDropdown');
+  const isOpen = dd.classList.contains('show');
+  if (isOpen) {
+    dd.classList.remove('show');
+  } else {
+    buildModalCategoryDropdown();
+    dd.classList.add('show');
+  }
+}
+
+function buildModalCategoryDropdown() {
+  const dd = document.getElementById('modalCategoryDropdown');
+  const currentVal = document.getElementById('modalCategoryValue').textContent;
+  let html = '';
+  const allCats = getAllCategories();
+  for (const cat of allCats) {
+    const active = cat === currentVal ? ' active' : '';
+    html += `<div class="category-option${active}" onclick="event.stopPropagation();selectModalCategory('${escapeHtml(cat)}')">${escapeHtml(cat)}</div>`;
+  }
+  html += `<div style="border-top:1px solid var(--border);margin:4px 0;"></div>
+    <input type="text" class="category-custom-input" id="modalCustomCategoryInput" placeholder="新建类别..." onkeydown="if(event.key==='Enter'){createModalCustomCategory();}" onclick="event.stopPropagation()">
+    <button class="category-custom-btn" onclick="event.stopPropagation();createModalCustomCategory()">创建</button>`;
+  dd.innerHTML = html;
+}
+
+function selectModalCategory(cat) {
+  document.getElementById('modalCategoryValue').textContent = cat;
+  document.getElementById('modalCategoryDropdown').classList.remove('show');
+  // 记录最后一次使用的类别并持久化
+  if (lastUsedCategory !== cat) {
+    lastUsedCategory = cat;
+    saveSettings();
+  }
+  if (currentChar && collections[currentChar]) {
+    collections[currentChar].category = cat;
+    persistCollections();
+    renderCollections();
+  }
+}
+
+function createModalCustomCategory() {
+  const input = document.getElementById('modalCustomCategoryInput');
+  const val = input.value.trim();
+  if (!val) return;
+  if (!userCategories.includes(val)) {
+    userCategories.push(val);
+    persistUserCategories();
+  }
+  selectModalCategory(val);
+}
+
+// ============================================================
+//  SETTINGS PERSISTENCE
+// ============================================================
+async function saveSettings() {
+  try {
+    const currentLang = document.getElementById('speechLangSelect').value;
+    const currentVoice = document.getElementById('speechVoiceSelect').value;
+    if (currentLang && currentVoice) {
+      voiceByLang[currentLang] = currentVoice;
+    }
+    const settings = {
+      id: 'app_settings',
+      fontSize: document.getElementById('fontSizeRange').value,
+      fontFamily: document.getElementById('fontFamilySelect').value,
+      speechLang: document.getElementById('speechLangSelect').value,
+      speechVoice: document.getElementById('speechVoiceSelect').value,
+      speechRate: document.getElementById('speechRateRange').value,
+      speechMode: document.getElementById('speechModeSelect').value,
+      speechPause: document.getElementById('speechPauseRange').value,
+      autoCollect: document.getElementById('autoCollectCheckbox').checked,
+      queryEngine: document.getElementById('queryEngineSelect').value,
+      userCategories: userCategories,
+      voiceByLang: voiceByLang,
+      lastUsedCategory: lastUsedCategory
+    };
+    await dbPut('settings', settings);
+    // Also save per-article language settings
+    if (currentArticleName) await saveArticleLangSettings();
+  } catch(e) { console.error('Save settings failed:', e); }
+}
+
+async function loadSettings() {
+  try {
+    const data = await dbGet('settings', 'app_settings');
+    if (data) {
+      if (data.fontSize) {
+        document.getElementById('fontSizeRange').value = data.fontSize;
+        document.getElementById('fontSizeVal').textContent = data.fontSize;
+        document.getElementById('readerContent').style.fontSize = data.fontSize + 'px';
+      }
+      if (data.fontFamily) {
+        document.getElementById('fontFamilySelect').value = data.fontFamily;
+        document.getElementById('readerContent').style.fontFamily = data.fontFamily;
+      }
+      if (data.speechLang) {
+        document.getElementById('speechLangSelect').value = data.speechLang;
+      }
+      if (data.speechRate) {
+        document.getElementById('speechRateRange').value = data.speechRate;
+        document.getElementById('speechRateVal').textContent = data.speechRate;
+      }
+      if (data.speechVoice) {
+        window._pendingSpeechVoice = data.speechVoice;
+      }
+      if (data.speechMode) {
+        document.getElementById('speechModeSelect').value = data.speechMode;
+      }
+      if (data.speechPause) {
+        document.getElementById('speechPauseRange').value = data.speechPause;
+        document.getElementById('speechPauseVal').textContent = data.speechPause;
+      }
+      if (data.autoCollect !== undefined) {
+        document.getElementById('autoCollectCheckbox').checked = data.autoCollect;
+      }
+      if (data.queryEngine) {
+        document.getElementById('queryEngineSelect').value = data.queryEngine;
+        queryEngine = data.queryEngine;
+      }
+      if (data.userCategories) {
+        userCategories = data.userCategories;
+      }
+      if (data.voiceByLang) {
+        voiceByLang = data.voiceByLang;
+      }
+      if (data.lastUsedCategory) {
+        lastUsedCategory = data.lastUsedCategory;
+      }
+    }
+  } catch(e) { console.error('Load settings failed:', e); }
+}
+
+async function persistUserCategories() {
+  try {
+    const db = await openDB();
+    const data = await dbGet('settings', 'app_settings');
+    if (data) {
+      await dbPut('settings', { ...data, userCategories: userCategories });
+    }
+  } catch(e) { console.error('Save user categories failed:', e); }
+}
+
+// ============================================================
+//  PERSISTENCE
+// ============================================================
+let persistCollectionsTimer = null;
+
+async function persistCollections() {
+  invalidateCollectionLowerIdx();
+  if (persistCollectionsTimer) clearTimeout(persistCollectionsTimer);
+  persistCollectionsTimer = setTimeout(async () => {
+    persistCollectionsTimer = null;
+    try {
+      const db = await openDB();
+      const tx = db.transaction('collections', 'readwrite');
+      const store = tx.objectStore('collections');
+
+      // 获取当前数据库中所有已存的 key
+      const existingKeys = new Set();
+      await new Promise((resolve, reject) => {
+        const req = store.getAllKeys();
+        req.onsuccess = () => {
+          req.result.forEach(k => existingKeys.add(k));
+          resolve();
+        };
+        req.onerror = e => reject(e.target.error);
+      });
+
+      // 遍历当前 collections，upsert
+      for (const [char, val] of Object.entries(collections)) {
+        store.put({ char, ...val });
+        existingKeys.delete(char); // 标记为仍需要
+      }
+      // 删除已不在 collections 中的条目
+      for (const key of existingKeys) {
+        store.delete(key);
+      }
+
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onerror = e => reject(e.target.error);
+      });
+    } catch(e) { console.error('Save collections failed:', e); }
+  }, 400);
+}
+
+async function loadCollections() {
+  try {
+    const items = await dbGetAll('collections');
+    collections = {};
+    invalidateCollectionLowerIdx();
+    items.sort((a, b) => (a.order || 0) - (b.order || 0));
+    items.forEach(item => {
+      const category = item.category || '未掌握';
+      collections[item.char] = { pinyin: item.pinyin || '', translation: item.translation || '', note: item.note || '', category: category, order: item.order || 0 };
+      if (!item.category) {
+        dbPut('collections', { ...item, category: category });
+      }
+    });
+  } catch(e) {
+    console.error('Load collections failed:', e);
+    collections = {};
+    invalidateCollectionLowerIdx();
+  }
+}
+
+// ============================================================
+//  REMOVED NOTES (已删除收藏的笔记缓存)
+// ============================================================
+async function loadRemovedNotes() {
+  try {
+    const items = await dbGetAll('removed_notes');
+    removedNotes = {};
+    items.forEach(item => {
+      removedNotes[item.char] = item.note || '';
+    });
+  } catch(e) {
+    console.error('Load removed notes failed:', e);
+    removedNotes = {};
+  }
+}
+
+async function persistRemovedNote(char, note) {
+  try {
+    await dbPut('removed_notes', { char, note });
+  } catch(e) { console.error('Save removed note failed:', e); }
+}
+
+async function removeRemovedNote(char) {
+  try {
+    const db = await openDB();
+    const tx = db.transaction('removed_notes', 'readwrite');
+    tx.objectStore('removed_notes').delete(char);
+    tx.oncomplete = () => {};
+    tx.onerror = e => console.error('Delete removed note failed:', e.target.error);
+  } catch(e) { console.error('Delete removed note failed:', e); }
+}
+
+// ============================================================
+//  EXPORT / IMPORT (全量备份恢复)
+// ============================================================
+async function exportAllData() {
+  try {
+    const articles = await dbGetAll('articles');
+    const collectionsItems = await dbGetAll('collections');
+    const settings = await dbGet('settings', 'app_settings');
+    
+    const backup = {
+      _type: 'PDJ阅读天天练备份',
+      _version: 2,
+      _date: new Date().toISOString(),
+      articles: articles,
+      collections: collectionsItems,
+      settings: settings || null
+    };
+    
+    const json = JSON.stringify(backup, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `PDJ阅读备份_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) {
+    alert('导出失败：' + e.message);
+  }
+}
+
+async function importAllData(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data || data._type !== 'PDJ阅读天天练备份') {
+        alert('文件格式不正确，请选择正确的 PDJ 阅读天天练备份文件。');
+        return;
+      }
+      
+      let articleCount = 0, collectionCount = 0;
+      
+      // Import articles
+      if (data.articles && Array.isArray(data.articles)) {
+        for (const article of data.articles) {
+          await dbPut('articles', article);
+          articleCount++;
+        }
+      }
+      
+      // Import collections
+      if (data.collections && Array.isArray(data.collections)) {
+        for (const item of data.collections) {
+          const category = item.category || '未掌握';
+          collections[item.char] = { pinyin: item.pinyin || '', translation: item.translation || '', note: item.note || '', category: category, order: item.order || Date.now() };
+          await dbPut('collections', { ...item, category: category });
+          collectionCount++;
+        }
+        invalidateCollectionLowerIdx();
+      }
+      
+      // Import settings
+      if (data.settings) {
+        await dbPut('settings', data.settings);
+      }
+      
+      // Refresh UI
+      renderCollections();
+      await loadSettings();
+      await renderArticleList();
+      if (rawText) renderText(rawText);
+      
+      alert(`导入成功！\n- 已读文章：${articleCount} 篇\n- 收藏汉字：${collectionCount} 个\n- 设置参数：${data.settings ? '已恢复' : '无'}`);
+    } catch(err) {
+      alert('导入失败：' + err.message);
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+  document.getElementById('importAllInput').value = '';
+}
+
+async function clearAllData() {
+  if (!confirm('是否要清空当前用户的数据？请提前做好备份。')) return;
+  try {
+    const db = await openDB();
+    const storeNames = Array.from(db.objectStoreNames);
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeNames, 'readwrite');
+      storeNames.forEach(name => tx.objectStore(name).clear());
+      tx.oncomplete = resolve;
+      tx.onerror = e => reject(e.target.error);
+    });
+    db.close();
+
+    // 重置内存状态
+    collections = {};
+    invalidateCollectionLowerIdx();
+    paraReadRecords = {};
+    rawText = '';
+    currentArticleName = '';
+    lastReadStartIndex = -1;
+    userCategories = [];
+    lastUsedCategory = '未掌握';
+    colCategoryFilter = '';
+    colSearchText = '';
+
+    // 刷新 UI
+    renderCollections();
+    await loadSettings();
+    goHome();
+    alert('当前用户的数据已清空。');
+  } catch(e) {
+    alert('清空失败：' + e.message);
+  }
+}
+
+</script>
+<script src="./pinyin-pro.js"></script>
+</body>
+</html>

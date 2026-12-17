@@ -50,6 +50,12 @@ func (d *data) Check(path string) bool {
 func handle(fn handleFunc, prefix string, store *storage.Storage, server *settings.Server) http.Handler {
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for k, v := range globalHeaders {
+			if k == "Cache-Control" {
+				// API 与前端入口返回的是实时数据，禁止浏览器长期缓存，
+				// 否则保存文件后列表/文件内容仍显示旧数据（静态资源在 static 处理器里单独设置长缓存）
+				w.Header().Set(k, "no-store")
+				continue
+			}
 			w.Header().Set(k, v)
 		}
 

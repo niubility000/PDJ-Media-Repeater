@@ -110,15 +110,12 @@
             and watch it with your favorite video player!
           </video>
 
-          <iframe
-            class="switchAnimation pdf"
+          <PdfViewer
+            v-if="isPdf"
+            class="switchAnimation"
             :key="raw"
-            v-if="req.extension.toLowerCase() === '.pdf'"
-            :src="raw"
-            width="100%"
-            height="800"
-            frameborder="0"
-          ></iframe>
+            :file="req"
+          ></PdfViewer>
 
           <div
             v-if="req.type == 'blob' && req.extension.toLowerCase() !== '.pdf'"
@@ -202,6 +199,7 @@ export default {
     HeaderBar,
     Action,
     ExtendedImage,
+    PdfViewer: () => import("@/components/files/PdfViewer.vue"),
   },
   data: function () {
     return {
@@ -238,6 +236,11 @@ export default {
     },
     downloadUrl() {
       return api.getDownloadURL(this.req);
+    },
+    isPdf() {
+      return (
+        !!this.req.extension && this.req.extension.toLowerCase() === ".pdf"
+      );
     },
     raw() {
       if (this.req.type === "image" && !this.fullSize) {
