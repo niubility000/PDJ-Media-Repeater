@@ -353,8 +353,44 @@
     overflow-y: auto;
   }
   .spell-quick-panel[hidden] { display: none !important; }
-  .sqp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .spell-quick-tooltip {
+    position: fixed; z-index: 120; pointer-events: none;
+    max-width: 420px; min-width: 180px;
+    padding: 10px 12px;
+    border: 1px solid #f1b7c7;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #fff7fa 0%, #f6f9ff 100%);
+    box-shadow: 0 16px 38px -14px rgba(91, 22, 61, .5);
+    color: var(--ink);
+    font-size: 15px; line-height: 1.65;
+  }
+  .spell-quick-tooltip[hidden] { display: none !important; }
+  .spell-quick-tooltip .sqt-note {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #fff0f4;
+    color: #b42358;
+    font-size: 12px; line-height: 1.5;
+  }
+  .spell-quick-tooltip .sqt-row {
+    display: flex; align-items: baseline; flex-wrap: wrap;
+    gap: 3px 8px; padding: 2px 0;
+  }
+  .spell-quick-tooltip .sqt-sound {
+    min-width: 46px; font-family: "Times New Roman", serif;
+    font-weight: 700; color: #b42358;
+  }
+  .spell-quick-tooltip .sqt-word { font-size: 16px; font-weight: 700; color: #1e293b; }
+  .spell-quick-tooltip .sqt-word-ipa {
+    font-family: "Times New Roman", serif; font-size: 13px; color: #64748b;
+  }
+  .spell-quick-tooltip .sqt-meaning { font-size: 14px; color: #475569; }
+  .spell-quick-tooltip .sqt-empty { color: var(--muted); }
+  .sqp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .sqp-head-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .sqp-head b { font-size: 14px; color: var(--ink); }
+  .sqp-ipa-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+  .sqp-ipa-toggle input { margin: 0; accent-color: var(--rose); cursor: pointer; }
   .sqp-close {
     appearance: none; border: 0; background: transparent; cursor: pointer;
     font-size: 20px; line-height: 1; color: var(--muted);
@@ -392,6 +428,7 @@
   .goal-text { margin: 0; font-size: 16px; line-height: 1.8; color: var(--ink-2); }
   .goal-ref-table { margin: 6px 0; border-collapse: collapse; font-size: 15px; line-height: 1.6; color: var(--ink-2); border: 1px solid #333; }
   .goal-ref-table td { padding: 4px 12px; vertical-align: top; border: 1px solid #333; }
+  .goal-ref-table th { padding: 4px 12px; vertical-align: middle; border: 1px solid #333; text-align: center; font-weight: 600; }
   .goal-ref-table td:first-child { font-weight: 600; white-space: nowrap; }
   /* 附录一：能发元音的所有字母组合（矩阵表） */
   .goal-vowel-wrap { margin: 8px 0; overflow-x: auto; }
@@ -3132,9 +3169,13 @@
     </div>
   <div class="spell-quick-panel" id="spell-quick-panel" hidden>
     <div class="sqp-head">
-      <b>快速搜索：字母与组合总表(<span id="spell-quick-total">0</span>个)</b>
+      <div class="sqp-head-main">
+        <b>快速自测：字母与组合总表(<span id="spell-quick-total">0</span>个)</b>
+        <label class="sqp-ipa-toggle"><input type="checkbox" id="spell-quick-show-ipa">悬浮时显示音标</label>
+      </div>
       <button type="button" class="sqp-close" id="spell-quick-close" aria-label="关闭快捷面板" title="关闭">×</button>
     </div>
+    <div class="spell-quick-tooltip" id="spell-quick-tooltip" role="tooltip" hidden></div>
     <p class="sqp-hint">点击任意字母或组合，自动填入搜索框并搜索</p>
     <div class="sqp-section" data-count="5">
       <p class="sqp-section-title">元音字母（5个）</p>
@@ -3772,14 +3813,17 @@
       <p class="goal-text">三：元音字母组合发音规则</p>
       <p class="goal-text">1. 点读自然拼读学习页面的元音字母组合部分的音标和例词</p>
       <p class="goal-text">2. 元音字母+y/w时，y/w也用作元音字母，相当于i/u；元+y的都用于词尾。</p>
-      <p class="goal-text">3. 规律：这部分最繁杂，一共15个，可分三组记忆，见下表：</p>
+      <p class="goal-text">3. 规律：这部分最繁杂，一共15个，可分类记忆，见下表：</p>
       <table class="goal-ref-table">
+        <thead>
+          <tr><th>15个元音字母组合的发音规则(不算特例)</th><th>能发第一个字母大名（U有两套大小名）</th><th>不能发第一个字母大名</th></tr>
+        </thead>
         <tbody>
-          <tr><td>七个半：只能读第一个字母大名的（U有两套大小名）</td><td>ai/ay，ee，eo，eu/ew，oa，oe，ue，ui</td><td>不用记，熟记下面的七个半，剩下的都只读第一个字母的大名即可</td></tr>
-          <tr><td>三个半：不能读第一个字母大名的</td><td>oi/oy，uy，oo，au/aw</td><td>有1个半只有一种读音：oi/oy, uy(男孩买油)；au/aw只能发长音[ɔː]和[ɑː]；oo=o(oo的发音同于字母o的其他音</td></tr>
-          <tr><td>四个：能读第一个字母大名的，也能读两个字母各自的其他发音的</td><td>ei/ey，ea，ie，ou/ow</td><td>ei/ey还能叛变发[ei]；ea、ie能发两个字母的大名，还能发[e]和[ɪə]/[aɪə]；)；ou/ow还是老虎音[aʊ]专用，ou还能发oo的音和[ɔː]</td></tr>
+          <tr><td>只有一种发音(10个)</td><td>七个半：ai/ay，ee，eo，eu/ew，oa，oe，ue，ui</td><td>两个半：au/aw，oi/oy和uy（oi/oy, uy，au/aw(男孩买油熬)；au/aw发长音[ɔː]）</td></tr>
+          <tr><td>有多种发音(5个)</td><td>四个：ei/ey，ea、ie，ou/ow（ei/ey还能叛变发[ei]；ea、ie能发两个字母的大名，还能发[e]和[ɪə]/[aɪə]；ou/ow还是老虎音[aʊ]专用，ou还能发oo的音和[ɔː]）</td><td>一个：oo（oo=o(oo的发音同于字母o的其他音)）</td></tr>
         </tbody>
       </table>
+      <p class="goal-text">a. 特例没计入，只要见到特例的例词能读准即可；特例词很少，所以不算入规律。b. 绝对只有一种发音的有7个：aw, ee uy，oi oy, eu ue</p>
       <p class="goal-text">四：r音节发音规则</p>
       <p class="goal-text">1. 点读自然拼读学习页面的r音节部分的音标和例词。</p>
       <p class="goal-text">2. 记住ar发[ɑː]，or发[ɔː]，er,ir,ur发[ɜː]。在w后，ar发[ɔː]，or发[ɜː]。</p>
@@ -6800,8 +6844,8 @@ architecture ˈɑːkɪtektʃə
           ],
           [],
           [{ spell: 'au / aw', ipa: 'ɔː', words: ['autumn', 'saw'] },
-           { spell: 'au', ipa: 'ɑː', words: ['laugh', 'aunt'], tag: '美音常发为[æ]' },
-           { spell: 'au', ipa: 'ɒ', words: ['sausage', 'because'], tag: '✤ 极少。多音节中，s前' }
+           { spell: 'au', ipa: 'ɑː', words: ['laugh', 'aunt'], tag: '美音常发为[æ]，✤ 极少' },
+           { spell: 'au', ipa: 'ɒ', words: ['sausage', 'because'], tag: '✤ 极少。多音节中，s前，美音仍读长音' }
           ]
         ]
       },
@@ -6812,8 +6856,8 @@ architecture ˈɑːkɪtektʃə
             { spell: 'ea', ipa: 'iː', words: ['tea', 'eat'] },
             { spell: 'ea', ipa: 'e', words: ['head', 'bread', 'weather'], tag: '后跟th/d/t(太后打他)'  },
             { spell: 'ea', ipa: 'eɪ', words: ['break', 'great', 'steak'], tag: '✤ 极少' },
-            { spell: 'ea', ipa: 'ɪə', words: ['idea', 'theater', 'area'], tag: '✤ 极少' },
-            { spell: 'ea', ipa: 'iːə', words: ['real'], tag: '✤ 极少' }
+            { spell: 'ea', ipa: 'ɪə', words: ['idea', 'area'], tag: '✤ 极少' },
+            { spell: 'ea', ipa: 'iːə', words: ['real', 'theater'], tag: '✤ 极少' }
           ],
           [{ spell: 'ee', ipa: 'iː', words: ['see', 'tree'] }],
           [
@@ -6831,8 +6875,8 @@ architecture ˈɑːkɪtektʃə
           ],
           [
             { spell: 'eu / ew', ipa: 'juː', words: ['neutral', 'new'] },
-            { spell: 'eu / ew', ipa: 'uː', words: ['pseudo', 'blew'], tag: 'ew在l/j/ch/r(辣椒炒肉)后' },
-            { spell: 'ew', ipa: 'aʊ', words: ['sew'], tag: '✤ 极少' }
+            { spell: 'eu / ew', ipa: 'uː', words: ['flu', 'blew'], tag: '多在l/j/ch/r(辣椒炒肉)后' },
+            { spell: 'ew', ipa: 'əʊ', words: ['sew'], tag: '✤ 极少' }
           ]
         ]
       },
@@ -6989,9 +7033,9 @@ architecture ˈɑːkɪtektʃə
       items: [
         { spell: 'ck', sounds: [{ ipa: 'k', words: ['duck', 'clock'] }] },
         { spell: 'dg', sounds: [{ ipa: 'dʒ', words: ['bridge', 'judge'] }] },
-        { spell: 'ng', sounds: [{ ipa: 'ŋ', words: ['sing', 'long'], tag: 'ng结尾' }, { ipa: 'ŋg', words: ['singer', 'longer'], tag: 'ng在词中，后接元音' }] },
+        { spell: 'ng', sounds: [{ ipa: 'ŋ', words: ['sing', 'singer', 'long'], tag: 'ng结尾' }, { ipa: 'ŋg', words: ['finger', 'longer'], tag: 'ng在词中，后接元音' }] },
         { spell: 'wh', sounds: [{ ipa: 'w', words: ['what', 'white'], tag: 'h 不发音' }, { ipa: 'h', words: ['who', 'whole'], tag: '后接o时, w不发音' }] },
-        { spell: 'gn', sounds: [{ ipa: 'n', words: ['gnome', 'sign'], tag: 'g 不发音' }] },
+        { spell: 'gn', sounds: [{ ipa: 'n', words: ['foreign', 'sign'], tag: 'g 不发音' }] },
         { spell: 'kn', sounds: [{ ipa: 'n', words: ['knee', 'know'], tag: 'k 不发音' }] },
         { spell: 'mb', sounds: [{ ipa: 'm', words: ['lamb', 'comb'], tag: 'b 不发音' }] },
         { spell: 'bt', sounds: [{ ipa: 't', words: ['debt', 'doubt'], tag: 'b 不发音' }] },
@@ -7040,7 +7084,8 @@ architecture ˈɑːkɪtektʃə
     { spell: 'ance / ence', sounds: [{ ipa: 'əns', words: ['distance', 'difference'], tag: '弱读' }] },
     { spell: 'al', sounds: [{ ipa: 'əl', words: ['natural'], tag: '弱读' }] },
     { spell: 'less', sounds: [{ ipa: 'ləs', words: ['careless', 'useless'] }] },
-    { spell: 'er / est', sounds: [{ ipa: 'ə', words: ['teacher'], tag: '弱读' }, { ipa: 'ɪst', words: ['fastest'], tag: '弱读' }] },
+    { spell: 'er', sounds: [{ ipa: 'ə', words: ['teacher'], tag: '弱读' }] },
+    { spell: 'est', sounds: [{ ipa: 'ɪst', words: ['fastest'], tag: '弱读' }] },
     { spell: 'ly', sounds: [{ ipa: 'li', words: ['quickly', 'happily'] }] },
     { spell: 'ies', sounds: [{ ipa: 'ɪz', words: ['families'], tag: '弱读' }] },
     { spell: 'ves', sounds: [{ ipa: 'vz', words: ['knives', 'leaves'] }] }
@@ -7128,7 +7173,6 @@ architecture ˈɑːkɪtektʃə
     clock: ['klɒk', '钟'],
     coat: ['kəʊt', '外套'],
     cold: ['kəʊld', '冷的'],
-    colour: ['ˈkʌlə', '颜色'],
     column: ['ˈkɒləm', '柱；专栏'],
     comb: ['kəʊm', '梳子'],
     comfortable: ['ˈkʌmftəbl', '舒适的'],
@@ -7184,14 +7228,16 @@ architecture ˈɑːkɪtektʃə
     field: ['fiːld', '田野；领域'],
     fierce: ['fɪəs', '凶猛的；猛烈的'],
     find: ['faɪnd', '找到'],
+    finger: ['ˈfɪŋɡə', '手指'],
     fire: ['ˈfaɪə', '火'],
     fish: ['fɪʃ', '鱼'],
     five: ['faɪv', '五'],
-    flew: ['fluː', '飞（fly 过去式）'],
+    flu: ['fluː', '流感（influenza 的简称）'],
     fluid: ['ˈfluːɪd', '液体；流动的'],
     flood: ['flʌd', '洪水'],
     floor: ['flɔː', '地板；楼层'],
     food: ['fuːd', '食物'],
+    foreign: ['ˈfɒrən', '外国的'],
     forest: ['ˈfɒrɪst', '森林'],
     fork: ['fɔːk', '叉子'],
     fought: ['fɔːt', '打（fight 过去式）'],
@@ -7204,7 +7250,6 @@ architecture ˈɑːkɪtektʃə
     giraffe: ['dʒəˈrɑːf', '长颈鹿'],
     girl: ['ɡɜːl', '女孩'],
     give: ['ɡɪv', '给'],
-    gnome: ['nəʊm', '土地神；小矮人'],
     go: ['ɡəʊ', '去'],
     goes: ['ɡəʊz', '去（go 的第三人称单数）'],
     good: ['ɡʊd', '好的'],
@@ -7237,7 +7282,6 @@ architecture ˈɑːkɪtektʃə
     horse: ['hɔːs', '马'],
     hot: ['hɒt', '热的'],
     hour: ['ˈaʊə', '小时'],
-    house: ['haʊs', '房子'],
     how: ['haʊ', '怎样；如何'],
     idea: ['aɪˈdɪə', '主意；想法'],
     is: ['ɪz', '是'],
@@ -7321,14 +7365,12 @@ architecture ˈɑːkɪtektʃə
     playing: ['ˈpleɪɪŋ', '玩（现在分词）'],
     pleasure: ['ˈpleʒə', '快乐'],
     police: ['pəˈliːs', '警察'],
-    poor: ['pɔː', '贫穷的；可怜的'],
     possible: ['ˈpɒsəbl', '可能的'],
     post: ['pəʊst', '邮政；邮寄'],
     precious: ['ˈpreʃəs', '珍贵的'],
     private: ['ˈpraɪvət', '私人的；私有的'],
     problem: ['ˈprɒbləm', '问题'],
     psalm: ['sɑːm', '赞美诗；圣歌'],
-    pseudo: ['ˈsjuːdəʊ', '假的；冒充的'],
     psychology: ['saɪˈkɒlədʒi', '心理学'],
     pull: ['pʊl', '拉'],
     pure: ['pjʊə', '纯的'],
@@ -7348,6 +7390,7 @@ architecture ˈɑːkɪtektʃə
     rhyme: ['raɪm', '韵；押韵'],
     rhythm: ['ˈrɪðəm', '节奏'],
     roar: ['rɔː', '吼叫；咆哮'],
+    roll: ['rəʊl', '滚动；卷起'],
     rose: ['rəʊz', '玫瑰'],
     rough: ['rʌf', '粗糙的；艰难的'],
     ruin: ['ˈruːɪn', '毁坏；废墟'],
@@ -7438,7 +7481,7 @@ architecture ˈɑːkɪtektʃə
     vision: ['ˈvɪʒən', '视力；愿景'],
     wanted: ['ˈwɒntɪd', '想要（want 过去式）'],
     war: ['wɔː', '战争'],
-    warm: ['wɔːm', '温暖的'],
+    want: ['ˈwɒnt', '想要；希望'],
     wash: ['wɒʃ', '洗'],
     watch: ['wɒtʃ', '观看；手表'],
     water: ['ˈwɔːtə', '水'],
@@ -7793,7 +7836,7 @@ architecture ˈɑːkɪtektʃə
   const SECTIONS = [
     {
       id: 'vowels', num: '01', title: '五个元音字母', en: 'VOWEL LETTERS',
-      intro: '请牢记元音字母各自的大小名：在重读开音节中读字母本音，分别读[eɪ] [i:] [aɪ] [əʊ] [ju:]/[u:]；在重读闭音节中读各自短元音，分别读[æ] [e] [ɪ] [ɒ] [ʌ]/[ʊ]。',
+      intro: '请牢记元音字母各自的大小名：在重读开音节中读字母本音，分别读[eɪ] [i:] [aɪ] [əʊ] [ju:]/[u:]；在重读闭音节中读各自短元音，分别读[æ] [e] [ɪ] [ɒ] [ʌ]/[ʊ]。除了大小名，a 还能发[ɑː][ɒ][e](一长两短)；e没有；i还能发[i:]；o和u都能发3个音：[ʌ]和长短乌。(u有两套大小名，所以可以算无其他发音)',
       accent: ['#e11d48', '#fff1f4', '#f7c9d3'],
       body: renderVowels
     },
@@ -7805,7 +7848,7 @@ architecture ˈɑːkɪtektʃə
     },
     {
       id: 'vowel-combos', num: '03', title: '元音字母组合', en: 'VOWEL TEAMS',
-      intro: '通用规律：一般的，都读第一个字母的大名(最常见，只有4个不能发此音的：oi/oy,uy，oo,au/aw), 或两字母各自的其他发音。记忆方法：一共15个，其中7个半都基本只能发第一个字母的大名(U有两套大小名):ai/ay, ee, eo, eu/ew, oa, oe, ue, ui(不用背，记住后面的7个半即可)；有1个半只有一种读音：oi/oy, uy(男孩买油)；au/aw只能发长音[ɔː]和[ɑː]；ei/ey能发大名还能叛变发[ei]；ea、ie能发两个字母的大名，还能发[e]和[ɪə]/[aɪə]；oo=o(oo的发音同于字母o的其他音)；ou/ow能发o的大名，它还是老虎音[aʊ]专用，ou还能发oo的音和[ɔː]。元+y的组合都用于词尾。',
+      intro: '通用规律：一般的，都读第一个字母的大名(最常见，只有4个不能发此音的：oi/oy,uy，oo,au/aw), 或两字母各自的其他发音。记忆方法：一共15个，除开特例，有十个只有一种发音的：七个半只能发第一个字母的大名(ai/ay, ee, eo, eu/ew, oa, oe, ue, ui,不用记)，两个半(au/aw，oi/oy和uy)只能发一个其他音；剩下5个能发多个音，其中一个不能发字母音(oo)，其余四个能发字母音和其他音(ei/ey最好记，着重记ea，ie和ou/ow)。元+y的组合都用于词尾。',
       accent: ['#e11d48', '#fff1f4', '#f7c9d3'],
       body: renderVowelCombos
     },
@@ -7958,8 +8001,73 @@ architecture ˈɑːkɪtektʃə
         spellQuickPanel.querySelectorAll('.sqp-section[data-count]'),
         (sum, section) => sum + (Number(section.dataset.count) || 0), 0));
     }
-    const closeSpellQuick = () => { spellQuickPanel.hidden = true; };
+    const spellTip = document.getElementById('spell-quick-tooltip');
+    let currentTipEl = null;
+    const hideSpellTip = (el) => {
+      if (!spellTip) return;
+      if (el && currentTipEl && el !== currentTipEl) return;
+      if (currentTipEl) currentTipEl.removeAttribute('aria-describedby');
+      currentTipEl = null;
+      spellTip.hidden = true;
+    };
+    const closeSpellQuick = () => { spellQuickPanel.hidden = true; hideSpellTip(); };
     const openSpellQuick = () => { spellQuickPanel.hidden = false; };
+
+    // 悬浮提示：按字母/组合汇总每种发音的一个例词；音标是否显示由开关决定
+    const spellQuickIpaToggle = document.getElementById('spell-quick-show-ipa');
+    const spellExamples = new Map();
+    const spellExampleLabels = new Map();
+    collectSpellEntries().forEach((entry) => {
+      const aliases = String(entry.spell || '').split('/')
+        .map((part) => part.trim().toLowerCase()).filter(Boolean);
+      aliases.forEach((alias) => {
+        if (!spellExamples.has(alias)) {
+          spellExamples.set(alias, []);
+          spellExampleLabels.set(alias, new Set());
+        }
+        const examples = spellExamples.get(alias);
+        const seen = spellExampleLabels.get(alias);
+        entry.sounds.forEach((sound) => {
+          const label = sound.silent || sound.ipa === '不发音' || !sound.ipa ? '不发音' : `[${sound.ipa}]`;
+          if (seen.has(label)) return;
+          seen.add(label);
+          const word = sound.words.find((w) => w.toLowerCase().includes(alias)) || sound.words[0];
+          if (word) examples.push({ label, word, meta: WORD_META[word], tag: sound.tag });
+        });
+      });
+    });
+    const spellTipHTML = (text) => {
+      const examples = spellExamples.get(String(text || '').trim().toLowerCase());
+      if (!examples || !examples.length) return `<div class="sqt-empty">搜索 ${esc(text)}</div>`;
+      const withIpa = spellQuickIpaToggle && spellQuickIpaToggle.checked;
+      return examples.map((item) => {
+        const sound = withIpa ? `<span class="sqt-sound">${esc(item.label)}</span>` : '';
+        const wordIpa = withIpa && item.meta ? `<span class="sqt-word-ipa">${esc('[' + item.meta[0] + ']')}</span>` : '';
+        const meaning = item.meta ? `<span class="sqt-meaning">${esc(item.meta[1])}</span>` : '';
+        const note = withIpa && item.tag ? `<span class="sqt-note">${esc(item.tag)}</span>` : '';
+        return `<div class="sqt-row">${sound}<span class="sqt-word">${esc(item.word)}</span>${wordIpa}${meaning}${note}</div>`;
+      }).join('');
+    };
+    const showSpellTip = (el) => {
+      if (!spellTip) return;
+      if (currentTipEl && currentTipEl !== el) currentTipEl.removeAttribute('aria-describedby');
+      currentTipEl = el;
+      spellTip.innerHTML = spellTipHTML(el.dataset.spellPick);
+      spellTip.hidden = false;
+      el.setAttribute('aria-describedby', 'spell-quick-tooltip');
+      const rect = el.getBoundingClientRect();
+      const tipRect = spellTip.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - tipRect.width / 2;
+      let top = rect.bottom + 8;
+      if (top + tipRect.height > window.innerHeight - 8) top = Math.max(8, rect.top - tipRect.height - 8);
+      left = Math.max(8, Math.min(left, window.innerWidth - tipRect.width - 8));
+      spellTip.style.left = left + 'px';
+      spellTip.style.top = top + 'px';
+    };
+    const refreshSpellTips = () => {
+      if (currentTipEl) showSpellTip(currentTipEl);
+      else hideSpellTip();
+    };
 
     // 只让表体里的字母组合可点：竖排 a/e/i/o/u、表头横排、中文分组名和空格都不参与
     spellQuickTable.querySelectorAll('tbody td').forEach((cell) => {
@@ -7969,8 +8077,18 @@ architecture ˈɑːkɪtektʃə
       cell.dataset.spellPick = text;
       cell.setAttribute('role', 'button');
       cell.setAttribute('tabindex', '0');
-      cell.title = '搜索 ' + text;
     });
+    spellQuickPanel.querySelectorAll('[data-spell-pick]').forEach((el) => {
+      el.removeAttribute('title');
+      el.addEventListener('mouseenter', () => showSpellTip(el));
+      el.addEventListener('mouseleave', () => hideSpellTip(el));
+      el.addEventListener('focus', () => showSpellTip(el));
+      el.addEventListener('blur', () => hideSpellTip(el));
+    });
+    if (spellQuickIpaToggle) spellQuickIpaToggle.addEventListener('change', refreshSpellTips);
+    spellQuickPanel.addEventListener('scroll', () => hideSpellTip(), { passive: true });
+    window.addEventListener('scroll', () => hideSpellTip(), { passive: true });
+    window.addEventListener('resize', () => hideSpellTip());
 
     const pickSpell = (cell) => {
       spellSearchInput.value = cell.dataset.spellPick;

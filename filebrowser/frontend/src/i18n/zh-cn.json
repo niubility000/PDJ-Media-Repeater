@@ -189,7 +189,7 @@
     "subTranscribe01": "使用微软Azure语音服务接口",
     "subconvertor00": "选择服务器上的文件夹（用户需拥有服务器写入权限）",
     "subconvertor01": "选择本地文件夹",    
-    "subconvertor1": "字幕格式批量转换工具",
+    "subconvertor1": "字幕格式批量转换工具(也可使用AI转换，已很强大)",
     "subconvertor2": "支持srt，lrc，ass，vtt格式字幕文件批量相互转换，并可指定编码。注：PDJ媒体复读机只支持utf-8编码的srt格式字幕，是默认输出格式。",
     "subconvertor3": "选择txt、lrc、ass、vtt、srt等原字幕文件所在目录。(txt文件格式：每句字幕可为多行，如一行原文一行译文，以空行作为字幕句子分隔符。)",                
     "subconvertor4": "输入目录",

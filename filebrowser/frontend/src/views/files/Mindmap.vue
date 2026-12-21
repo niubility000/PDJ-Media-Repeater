@@ -1,5 +1,5 @@
 <template>
-  <div id="mindmapApp" class="mm-app">
+  <div id="mindmapApp" class="mm-app" :class="{ 'mm-embedded': embedded }">
     <div v-if="dtCurrentPage !== 'mindmap'" class="mm-header">
       <div class="mm-header-left">
         <button class="mm-btn" @click="logout" title="返回登录页">✕</button>
@@ -94,7 +94,13 @@
               </div>
               <div class="dt-home-brand-text">
                 <h1>PDJ 富文本思维导图</h1>
-                <p class="dt-home-brand-subtitle">高效整理思路，激发创造力</p>
+                <p class="dt-home-brand-subtitle">
+                  <span v-if="embedded"
+                    >本思维导图将保存到错题本中，与登陆页面 思维导图
+                    数据不通用</span
+                  >
+                  <span v-else>高效整理思路，激发创造力</span>
+                </p>
               </div>
             </div>
 
@@ -1136,12 +1142,14 @@
                 <div
                   v-if="
                     !(
-                      node.description.replace(/<[^>]*>/g, '').trim().length ==
-                        0 && !/(img|video|audio)/i.test(node.description || '')
+                      (node.description || '')
+                        .replace(/<[^>]*>/g, '')
+                        .trim().length == 0 &&
+                      !/(img|video|audio)/i.test(node.description || '')
                     )
                   "
                   class="dt-description-icon"
-                  :title="node.description.replace(/<[^>]*>/g, '').trim()"
+                  :title="(node.description || '').replace(/<[^>]*>/g, '').trim()"
                   @click.stop="dtOpenDescriptionView(node)"
                   @touchstart.stop.prevent="dtOpenDescriptionView(node)"
                 >
@@ -2318,8 +2326,9 @@
               <div class="dt-ai-form-item">
                 <label>火山方舟 API Key：</label>
                 <input
-                  type="text"
+                  type="password"
                   v-model="dtAiApiKey"
+                  autocomplete="off"
                   class="dt-ai-input"
                   placeholder="形如：ark-08eead92-xxx..."
                 />
@@ -2525,6 +2534,18 @@ import AudioClips from "./AudioClips.vue";
 
 export default {
   name: "mindmap",
+  props: {
+    // 嵌入到错题本时使用：数据由父组件（错题本备份）统一管理，
+    // 本组件只负责编辑并通过事件回传，不再自行读写 PDJ-Mindmap.json。
+    embedded: {
+      type: Boolean,
+      default: false,
+    },
+    initialMindMaps: {
+      type: Array,
+      default: null,
+    },
+  },
   components: {
     VueEasyLightbox,
     Editor,
@@ -2533,6 +2554,7 @@ export default {
   },
   data() {
     return {
+      lastTouchEnd: 0,
       dtCurrentPage: "home",
       dtCurrentMindMapIndex: -1,
       dtLastOpenedIndex: -1,
@@ -2704,7 +2726,10 @@ export default {
         excludeKeys: ["uploadVideo", "fullScreen", "insertVideo"],
         insertKeys: {
           index: 0,
-          keys: ["myBlank", "myQ", "myMenu", "divider", "fontSize"],
+          // 题号按钮仅在错题本嵌入模式下显示；独立页面不注册到工具栏
+          keys: this.embedded
+            ? ["myBlank", "myQ", "myMenu", "divider", "fontSize"]
+            : ["myBlank", "myMenu", "divider", "fontSize"],
         },
       },
       editorConfigQuestion: {
@@ -2764,6 +2789,11 @@ export default {
       dtIsPinch: false,
       dtLastPinchCenter: null,
       serverSyncTimer: null,
+      dtPendingAnchorNodeId: null,
+      _dtIsDestroyed: false,
+      _dtHydrating: false,
+      _dtSyncInFlight: null,
+      _dtSyncRequestedDuringFlight: false,
     };
   },
   computed: {
@@ -3008,11 +3038,11 @@ export default {
 
       if (!showAnswer) {
         content = content.replace(regex, (match, answer) => {
-          return `<span class="dt-blank">${answer}</span>`;
+          return `<span class="dt-blank">${this.dtEscapeHtml(answer)}</span>`;
         });
       } else {
         content = content.replace(regex, (match, answer) => {
-          return `<span class="dt-blank dt-blank-show">${answer}</span>`;
+          return `<span class="dt-blank dt-blank-show">${this.dtEscapeHtml(answer)}</span>`;
         });
       }
       // 如果是节点内容题，且已显示答案，且节点有注释，则追加显示注释内容
@@ -3021,7 +3051,7 @@ export default {
         if (node.description) {
           let descContent = node.description;
           descContent = descContent.replace(regex, (match, answer) => {
-            return `<span class="dt-blank dt-blank-show">${answer}</span>`;
+            return `<span class="dt-blank dt-blank-show">${this.dtEscapeHtml(answer)}</span>`;
           });
           content += `<div class="dt-quiz-description"><div class="dt-quiz-desc-label">注释：</div><div class="dt-quiz-desc-content">${descContent}</div></div>`;
         }
@@ -3152,10 +3182,31 @@ export default {
   watch: {
     dtMindMaps: {
       handler() {
+        if (this._dtHydrating) return;
+        if (this.embedded) {
+          // 嵌入错题本时由父组件负责持久化到 mistakebook.json
+          this.$emit(
+            "update:mind-maps",
+            JSON.parse(JSON.stringify(this.dtMindMaps))
+          );
+          return;
+        }
         this.scheduleServerSync();
       },
       deep: true,
       immediate: false,
+    },
+    // 父组件导入备份 / 清空数据时推送新的导图数组
+    initialMindMaps(list) {
+      if (this.embedded && Array.isArray(list)) this.applyExternalMindMaps(list);
+    },
+    // 让父组件在导图编辑页时隐藏自己的顶栏（与独立页行为一致）
+    dtCurrentPage(page) {
+      if (this.embedded) this.$emit("page-change", page);
+    },
+    // 嵌入时同步“显示所有填空答案”，保持错题本原有渲染联动
+    dtShowAllBlanks(flag) {
+      if (this.embedded) this.$emit("blank-visibility", flag);
     },
     dtSelectedNode(node) {
       if (node) this.dtAudioTargetKind = "node";
@@ -3165,15 +3216,27 @@ export default {
       if (recorder && recorder.isRecording) return;
       this.dtRecordTarget = node;
     },
+    dtSettings: {
+      handler() {
+        if (!this.dtCanvasReady || this._dtHydrating) return;
+        this.dtNodes.forEach((node) => {
+          if (!node.isManualSize) this.dtAutoResizeNode(node);
+        });
+        this.dtUpdatePositions();
+        this.dtSaveCurrentMindMap();
+      },
+      deep: true,
+    },
   },
   mounted() {
     // 登录过期时直接访问本页：路由未配置 requiresAuth，页面壳会正常渲染但取不到数据。
     // 统一提示并退回登录页，避免出现空页面/空数据且无提示的静默失败。
-    if (!this.user) {
+    // 嵌入错题本时父组件已做登录校验，这里继续渲染。
+    if (!this.user && !this.embedded) {
       this.notifyLoginExpired();
       return;
     }
-    document.body.classList.add("mindmap-page");
+    if (!this.embedded) document.body.classList.add("mindmap-page");
     document.addEventListener(
       "fullscreenchange",
       this.dtHandleFullscreenChange
@@ -3195,12 +3258,45 @@ export default {
       );
     }
     this.registerCustomMenu();
+    // 禁用双击缩放（与错题本原有行为一致，具名注册便于销毁时移除）
+    document.addEventListener("touchend", this.dtPreventDoubleTap, {
+      passive: false,
+    });
     this.$nextTick(() => {
       this.dtUpdateContainerSize();
     });
-    this.loadMindmapData();
+    if (this.embedded) {
+      this.applyExternalMindMaps(this.initialMindMaps || []);
+      this.$emit("page-change", this.dtCurrentPage);
+      this.$emit("blank-visibility", this.dtShowAllBlanks);
+    } else this.loadMindmapData();
   },
   beforeDestroy() {
+    this._dtIsDestroyed = true;
+    // 兜底清理可能残留的拖拽/缩放监听，避免组件销毁后仍响应 document 事件
+    document.removeEventListener("mousemove", this.dtOnNodeDrag);
+    document.removeEventListener("mouseup", this.dtEndNodeDrag);
+    document.removeEventListener("touchmove", this.dtOnNodeDrag);
+    document.removeEventListener("touchend", this.dtEndNodeDrag);
+    document.removeEventListener("mousemove", this.dtOnResize);
+    document.removeEventListener("mouseup", this.dtEndResize);
+    document.removeEventListener("touchmove", this.dtOnResize);
+    document.removeEventListener("touchend", this.dtEndResize);
+    document.removeEventListener("mousemove", this.dtOnNoteResize);
+    document.removeEventListener("mouseup", this.dtEndNoteResize);
+    document.removeEventListener("touchmove", this.dtOnNoteResize);
+    document.removeEventListener("touchend", this.dtEndNoteResize);
+    document.removeEventListener("mousemove", this.dtOnSummaryResize);
+    document.removeEventListener("mouseup", this.dtEndSummaryResize);
+    document.removeEventListener("touchmove", this.dtOnSummaryResize);
+    document.removeEventListener("touchend", this.dtEndSummaryResize);
+    if (this._dtAiAbortController) {
+      this._dtAiAbortController.abort();
+      this._dtAiAbortController = null;
+    }
+    if (this.cardImageClickTimer) clearTimeout(this.cardImageClickTimer);
+    if (this.timeOutId1) clearTimeout(this.timeOutId1);
+    document.removeEventListener("touchend", this.dtPreventDoubleTap);
     window.removeEventListener("resize", this.dtUpdateContainerSize);
     document.body.classList.remove("mindmap-page");
     document.body.classList.remove("mistakebook-no-scroll");
@@ -3224,8 +3320,14 @@ export default {
       window.speechSynthesis.cancel();
     }
     if (this.dtSpeechTimer) clearTimeout(this.dtSpeechTimer);
-    if (this.editor) this.editor.destroy();
-    if (this.editorQuestion) this.editorQuestion.destroy();
+    if (this.editorQuestion) {
+      this.editorQuestion.destroy();
+      this.editorQuestion = null;
+    }
+    if (this.editor) {
+      this.editor.destroy();
+      this.editor = null;
+    }
     if (this.serverSyncTimer) clearTimeout(this.serverSyncTimer);
     if (this._mmToastTimer) clearTimeout(this._mmToastTimer);
   },
@@ -3249,7 +3351,7 @@ export default {
             description: "",
             descriptionMastery: {
               level: 1,
-              lastTestDate: new Date().toISOString().split("T")[0],
+              lastTestDate: this.dtLocalDate(),
             },
             level: 1,
             parentId: null,
@@ -3260,7 +3362,7 @@ export default {
             audios: [],
             masteryLevel: {
               level: 1,
-              lastTestDate: new Date().toISOString().split("T")[0],
+              lastTestDate: this.dtLocalDate(),
             },
           },
         ],
@@ -3282,16 +3384,52 @@ export default {
       this.dtMindMaps.push(newMindMap);
       this.dtOpenMindMap(this.dtMindMaps.length - 1);
     },
-    dtOpenMindMap(index) {
+    dtOpenMindMap(index, skipSave = false) {
+      if (
+        !skipSave &&
+        this.dtCurrentMindMapIndex >= 0 &&
+        this.dtCurrentMindMapIndex !== index
+      ) {
+        this.dtSaveCurrentMindMap();
+      }
       this.dtCurrentMindMapIndex = index;
       this.dtCurrentMindMapName = this.dtMindMaps[index].name;
       this.dtRecordingHint = false;
       this.dtLoadCurrentMindMap();
       this.dtCurrentPage = "mindmap";
     },
+    dtResetTransientState() {
+      if (this.dtIsSpeaking) this.dtStopSpeak();
+      this.dtUndoStack = [];
+      this.dtRedoStack = [];
+      this.dtIsQuizMode = false;
+      this.dtQuizNodes = [];
+      this.dtQuizCurrentIndex = 0;
+      this.dtQuizShowAnswer = false;
+      this.dtQuizAnswered = [];
+      this.dtQuizUserAnswers = {};
+      this.dtIsQuizSettingsOpen = false;
+      this.dtIsSummaryEditorOpen = false;
+      this.dtSummaryEditingId = null;
+      this.dtIsDescriptionViewOpen = false;
+      this.dtCurrentDescriptionNode = null;
+      this.dtIsAttachmentListOpen = false;
+      this.dtCurrentAttachmentNode = null;
+      this.dtIsTagEditorOpen = false;
+      this.dtTagEditorNode = null;
+      this.dtSelectedTag = "";
+      this.dtSearchResults = [];
+      this.dtEditingNode = null;
+      this.dtEditingDescriptionNode = null;
+      this.dtAudioTargetKind = "node";
+      this.dtRecordTarget = null;
+      this.showQuestionEditor = false;
+    },
     dtLoadCurrentMindMap() {
       if (this.dtCurrentMindMapIndex < 0) return;
       const mindMap = this.dtMindMaps[this.dtCurrentMindMapIndex];
+      if (!mindMap) return;
+      this.dtResetTransientState();
 
       // 先加载设置，避免设置变化时触发自动重算覆盖节点尺寸
       // 合并默认值，防止旧数据缺少语音等新增字段导致 speechRate 为 undefined
@@ -3432,6 +3570,14 @@ export default {
         });
       }
 
+      // 兼容旧数据：保证 description / tags / audios 字段存在，避免模板空值崩溃
+      this.dtNodes.forEach((node) => {
+        if (node.description == null) this.$set(node, "description", "");
+        if (!Array.isArray(node.tags)) this.$set(node, "tags", []);
+        if (!Array.isArray(node.audios)) this.$set(node, "audios", []);
+      });
+      this.dtNormalizeChildCount();
+
       // 为没有尺寸的节点自动计算大小
       this.dtNodes.forEach((node) => {
         if (!node.width || !node.height) {
@@ -3483,7 +3629,29 @@ export default {
     },
     dtDeleteMindMap(index) {
       if (!confirm("确定要删除这个思维导图吗？")) return;
+      if (index === this.dtCurrentMindMapIndex) {
+        this.dtSaveCurrentMindMap();
+      }
       this.dtMindMaps.splice(index, 1);
+      if (this.dtMindMaps.length === 0) {
+        this.dtCurrentMindMapIndex = -1;
+        this.dtLastOpenedIndex = -1;
+        this.dtCurrentMindMapName = "";
+        return;
+      }
+      if (index < this.dtCurrentMindMapIndex) {
+        this.dtCurrentMindMapIndex--;
+      } else if (index === this.dtCurrentMindMapIndex) {
+        this.dtCurrentMindMapIndex = Math.min(
+          this.dtCurrentMindMapIndex,
+          this.dtMindMaps.length - 1
+        );
+        this.dtCurrentMindMapName =
+          this.dtMindMaps[this.dtCurrentMindMapIndex].name;
+      }
+      if (index <= this.dtLastOpenedIndex) {
+        this.dtLastOpenedIndex = Math.max(0, this.dtLastOpenedIndex - 1);
+      }
     },
     dtGoBackHome() {
       this.dtSaveCurrentMindMap();
@@ -3543,7 +3711,7 @@ export default {
     dtStripHtml(html) {
       if (!html) return "";
       const tmp = document.createElement("div");
-      tmp.innerHTML = html;
+      tmp.innerHTML = this.dtSanitizeHtml(html);
       return tmp.textContent || tmp.innerText || "";
     },
     dtGetNodeSubtreeDFS(node) {
@@ -3708,6 +3876,12 @@ export default {
       if (!window.speechSynthesis) return;
       this.dtSpeechVoices = window.speechSynthesis.getVoices();
     },
+    // 禁用双击缩放的具名处理器（对应 mounted 中注册的 touchend 监听）
+    dtPreventDoubleTap(e) {
+      const now = Date.now();
+      if (now - this.lastTouchEnd <= 300) e.preventDefault();
+      this.lastTouchEnd = now;
+    },
     // 获取安全的朗读语速，防止 undefined/NaN/Infinity 等非有限值导致报错
     dtGetSpeechRate() {
       let rate = parseFloat(this.dtSettings.speechRate);
@@ -3766,7 +3940,7 @@ export default {
       if (!this.dtSelectedNode || !this.dtIsRealNodeSelected) return;
       if (this.dtSelectedNode.masteryLevel.level >= 9) return;
       this.dtSaveSnapshot();
-      const today = new Date().toISOString().split("T")[0];
+      const today = this.dtLocalDate();
       this.$set(this.dtSelectedNode, "masteryLevel", {
         level: this.dtSelectedNode.masteryLevel.level + 1,
         lastTestDate: today,
@@ -3777,7 +3951,7 @@ export default {
       if (!this.dtSelectedNode || !this.dtIsRealNodeSelected) return;
       if (this.dtSelectedNode.masteryLevel.level <= 1) return;
       this.dtSaveSnapshot();
-      const today = new Date().toISOString().split("T")[0];
+      const today = this.dtLocalDate();
       this.$set(this.dtSelectedNode, "masteryLevel", {
         level: this.dtSelectedNode.masteryLevel.level - 1,
         lastTestDate: today,
@@ -3787,7 +3961,7 @@ export default {
     dtResetAllMastery() {
       if (!confirm("确定要将所有节点的掌握程度重置为1吗？")) return;
       this.dtSaveSnapshot();
-      const today = new Date().toISOString().split("T")[0];
+      const today = this.dtLocalDate();
       for (const node of this.dtNodes) {
         if (!node.id.startsWith("summary_")) {
           this.$set(node, "masteryLevel", { level: 1, lastTestDate: today });
@@ -3962,7 +4136,7 @@ export default {
           .split(/\s+/)
           .map((s) => parseInt(s, 10))
           .filter((n) => !isNaN(n));
-        const todayStr = new Date().toISOString().split("T")[0];
+        const todayStr = this.dtLocalDate();
 
         allNodes = allNodes.filter((quizItem) => {
           const node = quizItem.node;
@@ -3993,10 +4167,13 @@ export default {
           );
           const interval = intervals[intervalIndex] || 0;
 
-          // 计算下次测试日期（UTC日期字符串比较，避免时区问题）
-          const nextDate = new Date(lastTestDate + "T00:00:00Z");
-          nextDate.setUTCDate(nextDate.getUTCDate() + interval);
-          const nextTestDateStr = nextDate.toISOString().split("T")[0];
+          // 计算下次测试日期（按本地日期计算，避免 UTC 偏差）
+          const [ly, lm, ld] = String(lastTestDate)
+            .split("-")
+            .map((v) => parseInt(v, 10));
+          const nextDate = new Date(ly, lm - 1, ld);
+          nextDate.setDate(nextDate.getDate() + interval);
+          const nextTestDateStr = this.dtLocalDate(nextDate);
 
           return todayStr >= nextTestDateStr;
         });
@@ -4057,7 +4234,7 @@ export default {
           .split(/\s+/)
           .map((s) => parseInt(s, 10))
           .filter((n) => !isNaN(n));
-        const todayStr = new Date().toISOString().split("T")[0];
+        const todayStr = this.dtLocalDate();
 
         allNodes = allNodes.filter((quizItem) => {
           const node = quizItem.node;
@@ -4086,9 +4263,12 @@ export default {
           );
           const interval = intervals[intervalIndex] || 0;
 
-          const nextDate = new Date(lastTestDate + "T00:00:00Z");
-          nextDate.setUTCDate(nextDate.getUTCDate() + interval);
-          const nextTestDateStr = nextDate.toISOString().split("T")[0];
+          const [ly, lm, ld] = String(lastTestDate)
+            .split("-")
+            .map((v) => parseInt(v, 10));
+          const nextDate = new Date(ly, lm - 1, ld);
+          nextDate.setDate(nextDate.getDate() + interval);
+          const nextTestDateStr = this.dtLocalDate(nextDate);
 
           return todayStr >= nextTestDateStr;
         });
@@ -4224,7 +4404,7 @@ export default {
       const quizItem = this.dtQuizCurrentNode;
       if (!quizItem) return;
       if (this.dtQuizCurrentAnswered) return;
-      const today = new Date().toISOString().split("T")[0];
+      const today = this.dtLocalDate();
       const node = quizItem.node;
       let masteryObj = null;
       if (quizItem.quizType === "nodeDescription") {
@@ -4255,7 +4435,7 @@ export default {
       const quizItem = this.dtQuizCurrentNode;
       if (!quizItem) return;
       if (this.dtQuizCurrentAnswered) return;
-      const today = new Date().toISOString().split("T")[0];
+      const today = this.dtLocalDate();
       const node = quizItem.node;
       this.dtSaveSnapshot();
       const newMastery = { level: 1, lastTestDate: today };
@@ -4316,7 +4496,7 @@ export default {
 
       const correctAnswer = this.dtQuizCurrentCorrectAnswer;
       const isCorrect = option === correctAnswer;
-      const today = new Date().toISOString().split("T")[0];
+      const today = this.dtLocalDate();
       const node = quizItem.node;
 
       this.dtQuizUserAnswers[quizItem.quizId] = option;
@@ -4389,12 +4569,19 @@ export default {
       // 如果正在拖拽节点，则不处理
       if (this.dtIsNodeDragging) return;
 
-      // 检查点击的目标元素
+      // 检查点击的目标元素（含子元素，如按钮内的图标）
+      const excluded = e.target.closest
+        ? e.target.closest(
+            ".dt-btn, .dt-resize-handle, .dt-drag-handle, .dt-name-input, .dt-node-audios, .dt-node-tags"
+          )
+        : null;
       if (
-        e.target.classList.contains("dt-btn") ||
-        e.target.classList.contains("dt-resize-handle") ||
-        e.target.classList.contains("dt-drag-handle") ||
-        e.target.classList.contains("dt-name-input")
+        excluded ||
+        (e.target.classList &&
+          (e.target.classList.contains("dt-btn") ||
+            e.target.classList.contains("dt-resize-handle") ||
+            e.target.classList.contains("dt-drag-handle") ||
+            e.target.classList.contains("dt-name-input")))
       ) {
         return;
       }
@@ -4433,6 +4620,7 @@ export default {
 
       this.dtIsNodeDragging = true;
       this.dtDragNode = node;
+      this._dtDragSnapshotTaken = false;
 
       // 获取触摸或鼠标位置
       const clientX =
@@ -4465,7 +4653,9 @@ export default {
 
       document.addEventListener("mousemove", this.dtOnNodeDrag);
       document.addEventListener("mouseup", this.dtEndNodeDrag);
-      document.addEventListener("touchmove", this.dtOnNodeDrag);
+      document.addEventListener("touchmove", this.dtOnNodeDrag, {
+        passive: false,
+      });
       document.addEventListener("touchend", this.dtEndNodeDrag);
     },
     dtOnNodeDrag(e) {
@@ -4487,6 +4677,10 @@ export default {
       const scale = this.dtScale || 1;
       const newX = this.dtDragStartNodeX + deltaX / scale;
       const newY = this.dtDragStartNodeY + deltaY / scale;
+      if (!this._dtDragSnapshotTaken) {
+        this.dtSaveSnapshot();
+        this._dtDragSnapshotTaken = true;
+      }
       this.dtDragNode.x = newX;
       this.dtDragNode.y = newY;
 
@@ -4588,7 +4782,9 @@ export default {
               : "是否将当前节点变成该节点的同级节点，并放在其下方？";
             if (confirm(msg)) {
               this.dtSaveSnapshot();
-              this.dtMakeNodeSibling(draggedNode, targetNode);
+              this.dtRunWithIdSync(() =>
+                this.dtMakeNodeSibling(draggedNode, targetNode)
+              );
             }
           }
         } else if (dropZoneType === "child") {
@@ -4596,7 +4792,9 @@ export default {
           if (targetNode.id !== draggedNode.parentId) {
             if (confirm("确定要将当前节点移动为高亮节点的子节点吗？")) {
               this.dtSaveSnapshot();
-              this.dtMoveNodeToTarget(draggedNode, targetNode);
+              this.dtRunWithIdSync(() =>
+                this.dtMoveNodeToTarget(draggedNode, targetNode)
+              );
             }
           }
         } else if (dropZoneType === "moveToLeft") {
@@ -4813,6 +5011,7 @@ export default {
               childrenB.forEach((child) => {
                 this.$set(child, "parentId", idA);
               });
+              this.dtSyncNodeIdMap({ [idA]: idB, [idB]: idA });
 
               siblings[i] = nodeB;
               siblings[i - 1] = nodeA;
@@ -4836,6 +5035,7 @@ export default {
               childrenB.forEach((child) => {
                 this.$set(child, "parentId", idA);
               });
+              this.dtSyncNodeIdMap({ [idA]: idB, [idB]: idA });
 
               siblings[i] = nodeB;
               siblings[i + 1] = nodeA;
@@ -4850,6 +5050,51 @@ export default {
       if (!node || !node.parentId) return false;
       if (node.parentId === ancestorId) return true;
       return this.dtIsDescendant(node.parentId, ancestorId);
+    },
+    dtSyncNodeIdMap(idMap) {
+      const mapId = (id) =>
+        id != null && Object.prototype.hasOwnProperty.call(idMap, id)
+          ? idMap[id]
+          : id;
+      this.dtCollapsedNodes = [
+        ...new Set(this.dtCollapsedNodes.map(mapId)),
+      ];
+      this.dtSummaries.forEach((s) => {
+        ["startNodeId", "endNodeId", "parentId"].forEach((field) => {
+          const mapped = mapId(s[field]);
+          if (mapped !== s[field]) this.$set(s, field, mapped);
+        });
+      });
+      // ID 变更后原测验队列中的 quizId/题目引用会失效，直接退出测验
+      if (this.dtIsQuizMode) this.dtCloseQuiz();
+    },
+    dtRunWithIdSync(mutator) {
+      const oldIds = new Map();
+      this.dtNodes.forEach((n) => oldIds.set(n, n.id));
+      mutator();
+      const idMap = {};
+      let changed = false;
+      this.dtNodes.forEach((n) => {
+        const oldId = oldIds.get(n);
+        if (oldId !== undefined && oldId !== n.id) {
+          idMap[oldId] = n.id;
+          changed = true;
+        }
+      });
+      if (changed) this.dtSyncNodeIdMap(idMap);
+    },
+    dtNormalizeChildCount() {
+      this.dtNodes.forEach((node) => {
+        if (!node.parentId) return;
+        const suffix = String(node.id).split(".").pop();
+        const index = parseInt(suffix, 10);
+        if (!isNaN(index)) {
+          this.dtChildCount[node.parentId] = Math.max(
+            this.dtChildCount[node.parentId] || 0,
+            index
+          );
+        }
+      });
     },
     dtUpdateChildrenId(parentId, newParentId, parentLevel) {
       const children = this.dtNodes.filter((n) => n.parentId === parentId);
@@ -4874,6 +5119,7 @@ export default {
         e.preventDefault();
       }
 
+      this.dtSaveSnapshot();
       this.dtIsResizing = true;
       this.dtResizeNode = node;
 
@@ -4890,7 +5136,9 @@ export default {
 
       document.addEventListener("mousemove", this.dtOnResize);
       document.addEventListener("mouseup", this.dtEndResize);
-      document.addEventListener("touchmove", this.dtOnResize);
+      document.addEventListener("touchmove", this.dtOnResize, {
+        passive: false,
+      });
       document.addEventListener("touchend", this.dtEndResize);
     },
     dtOnResize(e) {
@@ -4920,8 +5168,6 @@ export default {
       this.dtUpdatePositions();
     },
     dtEndResize() {
-      this.dtSaveSnapshot();
-
       this.dtIsResizing = false;
       this.dtResizeNode = null;
       this.dtSaveCurrentMindMap();
@@ -5201,7 +5447,7 @@ export default {
           "description",
           this.dtEditingDescription
         );
-        const today = new Date().toISOString().split("T")[0];
+        const today = this.dtLocalDate();
         if (!this.dtEditingDescriptionNode.descriptionMastery) {
           this.$set(this.dtEditingDescriptionNode, "descriptionMastery", {
             level: 1,
@@ -5370,24 +5616,36 @@ export default {
     },
     dtEnterFullscreen() {
       const element = document.documentElement;
-      if (element.requestFullscreen) {
-        element.requestFullscreen();
-      } else if (element.webkitRequestFullscreen) {
-        element.webkitRequestFullscreen();
-      } else if (element.msRequestFullscreen) {
-        element.msRequestFullscreen();
+      const request =
+        element.requestFullscreen ||
+        element.webkitRequestFullscreen ||
+        element.msRequestFullscreen;
+      if (!request) {
+        alert("当前浏览器不支持全屏模式");
+        return;
       }
-      this.dtIsFullscreen = true;
+      Promise.resolve(request.call(element))
+        .then(() => {
+          this.dtIsFullscreen = true;
+        })
+        .catch(() => {
+          this.dtIsFullscreen = !!(
+            document.fullscreenElement ||
+            document.webkitFullscreenElement ||
+            document.msFullscreenElement
+          );
+        });
     },
     dtExitFullscreen() {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      } else if (document.webkitExitFullscreen) {
-        document.webkitExitFullscreen();
-      } else if (document.msExitFullscreen) {
-        document.msExitFullscreen();
-      }
+      const exit =
+        document.exitFullscreen ||
+        document.webkitExitFullscreen ||
+        document.msExitFullscreen;
       this.dtIsFullscreen = false;
+      if (!exit) return;
+      Promise.resolve(exit.call(document)).catch(() => {
+        this.dtHandleFullscreenChange();
+      });
     },
     dtHandleFullscreenChange() {
       this.dtIsFullscreen = !!(
@@ -5527,8 +5785,10 @@ export default {
 
           // 如果有关键字，检查是否匹配
           if (keyword) {
-            const content = node.content.replace(/<[^>]+>/g, "").toLowerCase();
-            const description = (node.description || "").toLowerCase();
+            const content = this.dtStripHtml(node.content).toLowerCase();
+            const description = this.dtStripHtml(
+              node.description || ""
+            ).toLowerCase();
             return content.includes(keyword) || description.includes(keyword);
           }
 
@@ -5536,13 +5796,17 @@ export default {
           return true;
         })
         .map((node) => {
-          const plainContent = node.content.replace(/<[^>]+>/g, "");
+          const plainContent = this.dtStripHtml(node.content);
 
-          // 高亮匹配的关键词
-          let displayContent = plainContent;
+          // 先转义 HTML，再高亮已转义的纯文本，避免正则注入与 XSS
+          let displayContent = this.dtEscapeHtml(plainContent);
           if (keyword) {
-            const regex = new RegExp(keyword, "gi");
-            displayContent = plainContent.replace(
+            const escapedKeyword = keyword.replace(
+              /[.*+?^${}()|[\]\\]/g,
+              "\\$&"
+            );
+            const regex = new RegExp(`(${escapedKeyword})`, "gi");
+            displayContent = displayContent.replace(
               regex,
               (match) => `<span class="dt-search-highlight">${match}</span>`
             );
@@ -5647,8 +5911,30 @@ export default {
             return;
           }
 
-          if (data.data && Array.isArray(data.data)) {
+          if (
+            data.data &&
+            Array.isArray(data.data) &&
+            data.data.every(
+              (item) =>
+                item &&
+                typeof item === "object" &&
+                Array.isArray(item.nodes) &&
+                typeof item.name === "string"
+            )
+          ) {
+            if (
+              !confirm(
+                "导入将替换当前所有思维导图，确定继续吗？建议先使用「导出 JSON」备份。"
+              )
+            ) {
+              return;
+            }
+            this.dtSaveCurrentMindMap();
+            this._dtHydrating = true;
             this.dtMindMaps = data.data;
+            this.$nextTick(() => {
+              this._dtHydrating = false;
+            });
             this.dtCloseImport();
             alert("导入成功！");
           } else {
@@ -5664,8 +5950,10 @@ export default {
       const lines = content.split("\n");
       const nodes = [];
 
-      let currentNodeId = 0;
+      let rootCounter = 0;
+      const childCounters = {};
       let parentStack = [];
+      let lastNode = null;
       let currentDescription = "";
       let inNoteBlock = false;
 
@@ -5674,8 +5962,10 @@ export default {
         const titleMatch = line.match(/^(#{1,6})\s+(.*)$/);
         if (titleMatch) {
           // 如果有未保存的注释，保存到上一个节点
-          if (currentDescription && currentNodeId > 0) {
-            nodes[currentNodeId - 1].description = currentDescription.trim();
+          if (currentDescription && lastNode) {
+            lastNode.description = this.dtMarkdownTextToHtml(
+              currentDescription.trim()
+            );
             currentDescription = "";
           }
 
@@ -5686,32 +5976,42 @@ export default {
           while (parentStack.length >= level) {
             parentStack.pop();
           }
+          const parentId =
+            parentStack.length > 0 ? parentStack[parentStack.length - 1] : null;
+          // 与导图其它逻辑保持一致的层级 ID（1、1.1、1.1.1）
+          let nodeId;
+          if (parentId) {
+            childCounters[parentId] = (childCounters[parentId] || 0) + 1;
+            nodeId = `${parentId}.${childCounters[parentId]}`;
+          } else {
+            rootCounter++;
+            nodeId = String(rootCounter);
+          }
 
-          currentNodeId++;
           const node = {
-            id: String(currentNodeId),
-            content: text,
+            id: nodeId,
+            content: `<p>${this.dtEscapeHtml(text)}</p>`,
             description: "",
             descriptionMastery: {
               level: 1,
-              lastTestDate: new Date().toISOString().split("T")[0],
+              lastTestDate: this.dtLocalDate(),
             },
             level: level,
-            parentId:
-              parentStack.length > 0
-                ? parentStack[parentStack.length - 1]
-                : null,
+            parentId: parentId,
             x: 0,
             y: 0,
             isFavorite: false,
+            tags: [],
+            audios: [],
             masteryLevel: {
               level: 1,
-              lastTestDate: new Date().toISOString().split("T")[0],
+              lastTestDate: this.dtLocalDate(),
             },
           };
 
           nodes.push(node);
-          parentStack.push(String(currentNodeId));
+          parentStack.push(nodeId);
+          lastNode = node;
           inNoteBlock = false;
           return;
         }
@@ -5734,25 +6034,24 @@ export default {
       });
 
       // 保存最后一个节点的注释
-      if (currentDescription && currentNodeId > 0) {
-        nodes[currentNodeId - 1].description = currentDescription.trim();
+      if (currentDescription && lastNode) {
+        lastNode.description = this.dtMarkdownTextToHtml(
+          currentDescription.trim()
+        );
       }
-
-      // 计算子节点数量
-      const childCount = {};
-      nodes.forEach((node) => {
-        if (node.parentId) {
-          childCount[node.parentId] = (childCount[node.parentId] || 0) + 1;
-        }
-      });
+      if (nodes.length === 0) {
+        alert("Markdown 文件中没有可导入的标题");
+        return;
+      }
 
       // 替换当前思维导图内容（清空旧的，使用新导入的）
       const mindMapName = "导入的思维导图";
       const updatedMindMap = {
+        id: String(Date.now()),
         name: mindMapName,
         createdAt: new Date().toISOString(),
         nodes: nodes,
-        childCount: childCount,
+        childCount: { ...childCounters },
         settings: {
           defaultFontSize: 14,
           defaultFontFamily: "Microsoft YaHei",
@@ -5775,7 +6074,7 @@ export default {
         this.dtCurrentMindMapIndex = this.dtMindMaps.length - 1;
       }
 
-      this.dtOpenMindMap(this.dtCurrentMindMapIndex);
+      this.dtOpenMindMap(this.dtCurrentMindMapIndex, true);
 
       this.$nextTick(() => {
         this.dtUpdatePositions();
@@ -5809,7 +6108,7 @@ export default {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${mindMapName}.html`;
+      a.download = `${this.dtSafeFilename(mindMapName)}.html`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -5842,8 +6141,8 @@ export default {
       // 生成节点HTML
       const generateNodeHTML = (item) => {
         const hasChildren = item.children.length > 0;
-        const nodeId = `node-${item.node.id}`;
-        const childrenId = `children-${item.node.id}`;
+        const nodeId = this.dtEscapeHtml(`node-${item.node.id}`);
+        const childrenId = this.dtEscapeHtml(`children-${item.node.id}`);
         const paddingLeft = (item.level - 1) * 30;
 
         let html = `<div class="outline-item" style="padding-left: ${paddingLeft}px;">`;
@@ -5856,7 +6155,7 @@ export default {
           html += `<span class="toggle-placeholder"></span>`;
         }
 
-        html += `<span class="node-content">${item.node.content}</span>`;
+        html += `<span class="node-content">${this.dtSanitizeHtml(item.node.content)}</span>`;
 
         const hasMeta =
           item.node.description ||
@@ -5872,13 +6171,13 @@ export default {
           }
 
           if (item.node.description) {
-            html += `<span class="description" title="${item.node.description}">[注释]</span>`;
+            html += `<span class="description" title="${this.dtEscapeHtml(item.node.description)}">[注释]</span>`;
           }
 
           if (item.node.tags && item.node.tags.length > 0) {
             html += `<span class="tags">`;
             item.node.tags.forEach((tag) => {
-              html += `<span class="tag">${tag}</span>`;
+              html += `<span class="tag">${this.dtEscapeHtml(tag)}</span>`;
             });
             html += `</span>`;
           }
@@ -5886,7 +6185,14 @@ export default {
           if (item.node.attachments && item.node.attachments.length > 0) {
             html += `<span class="attachments">`;
             item.node.attachments.forEach((att) => {
-              html += `<a class="attachment-link" download="${att.name}" href="data:${att.type};base64,${att.data}">${att.name}</a>`;
+              const safeName = this.dtEscapeHtml(att.name);
+              const safeData = /^[A-Za-z0-9+/=\s]+$/.test(att.data || "")
+                ? att.data
+                : "";
+              const safeType = /^[\w.+-]+\/[\w.+-]+$/.test(att.type || "")
+                ? att.type
+                : "application/octet-stream";
+              html += `<a class="attachment-link" download="${safeName}" href="data:${safeType};base64,${safeData}">${safeName}</a>`;
             });
             html += `</span>`;
           }
@@ -5918,7 +6224,7 @@ export default {
         "<head>",
         '  <meta charset="UTF-8">',
         '  <meta name="viewport" content="width=device-width, initial-scale=1.0">',
-        "  <title>" + title + "</title>",
+        "  <title>" + this.dtEscapeHtml(title) + "</title>",
         "  <style>",
         "    body { font-family: 'Microsoft YaHei', sans-serif; padding: 20px; background: #f5f5f5; }",
         "    .outline-container { max-width: 800px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 12px rgba(0,0,0,0.1); }",
@@ -5948,7 +6254,7 @@ export default {
         "</head>",
         "<body>",
         '  <div class="outline-container">',
-        "    <h1>" + title + "</h1>",
+        "    <h1>" + this.dtEscapeHtml(title) + "</h1>",
         "    " + nodesHTML,
         "  </div>",
         ...(this.dtNoteNode && this.dtNoteNode.content
@@ -5956,7 +6262,7 @@ export default {
               '  <div class="note-section">',
               "    <h2>笔记</h2>",
               '    <div class="note-content">' +
-                this.dtNoteNode.content +
+                this.dtSanitizeHtml(this.dtNoteNode.content) +
                 "</div>",
               "  </div>",
             ]
@@ -5981,25 +6287,20 @@ export default {
       return htmlParts.join("\n");
     },
     dtExportPDF() {
-      // 先展开所有节点
-      const originalCollapsed = [...this.dtCollapsedNodes];
-      this.dtCollapsedNodes = [];
-      this.dtUpdatePositions();
-
-      this.$nextTick(() => {
-        // 使用浏览器打印功能导出PDF
-        const printContent = this.dtGeneratePrintContent();
-        const printWindow = window.open("", "_blank");
+      // 打印内容按节点树生成，不依赖画布坐标，无需改动折叠状态
+      const printContent = this.dtGeneratePrintContent();
+      const printWindow = window.open("", "_blank");
+      if (!printWindow) {
+        alert("浏览器拦截了打印窗口，请允许弹出窗口后重试");
+        return;
+      }
+      try {
         printWindow.document.write(printContent);
         printWindow.document.close();
         printWindow.print();
-
-        // 恢复原来的收起状态
-        this.dtCollapsedNodes = originalCollapsed;
-        this.dtUpdatePositions();
-
+      } finally {
         this.dtCloseExport();
-      });
+      }
     },
     dtGeneratePrintContent() {
       const mindMapName = this.dtCurrentMindMapName || "思维导图";
@@ -6024,15 +6325,17 @@ export default {
       const generateNodeHTML = (item) => {
         const paddingLeft = (item.level - 1) * 30;
         let html = `<div class="outline-item" style="padding-left: ${paddingLeft}px;">`;
-        html += `<span class="node-content">${item.node.content}</span>`;
+        html += `<span class="node-content">${this.dtSanitizeHtml(item.node.content)}</span>`;
 
         if (item.node.description) {
-          html += `<span class="description">[注释: ${item.node.description}]</span>`;
+          html += `<span class="description">[注释: ${this.dtEscapeHtml(
+            this.dtStripHtml(item.node.description)
+          )}]</span>`;
         }
 
         if (item.node.attachments && item.node.attachments.length > 0) {
           html += `<span class="attachments">[附件: ${item.node.attachments
-            .map((att) => att.name)
+            .map((att) => this.dtEscapeHtml(att.name))
             .join(", ")}]</span>`;
         }
 
@@ -6053,7 +6356,7 @@ export default {
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <title>${mindMapName}</title>
+  <title>${this.dtEscapeHtml(mindMapName)}</title>
   <style>
     body { font-family: 'Microsoft YaHei', sans-serif; padding: 20px; background: #fff; }
     .outline-container { max-width: 800px; margin: 0 auto; }
@@ -6068,28 +6371,30 @@ export default {
 </head>
 <body>
   <div class="outline-container">
-    <h1>${mindMapName}</h1>
+    <h1>${this.dtEscapeHtml(mindMapName)}</h1>
     ${nodesHTML}
   </div>
 </body>
 </html>`;
     },
     dtExportPNG() {
-      // 先展开所有节点
+      if (this.dtNodes.length === 0) {
+        alert("当前导图没有节点");
+        return;
+      }
+      // 先展开所有节点，并同步重算布局与连线，避免 rAF 异步导致截图错位
       const originalCollapsed = [...this.dtCollapsedNodes];
-      this.dtCollapsedNodes = [];
-      this.dtUpdatePositions();
-
-      this.$nextTick(() => {
-        // 使用html2canvas或canvas截图
+      try {
+        this.dtCollapsedNodes = [];
+        this.dtContainerWidth = window.innerWidth;
+        this.dtContainerHeight = window.innerHeight;
+        this.dtComputePositions();
         this.dtCaptureCanvas();
-
-        // 恢复原来的收起状态
+      } finally {
         this.dtCollapsedNodes = originalCollapsed;
-        this.dtUpdatePositions();
-
+        this.dtComputePositions();
         this.dtCloseExport();
-      });
+      }
     },
     dtExportMarkdown() {
       const mindMapName = this.dtCurrentMindMapName || "思维导图";
@@ -6105,7 +6410,7 @@ export default {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${mindMapName}.md`;
+      a.download = `${this.dtSafeFilename(mindMapName)}.md`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -6127,7 +6432,7 @@ export default {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `pdj-MindMap-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `pdj-MindMap-${this.dtLocalDate()}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -6247,6 +6552,7 @@ export default {
         minY = Math.min(minY, node.y);
         maxY = Math.max(maxY, node.y + h);
       });
+      if (minX === Infinity) return;
 
       const padding = 50;
       const width = maxX - minX + padding * 2;
@@ -6287,7 +6593,11 @@ export default {
         ctx.strokeStyle = "#409eff";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(x, y, w, h, 8);
+        if (typeof ctx.roundRect === "function") {
+          ctx.roundRect(x, y, w, h, 8);
+        } else {
+          ctx.rect(x, y, w, h);
+        }
         ctx.fill();
         ctx.stroke();
 
@@ -6296,15 +6606,15 @@ export default {
         ctx.font = "14px Microsoft YaHei";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        const text = node.content.replace(/<[^>]+>/g, "");
-        ctx.fillText(text, x + w / 2, y + h / 2, w - 10);
+        const text = this.dtStripHtml(node.content);
+        ctx.fillText(text, x + w / 2, y + h / 2, Math.max(1, w - 10));
       });
 
       // 下载图片
       const url = canvas.toDataURL("image/png");
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${mindMapName}.png`;
+      a.download = `${this.dtSafeFilename(mindMapName)}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -6316,17 +6626,26 @@ export default {
     },
     dtHandleFileUpload(event) {
       const file = event.target.files[0];
+      event.target.value = "";
       if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        alert("单个附件不能超过 10MB");
+        return;
+      }
+      const targetNode = this.dtCurrentAttachmentNode;
+      if (!targetNode) return;
 
       this.dtSaveSnapshot();
 
       const reader = new FileReader();
       reader.onload = (e) => {
-        const base64Data = e.target.result.split(",")[1];
-        if (!this.dtCurrentAttachmentNode.attachments) {
-          this.$set(this.dtCurrentAttachmentNode, "attachments", []);
+        const base64Data = String(e.target.result || "").split(",")[1] || "";
+        // 弹窗可能在读取期间被关闭或切换节点，此时放弃写入，避免存错节点
+        if (this.dtCurrentAttachmentNode !== targetNode) return;
+        if (!targetNode.attachments) {
+          this.$set(targetNode, "attachments", []);
         }
-        this.dtCurrentAttachmentNode.attachments.push({
+        targetNode.attachments.push({
           name: file.name,
           data: base64Data,
           type: file.type,
@@ -6334,8 +6653,6 @@ export default {
         this.dtSaveCurrentMindMap();
       };
       reader.readAsDataURL(file);
-
-      event.target.value = "";
     },
     dtDownloadAttachment(attachment) {
       const blob = this.dtBase64ToBlob(attachment.data, attachment.type);
@@ -6349,13 +6666,18 @@ export default {
       URL.revokeObjectURL(url);
     },
     dtBase64ToBlob(base64, type) {
-      const byteCharacters = atob(base64);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) {
-        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      try {
+        const byteCharacters = atob(String(base64 || ""));
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        return new Blob([byteArray], { type: type || "application/octet-stream" });
+      } catch (e) {
+        console.error("附件数据解析失败", e);
+        return new Blob([], { type: "application/octet-stream" });
       }
-      const byteArray = new Uint8Array(byteNumbers);
-      return new Blob([byteArray], { type: type });
     },
     dtDeleteAttachment(index) {
       if (!confirm("确定要删除这个附件吗？")) return;
@@ -6405,7 +6727,7 @@ export default {
       this.dtChildCount[parentId]++;
 
       const newId = `${parentId}.${this.dtChildCount[parentId]}`;
-      const today = new Date().toISOString().split("T")[0];
+      const today = this.dtLocalDate();
       const newNode = {
         id: newId,
         content: this.dtGetDefaultNodeContent(this.dtSelectedNode.level + 1),
@@ -6449,7 +6771,7 @@ export default {
           return !isNaN(num) && num > max ? num : max;
         }, 0);
         const newId = String(maxRootId + 1);
-        const today = new Date().toISOString().split("T")[0];
+        const today = this.dtLocalDate();
 
         const newNode = {
           id: newId,
@@ -6478,7 +6800,7 @@ export default {
         this.dtChildCount[parentId]++;
 
         const newId = `${parentId}.${this.dtChildCount[parentId]}`;
-        const today = new Date().toISOString().split("T")[0];
+        const today = this.dtLocalDate();
         const newNode = {
           id: newId,
           content: this.dtGetDefaultNodeContent(this.dtSelectedNode.level),
@@ -6529,6 +6851,7 @@ export default {
             childrenB.forEach((child) => {
               this.$set(child, "parentId", idA);
             });
+            this.dtSyncNodeIdMap({ [idA]: idB, [idB]: idA });
 
             // 同步交换数组位置，以便下一轮循环正确
             siblings[i] = nodeB;
@@ -6577,10 +6900,18 @@ export default {
       };
       collectNodesToDelete(this.dtSelectedNode.id);
 
-      this.dtNodes = this.dtNodes.filter((n) => !nodesToDelete.includes(n.id));
+      const deletedIds = new Set(nodesToDelete);
+      this.dtNodes = this.dtNodes.filter((n) => !deletedIds.has(n.id));
       this.dtCollapsedNodes = this.dtCollapsedNodes.filter(
-        (id) => !nodesToDelete.includes(id)
+        (id) => !deletedIds.has(id)
       );
+      this.dtSummaries = this.dtSummaries.filter(
+        (s) => !deletedIds.has(s.startNodeId) && !deletedIds.has(s.endNodeId)
+      );
+      deletedIds.forEach((id) => {
+        this.$delete(this.dtChildCount, id);
+      });
+      if (this.dtIsQuizMode) this.dtCloseQuiz();
       this.dtSelectedNode = null;
       this.dtUpdatePositions();
       this.dtSaveCurrentMindMap();
@@ -6642,7 +6973,7 @@ export default {
 
       const idMap = {};
       const newNodes = [];
-      const today = new Date().toISOString().split("T")[0];
+      const today = this.dtLocalDate();
 
       nodesToClone.forEach((node) => {
         const newNode = JSON.parse(JSON.stringify(node));
@@ -6759,9 +7090,10 @@ export default {
       const parentId = startNode ? startNode.parentId : null;
 
       // 如果是编辑模式，更新现有概要
-      if (this.dtSummaryEditingId) {
+      const editingSummaryId = this.dtSummaryEditingId;
+      if (editingSummaryId) {
         const existing = this.dtSummaries.find(
-          (s) => s.id === this.dtSummaryEditingId
+          (s) => s.id === editingSummaryId
         );
         if (existing) {
           existing.content = content;
@@ -6773,7 +7105,7 @@ export default {
         this.dtSummaryEditingId = null;
       } else {
         const summaryId = `summary_${Date.now()}`;
-        const today = new Date().toISOString().split("T")[0];
+        const today = this.dtLocalDate();
         const summary = {
           id: summaryId,
           content: content,
@@ -6794,11 +7126,11 @@ export default {
         this.dtIsQuizMode &&
         this.dtQuizCurrentNode &&
         this.dtQuizCurrentNode.quizType === "summary" &&
-        this.dtSummaryEditingId &&
-        this.dtQuizCurrentNode.node.id === this.dtSummaryEditingId
+        editingSummaryId &&
+        this.dtQuizCurrentNode.node.id === editingSummaryId
       ) {
         const updatedSummary = this.dtSummaries.find(
-          (s) => s.id === this.dtSummaryEditingId
+          (s) => s.id === editingSummaryId
         );
         if (updatedSummary) {
           this.$set(
@@ -7245,25 +7577,30 @@ export default {
       this.dtSaveCurrentMindMap();
     },
     dtAddNote() {
-      const today = new Date().toISOString().split("T")[0];
+      this.dtSaveSnapshot();
+      const today = this.dtLocalDate();
       this.dtNoteNode = {
         id: "__note__",
-        content: "双击可编辑笔记内容",
+        content: "<p>双击可编辑笔记内容</p>",
         width: 200,
         height: 300,
         audios: [],
         masteryLevel: { level: 1, lastTestDate: today },
       };
       this.dtNoteCollapsed = false;
+      this.dtSaveCurrentMindMap();
     },
     dtDeleteNote() {
       if (!confirm("确定要删除笔记吗？此操作不可恢复！")) return;
+      this.dtSaveSnapshot();
       this.dtNoteNode = null;
       this.dtNoteCollapsed = false;
       this.dtAudioTargetKind = "node";
+      this.dtSaveCurrentMindMap();
     },
     dtToggleNoteCollapse() {
       this.dtNoteCollapsed = !this.dtNoteCollapsed;
+      this.dtSaveCurrentMindMap();
     },
     dtSelectNoteForAudio() {
       this.dtAudioTargetKind = "note";
@@ -7283,6 +7620,7 @@ export default {
 
       this.dtIsResizing = true;
       this.dtResizeNode = this.dtNoteNode;
+      this._dtNoteResizeSnapshotTaken = false;
 
       const clientX =
         e.type === "touchstart" ? e.touches[0].clientX : e.clientX;
@@ -7296,7 +7634,9 @@ export default {
 
       document.addEventListener("mousemove", this.dtOnNoteResize);
       document.addEventListener("mouseup", this.dtEndNoteResize);
-      document.addEventListener("touchmove", this.dtOnNoteResize);
+      document.addEventListener("touchmove", this.dtOnNoteResize, {
+        passive: false,
+      });
       document.addEventListener("touchend", this.dtEndNoteResize);
     },
     dtOnNoteResize(e) {
@@ -7315,6 +7655,10 @@ export default {
       // 宽度变化（左侧不动），高度变化（垂直居中由CSS translateY(-50%)保证）
       const newWidth = Math.max(120, this.dtResizeStartWidth + deltaX);
       const newHeight = Math.max(80, this.dtResizeStartHeight + deltaY);
+      if (!this._dtNoteResizeSnapshotTaken) {
+        this.dtSaveSnapshot();
+        this._dtNoteResizeSnapshotTaken = true;
+      }
 
       this.dtNoteNode.width = newWidth;
       this.dtNoteNode.height = newHeight;
@@ -7327,6 +7671,7 @@ export default {
       document.removeEventListener("mouseup", this.dtEndNoteResize);
       document.removeEventListener("touchmove", this.dtOnNoteResize);
       document.removeEventListener("touchend", this.dtEndNoteResize);
+      this.dtSaveCurrentMindMap();
     },
     dtStartSummaryResize(e, summary) {
       if (this.dtIsFullscreen) return;
@@ -7336,6 +7681,7 @@ export default {
 
       this.dtIsResizing = true;
       this.dtResizeNode = summary;
+      this._dtSummaryResizeSnapshotTaken = false;
 
       const clientX =
         e.type === "touchstart" ? e.touches[0].clientX : e.clientX;
@@ -7349,7 +7695,9 @@ export default {
 
       document.addEventListener("mousemove", this.dtOnSummaryResize);
       document.addEventListener("mouseup", this.dtEndSummaryResize);
-      document.addEventListener("touchmove", this.dtOnSummaryResize);
+      document.addEventListener("touchmove", this.dtOnSummaryResize, {
+        passive: false,
+      });
       document.addEventListener("touchend", this.dtEndSummaryResize);
     },
     dtOnSummaryResize(e) {
@@ -7368,6 +7716,10 @@ export default {
       const newWidth = Math.max(80, this.dtResizeStartWidth + deltaX);
       const newHeight = Math.max(30, this.dtResizeStartHeight + deltaY);
 
+      if (!this._dtSummaryResizeSnapshotTaken) {
+        this.dtSaveSnapshot();
+        this._dtSummaryResizeSnapshotTaken = true;
+      }
       this.dtResizeNode.width = newWidth;
       this.dtResizeNode.height = newHeight;
       this.dtResizeNode._autoSize = false;
@@ -7386,53 +7738,60 @@ export default {
       this.dtUpdatePositions();
       this.dtSaveCurrentMindMap();
     },
-    dtSaveSnapshot() {
-      this.dtUndoStack.push({
+    dtCaptureState() {
+      return {
         nodes: JSON.parse(JSON.stringify(this.dtNodes)),
         collapsedNodes: [...this.dtCollapsedNodes],
         childCount: JSON.parse(JSON.stringify(this.dtChildCount)),
         summaries: JSON.parse(JSON.stringify(this.dtSummaries)),
-      });
+        noteNode: this.dtNoteNode
+          ? JSON.parse(JSON.stringify(this.dtNoteNode))
+          : null,
+        settings: { ...this.dtSettings },
+      };
+    },
+    dtPushSnapshot(snapshot) {
+      this.dtUndoStack.push(snapshot || this.dtCaptureState());
       this.dtRedoStack = [];
       if (this.dtUndoStack.length > 50) {
         this.dtUndoStack.shift();
       }
     },
-    dtUndo() {
-      if (this.dtUndoStack.length === 0) return;
-
-      this.dtRedoStack.push({
-        nodes: JSON.parse(JSON.stringify(this.dtNodes)),
-        collapsedNodes: [...this.dtCollapsedNodes],
-        childCount: JSON.parse(JSON.stringify(this.dtChildCount)),
-        summaries: JSON.parse(JSON.stringify(this.dtSummaries)),
-      });
-
-      const snapshot = this.dtUndoStack.pop();
+    dtSaveSnapshot() {
+      this.dtPushSnapshot();
+    },
+    dtApplySnapshot(snapshot) {
       this.dtNodes = snapshot.nodes;
       this.dtCollapsedNodes = snapshot.collapsedNodes;
       this.dtChildCount = snapshot.childCount;
       this.dtSummaries = snapshot.summaries || [];
-
+      if (Object.prototype.hasOwnProperty.call(snapshot, "noteNode")) {
+        this.dtNoteNode = snapshot.noteNode;
+      }
+      if (snapshot.settings) {
+        this.dtSettings = { ...snapshot.settings };
+      }
+      if (this.dtIsQuizMode) this.dtCloseQuiz();
+      if (
+        this.dtSelectedNode &&
+        this.dtSelectedNode.id !== "__note__" &&
+        !this.dtNodes.some((n) => n.id === this.dtSelectedNode.id) &&
+        !this.dtSummaries.some((s) => s.id === this.dtSelectedNode.id)
+      ) {
+        this.dtSelectedNode = null;
+      }
       this.dtUpdatePositions();
+      this.dtSaveCurrentMindMap();
+    },
+    dtUndo() {
+      if (this.dtUndoStack.length === 0) return;
+      this.dtRedoStack.push(this.dtCaptureState());
+      this.dtApplySnapshot(this.dtUndoStack.pop());
     },
     dtRedo() {
       if (this.dtRedoStack.length === 0) return;
-
-      this.dtUndoStack.push({
-        nodes: JSON.parse(JSON.stringify(this.dtNodes)),
-        collapsedNodes: [...this.dtCollapsedNodes],
-        childCount: JSON.parse(JSON.stringify(this.dtChildCount)),
-        summaries: JSON.parse(JSON.stringify(this.dtSummaries)),
-      });
-
-      const snapshot = this.dtRedoStack.pop();
-      this.dtNodes = snapshot.nodes;
-      this.dtCollapsedNodes = snapshot.collapsedNodes;
-      this.dtChildCount = snapshot.childCount;
-      this.dtSummaries = snapshot.summaries || [];
-
-      this.dtUpdatePositions();
+      this.dtUndoStack.push(this.dtCaptureState());
+      this.dtApplySnapshot(this.dtRedoStack.pop());
     },
     dtZoomIn(step = 0.01) {
       if (this.dtScale < this.dtMaxScale) {
@@ -7529,19 +7888,13 @@ export default {
         return;
       }
 
-      // 检查点击的目标元素，如果是节点则不处理拖拽
-      if (
-        e.target.classList.contains("dt-node-content") ||
-        e.target.classList.contains("dt-node") ||
-        e.target.classList.contains("dt-btn") ||
-        e.target.classList.contains("dt-resize-handle") ||
-        e.target.classList.contains("dt-name-input") ||
-        e.target.classList.contains("dt-description-icon") ||
-        e.target.classList.contains("dt-attachment-icon") ||
-        e.target.classList.contains("dt-child-count-icon")
-      ) {
-        return;
-      }
+      // 检查点击的目标元素，如果是节点或交互控件则不处理画布拖拽
+      const excluded = e.target.closest
+        ? e.target.closest(
+            ".dt-node-content, .dt-node, .dt-btn, .dt-resize-handle, .dt-drag-handle, .dt-name-input, .dt-description-icon, .dt-attachment-icon, .dt-child-count-icon, .dt-node-audios, .dt-node-tags"
+          )
+        : null;
+      if (excluded) return;
 
       // 单指触摸时启动拖拽
       this.dtIsDragging = true;
@@ -7763,14 +8116,24 @@ export default {
       });
     },
     dtUpdatePositions(anchorNodeId) {
-      if (this.dtUpdatePositionsPending) return;
+      if (this.dtUpdatePositionsPending) {
+        if (anchorNodeId) this.dtPendingAnchorNodeId = anchorNodeId;
+        return;
+      }
       this.dtUpdatePositionsPending = true;
-
+      const anchor =
+        anchorNodeId || this.dtPendingAnchorNodeId || null;
+      this.dtPendingAnchorNodeId = null;
       requestAnimationFrame(() => {
-        if (this.dtNodes.length === 0) {
+        try {
+          this.dtComputePositions(anchor);
+        } finally {
           this.dtUpdatePositionsPending = false;
-          return;
         }
+      });
+    },
+    dtComputePositions(anchorNodeId) {
+      if (this.dtNodes.length === 0) return;
 
         const centerX = this.dtContainerWidth / 2 + this.dtCanvasOffsetX;
         const centerY = this.dtContainerHeight / 2 + this.dtCanvasOffsetY;
@@ -8207,9 +8570,9 @@ export default {
         }
 
         this.dtUpdateLines();
+        this.dtUpdateCanvasSize();
         this.dtUpdateSummaryPositions();
         this.dtUpdateSummaryLines();
-        this.dtUpdateCanvasSize();
 
         // 如果指定了锚点节点，调整偏移使该节点的屏幕位置保持不变
         if (anchorNodeId) {
@@ -8224,8 +8587,6 @@ export default {
           }
         }
 
-        this.dtUpdatePositionsPending = false;
-      });
     },
     dtUpdateCanvasSize() {
       if (this.dtNodes.length === 0) {
@@ -8247,7 +8608,6 @@ export default {
       let maxY = -Infinity;
 
       this.dtNodes.forEach((node) => {
-        if (this.dtIsNodeHidden(node)) return;
         const nodeWidth = getNodeWidth(node);
         const nodeHeight = getNodeHeight(node);
         minX = Math.min(minX, node.x);
@@ -8395,9 +8755,10 @@ export default {
                 const midX = isLeft
                   ? parentNode.x - levelGap / 2
                   : parentNode.x + parentWidth + levelGap / 2;
+                const branchKey = isBothSide ? side : "branch";
 
                 this.dtLines.push({
-                  id: `${parentNode.id}-h`,
+                  id: `${parentNode.id}-${branchKey}-h`,
                   x1: isLeft ? parentNode.x : parentNode.x + parentWidth,
                   y1: parentNode.y + parentHeight / 2,
                   x2: midX,
@@ -8411,7 +8772,7 @@ export default {
                 const bottomY = bottomChild.y + getNodeHeight(bottomChild) / 2;
 
                 this.dtLines.push({
-                  id: `${parentNode.id}-v`,
+                  id: `${parentNode.id}-${branchKey}-v`,
                   x1: midX,
                   y1: topY,
                   x2: midX,
@@ -8867,7 +9228,7 @@ export default {
                 if (side === "left") {
                   midX = parentNode.x - levelGap / 2;
                   this.dtLines.push({
-                    id: `${parentNode.id}-h`,
+                    id: `${parentNode.id}-${side}-h`,
                     x1: parentNode.x,
                     y1: parentNode.y + parentHeight / 2,
                     x2: midX,
@@ -8876,7 +9237,7 @@ export default {
                 } else {
                   midX = parentNode.x + parentWidth + levelGap / 2;
                   this.dtLines.push({
-                    id: `${parentNode.id}-h`,
+                    id: `${parentNode.id}-${side}-h`,
                     x1: parentNode.x + parentWidth,
                     y1: parentNode.y + parentHeight / 2,
                     x2: midX,
@@ -8889,7 +9250,7 @@ export default {
                   siblings[siblings.length - 1].y +
                   getNodeHeight(siblings[siblings.length - 1]) / 2;
                 this.dtLines.push({
-                  id: `${parentNode.id}-v`,
+                  id: `${parentNode.id}-${side}-v`,
                   x1: midX,
                   y1: topY,
                   x2: midX,
@@ -8968,6 +9329,10 @@ export default {
     },
     dtCloseAiModal() {
       this.dtIsAiModalOpen = false;
+      if (this._dtAiAbortController) {
+        this._dtAiAbortController.abort();
+        this._dtAiAbortController = null;
+      }
       this.dtAiIsGenerating = false;
     },
     async dtGenerateMindMapWithAi() {
@@ -8977,6 +9342,8 @@ export default {
       }
 
       this.dtAiIsGenerating = true;
+      if (this._dtAiAbortController) this._dtAiAbortController.abort();
+      this._dtAiAbortController = new AbortController();
 
       try {
         const prompt = `请根据以下内容生成一个思维导图的JSON数据：
@@ -9014,6 +9381,7 @@ export default {
               max_tokens: 4096,
               temperature: 0.7,
             }),
+            signal: this._dtAiAbortController.signal,
           }
         );
 
@@ -9046,30 +9414,43 @@ export default {
           this.dtResetView();
         }, 300);
       } catch (error) {
+        if (error.name === "AbortError") return;
         console.error("生成思维导图失败:", error);
         alert("生成思维导图失败: " + error.message);
       } finally {
+        this._dtAiAbortController = null;
         this.dtAiIsGenerating = false;
       }
     },
     dtCreateMindMapFromAiData(data) {
-      const today = new Date().toISOString().split("T")[0];
+      this.dtResetTransientState();
+      const today = this.dtLocalDate();
       const nodes = [];
       const childCount = {};
+      let nextRootId =
+        this.dtNodes.reduce((max, node) => {
+          if (node.level !== 1) return max;
+          const num = parseInt(node.id, 10);
+          return !isNaN(num) && num > max ? num : max;
+        }, 0) + 1;
 
       const buildNode = (nodeData, parentId, level) => {
         const nodeId = parentId
           ? `${parentId}.${(childCount[parentId] || 0) + 1}`
-          : "1";
+          : String(nextRootId++);
 
-        if (!childCount[parentId]) {
-          childCount[parentId] = 0;
+        if (parentId) {
+          if (!childCount[parentId]) {
+            childCount[parentId] = 0;
+          }
+          childCount[parentId]++;
         }
-        childCount[parentId]++;
 
         const node = {
           id: nodeId,
-          content: nodeData.content || "未命名节点",
+          content: `<p>${this.dtEscapeHtml(
+            nodeData && nodeData.content ? nodeData.content : "未命名节点"
+          )}</p>`,
           description: "",
           descriptionMastery: { level: 1, lastTestDate: today },
           level: level,
@@ -9111,6 +9492,11 @@ export default {
       this.dtNodes = nodes;
       this.dtChildCount = childCount;
       this.dtLines = [];
+      this.dtPaths = [];
+      this.dtSummaries = [];
+      this.dtSummaryLines = [];
+      this.dtNoteNode = null;
+      this.dtNoteCollapsed = true;
       this.dtSelectedNode = null;
       this.dtCollapsedNodes = [];
       this.dtOffsetX = 0;
@@ -9126,9 +9512,127 @@ export default {
       this.dtSaveCurrentMindMap();
     },
     // ===== 复用：思维导图依赖的共用方法 =====
+    dtEscapeHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    },
+    dtSafeFilename(name) {
+      const cleaned = String(name || "思维导图")
+        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
+        .replace(/^\.+/, "_")
+        .trim()
+        .slice(0, 120);
+      return cleaned || "思维导图";
+    },
+    dtLocalDate(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    },
+    dtIsSafeUrl(url) {
+      const trimmed = String(url || "")
+        .trim()
+        .replace(/[\u0000-\u001f\u007f]/g, "");
+      if (!trimmed) return false;
+      return /^(https?:|mailto:|\/|\.\.?\/|#|data:image\/(png|jpe?g|gif|webp|bmp);base64,)/i.test(
+        trimmed
+      );
+    },
+    dtIsSafeStyle(style) {
+      const s = String(style || "");
+      return !/expression|javascript:|vbscript:|behavior\s*:|-moz-binding|@import|url\s*\(/i.test(
+        s
+      );
+    },
+    dtSanitizeHtml(html) {
+      if (!html) return "";
+      const input = String(html);
+      if (!this._dtSanitizeCache) this._dtSanitizeCache = new Map();
+      if (this._dtSanitizeCache.has(input)) {
+        return this._dtSanitizeCache.get(input);
+      }
+      if (typeof DOMParser === "undefined") {
+        return this.dtEscapeHtml(input);
+      }
+
+      const allowedTags = new Set([
+        "p", "br", "span", "div", "section", "article", "strong", "b", "em",
+        "i", "u", "s", "del", "ins", "mark", "sub", "sup", "code", "pre",
+        "blockquote", "ul", "ol", "li", "dl", "dt", "dd", "h1", "h2", "h3",
+        "h4", "h5", "h6", "hr", "a", "img", "table", "thead", "tbody",
+        "tfoot", "tr", "td", "th", "colgroup", "col", "font", "figure",
+        "figcaption", "small", "big", "abbr", "cite", "q", "time",
+      ]);
+      const dropTreeTags = new Set([
+        "script", "style", "iframe", "object", "embed", "svg", "math",
+        "template", "noscript", "link", "meta", "base", "form", "input",
+        "button", "textarea", "select", "option", "audio", "video",
+        "source", "canvas", "portal",
+      ]);
+      const allowedAttrs = new Set([
+        "class", "style", "href", "target", "rel", "src", "alt", "title",
+        "width", "height", "colspan", "rowspan", "align", "valign",
+        "data-id", "start", "dir", "lang", "scope",
+      ]);
+
+      const doc = new DOMParser().parseFromString(input, "text/html");
+      const sanitizeChildren = (parent) => {
+        Array.from(parent.childNodes).forEach((child) => {
+          if (child.nodeType === 3) return;
+          if (child.nodeType !== 1) {
+            parent.removeChild(child);
+            return;
+          }
+          const tag = child.tagName.toLowerCase();
+          if (dropTreeTags.has(tag)) {
+            parent.removeChild(child);
+            return;
+          }
+          if (!allowedTags.has(tag)) {
+            sanitizeChildren(child);
+            while (child.firstChild) parent.insertBefore(child.firstChild, child);
+            parent.removeChild(child);
+            return;
+          }
+          Array.from(child.attributes).forEach((attr) => {
+            const name = attr.name.toLowerCase();
+            const value = attr.value;
+            if (name.startsWith("on") || !allowedAttrs.has(name)) {
+              child.removeAttribute(attr.name);
+            } else if (
+              (name === "href" || name === "src") &&
+              !this.dtIsSafeUrl(value)
+            ) {
+              child.removeAttribute(attr.name);
+            } else if (name === "style" && !this.dtIsSafeStyle(value)) {
+              child.removeAttribute(attr.name);
+            }
+          });
+          sanitizeChildren(child);
+        });
+      };
+      sanitizeChildren(doc.body);
+      const result = doc.body.innerHTML;
+      if (this._dtSanitizeCache.size >= 500) {
+        this._dtSanitizeCache.clear();
+      }
+      this._dtSanitizeCache.set(input, result);
+      return result;
+    },
+    dtMarkdownTextToHtml(text) {
+      return String(text || "")
+        .split(/\r?\n/)
+        .map((line) => `<p>${this.dtEscapeHtml(line)}</p>`)
+        .join("");
+    },
     ex(x) {
-      if (!x) return x;
-      let xx = x
+      if (!x) return "";
+      let xx = this.dtSanitizeHtml(x)
         .replace(/<\/p><p>/g, "</p><br><p>")
         .replace(/<p>/g, "<p style='margin: 0'>")
         .replace(/<img/g, "<img style='vertical-align: middle'")
@@ -9139,11 +9643,11 @@ export default {
       const regex = /[＊*]{2}([^＊*]+)[＊*]{2}/g;
       if (this.dtShowAllBlanks) {
         return xx.replace(regex, (match, answer) => {
-          return `<span class="dt-blank dt-blank-show">${answer}</span>`;
+          return `<span class="dt-blank dt-blank-show">${this.dtEscapeHtml(answer)}</span>`;
         });
       } else {
         return xx.replace(regex, (match, answer) => {
-          return `<span class="dt-blank" onclick="this.classList.toggle('dt-blank-show')">${answer}</span>`;
+          return `<span class="dt-blank" onclick="this.classList.toggle('dt-blank-show')">${this.dtEscapeHtml(answer)}</span>`;
         });
       }
     },
@@ -9353,6 +9857,11 @@ export default {
       if (this.serverSyncTimer) {
         clearTimeout(this.serverSyncTimer);
         this.serverSyncTimer = null;
+      }
+      if (this._dtSyncInFlight) {
+        await this._dtSyncInFlight;
+      } else if (this.serverSyncTimer === null && !this.onOffline) {
+        // 无待写定时器且无在途请求时，确保最后一次编辑已落盘
         await this.syncToServer();
       }
       auth.logout();
@@ -9376,7 +9885,19 @@ export default {
       return !!data && data.type === "pdj-MindMap" && Array.isArray(data.data);
     },
     applyBackupData(data) {
+      this._dtHydrating = true;
       this.dtMindMaps = data.data;
+      this.$nextTick(() => {
+        this._dtHydrating = false;
+      });
+    },
+    // 嵌入错题本：父组件（备份/缓存/导入）是数据源，这里只接收并回传编辑结果
+    applyExternalMindMaps(list) {
+      this._dtHydrating = true;
+      this.dtMindMaps = JSON.parse(JSON.stringify(list || []));
+      this.$nextTick(() => {
+        this._dtHydrating = false;
+      });
     },
     async loadMindmapData() {
       if (!this.user || !this.user.username) return;
@@ -9394,10 +9915,12 @@ export default {
             return;
           }
         } catch (e) {
-          // 文件不存在或读取失败，走缓存兜底
+          // 文件不存在或读取失败，走缓存兜底；绝不在此处主动覆盖服务端
         }
       }
+      if (this._dtIsDestroyed) return;
       const cached = await localforage.getItem(this.getBackupCacheKey());
+      if (this._dtIsDestroyed) return;
       if (cached) {
         try {
           const data = JSON.parse(cached);
@@ -9410,10 +9933,15 @@ export default {
           // 缓存损坏
         }
       }
-      this.scheduleServerSync();
+      // 服务端与本地均无备份时保持空列表，等待用户首次编辑后由 watcher 触发同步
     },
     scheduleServerSync() {
-      if (!this.user || !this.user.username) return;
+      if (this.embedded) return;
+      if (!this.user || !this.user.username || this._dtIsDestroyed) return;
+      if (this._dtSyncInFlight) {
+        this._dtSyncRequestedDuringFlight = true;
+        return;
+      }
       if (this.serverSyncTimer) clearTimeout(this.serverSyncTimer);
       this.serverSyncTimer = setTimeout(() => {
         this.serverSyncTimer = null;
@@ -9421,16 +9949,37 @@ export default {
       }, 2000);
     },
     async syncToServer() {
-      if (!this.user || !this.user.username) return;
-      try {
-        const backup = this.buildBackupData();
-        const text = JSON.stringify(backup, null, 2);
-        await localforage.setItem(this.getBackupCacheKey(), text);
-        if (!this.onOffline) {
-          await api.post(this.getBackupPath(), text, true);
+      if (this.embedded) return;
+      if (!this.user || !this.user.username || this._dtIsDestroyed) return;
+      if (this._dtSyncInFlight) {
+        this._dtSyncRequestedDuringFlight = true;
+        return this._dtSyncInFlight;
+      }
+      const task = (async () => {
+        try {
+          const username = this.user.username;
+          const backup = this.buildBackupData();
+          const text = JSON.stringify(backup, null, 2);
+          const path = "/files/!PDJ/user-" + username + "/PDJ-Mindmap.json";
+          await localforage.setItem(username + "/PDJ-Mindmap.json", text);
+          if (!this.onOffline) {
+            await api.post(path, text, true);
+          }
+        } catch (e) {
+          console.error("向服务器保存思维导图失败：" + this.getBackupPath(), e);
         }
-      } catch (e) {
-        console.error("向服务器保存思维导图失败：" + this.getBackupPath(), e);
+      })();
+      this._dtSyncInFlight = task;
+      try {
+        await task;
+      } finally {
+        if (this._dtSyncInFlight === task) {
+          this._dtSyncInFlight = null;
+        }
+        if (this._dtSyncRequestedDuringFlight && !this._dtIsDestroyed) {
+          this._dtSyncRequestedDuringFlight = false;
+          this.scheduleServerSync();
+        }
       }
     },
     mmToast(text) {
@@ -9525,11 +10074,15 @@ export default {
     onCreated(editor) {
       this.editor = Object.seal(editor);
     },
-    // 原实现中题号链接用于跳转错题本，独立组件不含错题本，仅阻止冒泡
+    // 嵌入错题本时，题号链接回传题号给父组件调出对应错题；独立页面忽略
     handleLinkClick(e, node) {
-      if (node && this.dtSelectedNode !== node) return;
       const el = e.target.closest(".link-tag");
       if (!el) return;
+      if (this.embedded) {
+        this.$emit("open-question", el.dataset.id);
+        return;
+      }
+      if (node && this.dtSelectedNode !== node) return;
     },
     openImageViewer(url) {
       if (this.showImageViewer) {
@@ -13207,6 +13760,14 @@ export default {
   height: 100vh;
   width: 100%;
   overflow: hidden;
+}
+
+/* 嵌入错题本时隐藏独立页面顶栏（错题本自带返回按钮），主体占满视口 */
+#mindmapApp.mm-app.mm-embedded .mm-header {
+  display: none;
+}
+#mindmapApp.mm-app.mm-embedded .mm-toast {
+  top: 10px;
 }
 .mm-header {
   flex: none;

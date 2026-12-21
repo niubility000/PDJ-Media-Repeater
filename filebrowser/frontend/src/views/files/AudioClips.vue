@@ -154,7 +154,7 @@ export default {
     captionText() {
       if (this.hideCaption) return "";
       if (this.caption) return this.caption;
-      return this.label === "题目" ? "题目音频笔记" : "试卷语音笔记";
+      return this.label === "题目" ? "题目语音笔记" : "试卷语音笔记";
     },
     clips() {
       void this.revision;

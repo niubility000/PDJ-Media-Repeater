@@ -46,6 +46,19 @@
           }"
         >
         </span>
+        <button
+          v-if="!isSingle"
+          class="action"
+          @click="toggleLoopRange"
+          @dblclick.prevent
+          :title="rangeLoopActive ? '关闭循环播放' : '设置循环播放'"
+        >
+          <i
+            :style="{ color: mediaLoop ? '#ff9800' : 'grey' }"
+            class="material-icons"
+            >loop</i
+          >
+        </button>
         <span
           @click="switchShowList()"
           :style="{
@@ -77,10 +90,11 @@
             >{{ sentenceIndex }}/{{ srtSubtitles.length }}</span
           >
         </span>
+        <!-- 普通播放模式（!isSingle）下由“设置循环播放”按钮取代本按钮，节省手机端横向空间 -->
         <button
+          v-if="isSingle"
           :disabled="
             loading ||
-            !isSingle ||
             favList.length == 0 ||
             isSetting ||
             showRevision
@@ -420,6 +434,84 @@
             <div class="popUp-footer">
               <button class="popUp-default-button" @click="showModal = false">
                 {{ $t("buttons.close") }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 循环播放配置对话框（完整循环 / 区间循环 二选一） -->
+      <div v-if="loopRangeDialog" class="popUp-mask">
+        <div class="popUp-backLayer">
+          <div class="popUp-container loop-range-dialog">
+            <div class="popUp-header">
+              <h3>循环播放</h3>
+            </div>
+            <div class="loop-range-tabs">
+              <button
+                class="loop-range-tab"
+                :class="{ active: loopRangeMode === 'full' }"
+                @click="loopRangeMode = 'full'"
+              >
+                完整循环播放
+              </button>
+              <button
+                class="loop-range-tab"
+                :class="{ active: loopRangeMode === 'range' }"
+                @click="loopRangeMode = 'range'"
+              >
+                区间循环播放
+              </button>
+            </div>
+            <div class="popUp-body loop-range-body">
+              <div class="loop-range-row" v-if="loopRangeMode === 'range'">
+                <label>第一句：</label>
+                <input
+                  class="input input--repeater loop-range-input"
+                  type="number"
+                  min="1"
+                  :max="srtSubtitlesLength"
+                  v-model.number="loopRangeStart"
+                />
+              </div>
+              <div class="loop-range-row" v-if="loopRangeMode === 'range'">
+                <label>第二句：</label>
+                <input
+                  class="input input--repeater loop-range-input"
+                  type="number"
+                  min="1"
+                  :max="srtSubtitlesLength"
+                  v-model.number="loopRangeEnd"
+                />
+              </div>
+              <div class="loop-range-row">
+                <label>循环次数：</label>
+                <input
+                  class="input input--repeater loop-range-input"
+                  type="number"
+                  min="1"
+                  v-model.number="loopRangeTimes"
+                />
+              </div>
+              <div
+                class="loop-range-row loop-range-checkbox-row"
+                v-if="loopRangeMode === 'range'"
+              >
+                <label>
+                  <input type="checkbox" v-model="loopRangeSkipSilence" />
+                  跳过无字幕时间段
+                </label>
+              </div>
+              <p class="loop-range-error" v-if="loopRangeError">
+                {{ loopRangeError }}
+              </p>
+            </div>
+            <div class="popUp-footer loop-range-footer">
+              <button class="popUp-default-button loop-range-cancel" @click="cancelLoopRange">
+                取消
+              </button>
+              <button class="popUp-default-button" @click="confirmLoopRange">
+                确定
               </button>
             </div>
           </div>
@@ -2973,7 +3065,7 @@
           id="myVideo"
           :src="raw"
           :autoplay="autoPlay"
-          :controls="!isSingle"
+          :controls="!isSingle && !rangeLoopHideControls"
           controlslist="noplaybackrate nodownload noremoteplayback"
           disablePictureInPicture="true"
           @loadedmetadata="readyStatus"
@@ -4096,7 +4188,7 @@
         v-if="isMediaType == 1 && !browserHiJack && raw !== ' '"
         id="myAudio"
         :src="raw"
-        :controls="!isSingle"
+        :controls="!isSingle && !rangeLoopHideControls"
         controlslist="noplaybackrate nodownload"
         @error="wrongSrc"
         :autoplay="autoPlay"
@@ -4633,6 +4725,21 @@ export default {
       isComponentDestroyed: false,
       autoPlayNext: true,
       nextLoopPlay: false,
+      mediaLoop: false,
+      // 循环播放（完整循环 / 区间循环 二选一）
+      loopRangeDialog: false,
+      loopRangeMode: "range", // 对话框当前选中的 tab：full | range
+      rangeLoopMode: "range", // 实际运行时的模式：full | range
+      loopRangeStart: 0,
+      loopRangeEnd: 0,
+      loopRangeTimes: 1,
+      loopRangeSkipSilence: false,
+      loopRangeError: "",
+      rangeLoopActive: false,
+      rangeLoopRound: 0,
+      rangeLoopCurSentence: 0,
+      rangeLoopHideControls: false, // 跳过无字幕逐句跳转期间隐藏控制条，避免闪现
+      fullLoopEndedHandler: null, // 完整循环模式下监听媒体 ended 的回调引用
       random: false,
       orderedReq: [],
       randomReq: [],
@@ -5575,9 +5682,10 @@ export default {
       this.flushPendingSave();
       this.updatePreview();
     },
-    // 切换字幕文件时重新评估是否仍需 fakeAudio 降级模式
+    // 切换字幕文件时重新评估是否仍需 fakeAudio 降级模式。
+    // raw 的设置统一交给 getCacheMedia（含缓存判断），避免抢先覆盖缓存 URL
     "reqF.name"() {
-      this.calcRaw();
+      this.maybeExitFakeAudio();
     },
     prOutput2() {
       if (this.prOutput2) {
@@ -5987,6 +6095,10 @@ export default {
     },
 
     mediaName: function () {
+      // 切换视频：停止正在进行的循环并回到默认“不循环”状态
+      // （循环设置按视频分别记忆，下次打开对话框时用 loadLoopRangeForMedia 载入该视频的值）
+      if (this.rangeLoopActive) this.stopRangeLoop();
+      this.mediaLoop = false;
       if (this.isMediaType !== -1) {
         this.checkDownload();
         this.getNewWordList();
@@ -10245,15 +10357,22 @@ export default {
       return -1;
     },
 
-    calcRaw() {
-      // 处于 fakeAudio 降级模式时，若当前文件其实存在真实媒体，则退出降级：
-      // 切换到有媒体的字幕文件后可恢复真实播放，不再被 blank2h.mp3 永久占用
+    // 仅重新评估 fakeAudio 降级模式，不改 raw。
+    // 供切换字幕文件时调用：raw 的设置统一交给 getCacheMedia（含缓存判断），
+    // 避免抢先覆盖缓存 blob URL 造成时序竞争与抖动。
+    maybeExitFakeAudio() {
       if (this.fakeAudio && !(this.isFavOnPlay && this.isPlayFullFavList)) {
         const real = this.realMediaType();
         if (real === 1 || real === 2) {
           this.fakeAudio = false;
         }
       }
+    },
+
+    calcRaw() {
+      // 处于 fakeAudio 降级模式时，若当前文件其实存在真实媒体，则退出降级：
+      // 切换到有媒体的字幕文件后可恢复真实播放，不再被 blank2h.mp3 永久占用
+      this.maybeExitFakeAudio();
       if (this.fakeAudio) {
         this.raw = this.fakeAudioUrl;
         return;
@@ -12513,6 +12632,250 @@ export default {
       }
     },
 
+    // ===== 循环设置：按视频分别记忆到浏览器本地缓存（不写服务器）=====
+    // 结构：localStorage["loopRangeSettingsByMedia"] = { [mediaName]: {mode,start,end,times,skipSilence} }
+    getLoopRangeAll() {
+      try {
+        const raw = window.localStorage.getItem("loopRangeSettingsByMedia");
+        const obj = raw ? JSON.parse(raw) : null;
+        return obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {};
+      } catch (e) {
+        return {};
+      }
+    },
+
+    loadLoopRangeForMedia() {
+      const key = this.mediaName;
+      if (!key) return;
+      const all = this.getLoopRangeAll();
+      const s = all[key];
+      if (!s || typeof s !== "object") {
+        // 该视频从未保存过：用默认值（区间模式、当前句~末句、1 次）
+        this.loopRangeMode = "range";
+        this.loopRangeStart = 0;
+        this.loopRangeEnd = 0;
+        this.loopRangeTimes = 1;
+        this.loopRangeSkipSilence = false;
+        return;
+      }
+      this.loopRangeMode = s.mode === "full" ? "full" : "range";
+      this.loopRangeStart = Number(s.start) || 0;
+      this.loopRangeEnd = Number(s.end) || 0;
+      this.loopRangeTimes = Number(s.times) > 0 ? Number(s.times) : 1;
+      this.loopRangeSkipSilence = !!s.skipSilence;
+    },
+
+    saveLoopRangeForMedia() {
+      const key = this.mediaName;
+      if (!key) return;
+      const all = this.getLoopRangeAll();
+      all[key] = {
+        mode: this.loopRangeMode,
+        start: this.loopRangeStart,
+        end: this.loopRangeEnd,
+        times: this.loopRangeTimes,
+        skipSilence: this.loopRangeSkipSilence,
+      };
+      try {
+        window.localStorage.setItem(
+          "loopRangeSettingsByMedia",
+          JSON.stringify(all)
+        );
+      } catch (e) {}
+    },
+
+    // ===== 区间循环播放（普通播放模式：第一句~第二句，循环 z 次）=====
+    toggleLoopRange() {
+      if (this.rangeLoopActive) {
+        this.stopRangeLoop();
+        return;
+      }
+      // 按视频载入上次保存的循环设置（浏览器本地缓存），换视频互不干扰
+      this.loadLoopRangeForMedia();
+      const total = this.srtSubtitlesLength;
+      if (!this.loopRangeStart || this.loopRangeStart > total)
+        this.loopRangeStart = this.sentenceIndex || 1;
+      if (
+        !this.loopRangeEnd ||
+        this.loopRangeEnd > total ||
+        this.loopRangeEnd < this.loopRangeStart
+      )
+        this.loopRangeEnd = total;
+      if (!this.loopRangeTimes || this.loopRangeTimes < 1)
+        this.loopRangeTimes = 1;
+      this.loopRangeError = "";
+      this.mediaLoop = true;
+      this.loopRangeDialog = true;
+    },
+
+    cancelLoopRange() {
+      this.loopRangeDialog = false;
+      this.mediaLoop = false;
+      this.rangeLoopActive = false;
+    },
+
+    confirmLoopRange() {
+      const total = this.srtSubtitlesLength;
+      const mode = this.loopRangeMode;
+      const z = Number(this.loopRangeTimes);
+      if (!Number.isInteger(z) || z < 1) {
+        this.loopRangeError = "请输入有效的正整数";
+        return;
+      }
+      if (z > 1000) {
+        this.loopRangeError = "循环次数不能超过 1000";
+        return;
+      }
+      if (mode === "range") {
+        const x = Number(this.loopRangeStart);
+        const y = Number(this.loopRangeEnd);
+        if (!Number.isInteger(x) || !Number.isInteger(y) || x < 1 || y < 1) {
+          this.loopRangeError = "请输入有效的正整数";
+          return;
+        }
+        if (x > total || y > total) {
+          this.loopRangeError = "句子范围不能超过总句数 " + total;
+          return;
+        }
+        if (x > y) {
+          this.loopRangeError = "第一句不能大于第二句";
+          return;
+        }
+        this.loopRangeStart = x;
+        this.loopRangeEnd = y;
+      }
+      this.loopRangeError = "";
+      this.loopRangeTimes = z;
+      this.startRangeLoop();
+      // 按视频分别记忆到浏览器本地缓存（不写服务器 PDJ-Repeater.txt）
+      this.saveLoopRangeForMedia();
+    },
+
+    startRangeLoop() {
+      const media = this.currentMedia;
+      if (!media || !this.srtSubtitles.length) return;
+      this.loopRangeDialog = false;
+      this.rangeLoopMode = this.loopRangeMode;
+      this.rangeLoopRound = 0;
+      this.rangeLoopCurSentence = this.loopRangeStart;
+      this.rangeLoopActive = true;
+      this.mediaLoop = true;
+      this.isSingle = false;
+      // 仅“区间循环 + 跳过无字幕”逐句 seek 会频繁闪现原生控制条，期间隐藏
+      this.rangeLoopHideControls =
+        this.rangeLoopMode === "range" && this.loopRangeSkipSilence;
+      try {
+        if (this.rangeLoopMode === "full") {
+          media.currentTime = 0;
+        } else {
+          media.currentTime = this.srtSubtitles[this.loopRangeStart - 1].startTime;
+        }
+      } catch (e) {}
+
+      // 完整循环：用 ended 事件精确判断“播到尾”，到结尾回到开头重播
+      if (this.rangeLoopMode === "full") {
+        this.fullLoopEndedHandler = () => {
+          if (!this.rangeLoopActive || this.rangeLoopMode !== "full") return;
+          this.rangeLoopRound++;
+          if (this.rangeLoopRound >= this.loopRangeTimes) {
+            this.stopRangeLoop();
+            return;
+          }
+          try {
+            media.currentTime = 0;
+          } catch (e) {}
+          const p = media.play();
+          if (p && p.catch) p.catch(() => {});
+        };
+        media.addEventListener("ended", this.fullLoopEndedHandler);
+      }
+
+      media.addEventListener("timeupdate", this.syncSub);
+      const p = media.play();
+      if (p && p.catch) p.catch(() => {});
+    },
+
+    stopRangeLoop() {
+      this.rangeLoopActive = false;
+      this.mediaLoop = false;
+      this.loopRangeDialog = false;
+      this.rangeLoopHideControls = false;
+      const media = this.currentMedia;
+      if (media && this.fullLoopEndedHandler) {
+        media.removeEventListener("ended", this.fullLoopEndedHandler);
+        this.fullLoopEndedHandler = null;
+      }
+      if (media) {
+        try {
+          media.pause();
+        } catch (e) {}
+      }
+    },
+
+    handleRangeLoop(currentTime) {
+      const media = this.currentMedia;
+      if (!media || !this.srtSubtitles.length) return;
+      const z = this.loopRangeTimes;
+      const dur = isFinite(media.duration) ? media.duration - 0.05 : Infinity;
+
+      // 完整循环：从头播到尾，到结尾回到开头重播，共 z 次
+      // 结尾判断由 startRangeLoop 挂载的 ended 事件处理（fullLoopEndedHandler）
+      if (this.rangeLoopMode === "full") return;
+
+      // 区间循环
+      const x = this.loopRangeStart;
+      const y = this.loopRangeEnd;
+      // 字幕切换后区间可能越界，安全停止避免读取 undefined
+      if (
+        x < 1 ||
+        y > this.srtSubtitles.length ||
+        x > y ||
+        !this.srtSubtitles[x - 1] ||
+        !this.srtSubtitles[y - 1]
+      ) {
+        this.stopRangeLoop();
+        return;
+      }
+      const xStart = this.srtSubtitles[x - 1].startTime;
+      const yEnd = Math.min(this.srtSubtitles[y - 1].endTime, dur);
+
+      if (!this.loopRangeSkipSilence) {
+        // 模式A：x 起始 → y 结束连续播放，到结尾回到 x 重新播（含无字幕段）
+        if (currentTime < xStart - 0.05) {
+          media.currentTime = xStart;
+          return;
+        }
+        if (currentTime >= yEnd) {
+          this.rangeLoopRound++;
+          if (this.rangeLoopRound >= z) {
+            this.stopRangeLoop();
+            return;
+          }
+          media.currentTime = xStart;
+        }
+        return;
+      }
+
+      // 模式B：逐句跳转，播完第 n 句立即跳到第 n+1 句起始时间，跳过无字幕段
+      let cur = this.rangeLoopCurSentence;
+      if (cur < x || cur > y) cur = x;
+      const curEnd = Math.min(this.srtSubtitles[cur - 1].endTime, dur);
+      if (currentTime >= curEnd) {
+        if (cur >= y) {
+          this.rangeLoopRound++;
+          if (this.rangeLoopRound >= z) {
+            this.stopRangeLoop();
+            return;
+          }
+          cur = x;
+        } else {
+          cur++;
+        }
+        this.rangeLoopCurSentence = cur;
+        media.currentTime = this.srtSubtitles[cur - 1].startTime;
+      }
+    },
+
     regularPlay() {
       this.isSingle = false;
       if (!this.isReadyToPlay) return;
@@ -12551,8 +12914,16 @@ export default {
 
     syncSub() {
       const media = this.currentMedia;
-      const currentTime = media.currentTime;
+      let currentTime = media.currentTime;
       if (!this.srtSubtitles.length) return;
+
+      // 区间循环激活时，接管播放位置控制（两种模式：连续区间 / 跳过无字幕）
+      if (this.rangeLoopActive) {
+        this.handleRangeLoop(currentTime);
+        if (!this.rangeLoopActive) return; // 循环次数用完，已停止
+        currentTime = media.currentTime; // handleRangeLoop 可能已 seek，重新读取
+      }
+
       const endFinal = Math.max(
         1,
         Math.min(this.loopEnd, this.srtSubtitles.length)
@@ -12560,6 +12931,7 @@ export default {
       const startFinal = Math.max(1, Math.min(this.loopStart, endFinal));
 
       if (
+        !this.rangeLoopActive &&
         this.nextLoopPlay &&
         (currentTime >=
           Math.min(
@@ -15408,6 +15780,74 @@ input:disabled {
 
 .popUp-default-button:hover {
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.6);
+}
+
+.loop-range-dialog {
+  width: 360px;
+}
+.loop-range-tabs {
+  display: flex;
+  margin: 0 16px 6px;
+  border-bottom: 2px solid #e0e0e0;
+}
+.loop-range-tab {
+  flex: 1;
+  padding: 8px 4px;
+  border: none;
+  background: transparent;
+  color: #757575;
+  font-size: 14px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+}
+.loop-range-tab.active {
+  color: #ff9800;
+  font-weight: 600;
+  border-bottom-color: #ff9800;
+}
+.loop-range-body {
+  padding: 10px 0 !important;
+  /* 固定高度：完整/区间两页内容行数不同，固定后切换 tab 时 footer 按钮不跳动 */
+  height: 200px;
+  overflow-y: auto;
+}
+.loop-range-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 4px;
+  color: #333;
+  font-size: 15px;
+}
+.loop-range-row label {
+  flex: 0 0 auto;
+}
+.loop-range-input {
+  width: 5em !important;
+  text-align: center;
+}
+.loop-range-checkbox-row {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.loop-range-checkbox-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.loop-range-error {
+  color: #e53935;
+  font-size: 13px;
+  margin: 6px 4px 0;
+}
+.loop-range-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.loop-range-cancel {
+  background: linear-gradient(135deg, #9e9e9e, #616161) !important;
 }
 
 @keyframes fadeIn {

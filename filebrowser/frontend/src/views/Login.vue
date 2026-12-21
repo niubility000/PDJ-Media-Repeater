@@ -440,6 +440,15 @@ export default {
   },
 
   mounted() {
+    // 移动端加载/刷新后，浏览器可能自动聚焦到第一个输入框（用户名）并弹出软键盘，
+    // 这里在渲染完成后主动失焦，避免一进登录页就弹键盘。
+    this.$nextTick(() => {
+      const active = document.activeElement;
+      if (active && active.tagName === "INPUT" && this.$el.contains(active)) {
+        active.blur();
+      }
+    });
+
     this.loadBaiDuTJScript();
     setTimeout(() => {
       this.pageView();

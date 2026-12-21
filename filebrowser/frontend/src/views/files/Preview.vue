@@ -85,6 +85,7 @@
             :src="raw"
             controls
             :autoplay="autoPlay"
+            :loop="mediaLoop"
             @play="autoPlay = true"
           ></audio>
           <video
@@ -95,6 +96,7 @@
             :src="raw"
             controls
             :autoplay="autoPlay"
+            :loop="mediaLoop"
             @play="autoPlay = true"
           >
             <track
@@ -151,6 +153,17 @@
             </div>
           </div>
         </transition>
+
+        <button
+          v-if="req.type == 'video' || req.type == 'audio'"
+          class="loop-toggle"
+          :class="{ 'is-on': mediaLoop }"
+          @click="mediaLoop = !mediaLoop"
+          :title="mediaLoop ? '关闭循环播放' : '开启循环播放'"
+          :aria-label="mediaLoop ? '关闭循环播放' : '开启循环播放'"
+        >
+          <i class="material-icons">loop</i>
+        </button>
       </div>
     </template>
 
@@ -213,6 +226,7 @@ export default {
       navTimeout: null,
       hoverNav: false,
       autoPlay: false,
+      mediaLoop: false,
       previousRaw: "",
       nextRaw: "",
       animateIn: "animate__fadeIn",
@@ -503,5 +517,27 @@ export default {
   width: 100%;
   height: 100%;
   animation-duration: 0.9s;
+}
+
+.loop-toggle {
+  position: fixed;
+  top: 4.5em;
+  right: 0.6em;
+  z-index: 20000;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background-color: rgba(80, 80, 80, 0.5);
+  color: white;
+  cursor: pointer;
+  transition: 0.2s ease all;
+}
+.loop-toggle > i {
+  padding: 0.4em;
+}
+.loop-toggle.is-on {
+  background-color: rgba(255, 193, 7, 0.85);
+  color: #000;
 }
 </style>

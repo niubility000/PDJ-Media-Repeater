@@ -165,8 +165,11 @@
           class="head-word-info"
         >
           &nbsp;
-          {{ studyWordList[wordIndex - 1].user1.split(",")[0] }}
-          &nbsp;&nbsp;[{{ studyWordList[wordIndex - 1].number }}&nbsp;&nbsp;{{
+          {{ studyWordList[wordIndex - 1].user1.split(",")[0]
+          }}<span style="font-size: 0.7em">级</span>
+          &nbsp;&nbsp;[<span style="font-size: 0.7em">{{
+            studyWordList[wordIndex - 1].number
+          }}</span>&nbsp;&nbsp;{{
             studyWordList[wordIndex - 1].level.split(" ")[0]
           }}&nbsp;&nbsp;{{ studyWordList[wordIndex - 1].require }}]
         </span>
@@ -182,8 +185,11 @@
           class="head-word-info"
         >
           &nbsp;
-          {{ studyWordList[wordIndex - 1].user2.split(",")[0] }}
-          &nbsp;&nbsp;[{{ studyWordList[wordIndex - 1].number }}&nbsp;&nbsp;{{
+          {{ studyWordList[wordIndex - 1].user2.split(",")[0]
+          }}<span style="font-size: 0.7em">级</span>
+          &nbsp;&nbsp;[<span style="font-size: 0.7em">{{
+            studyWordList[wordIndex - 1].number
+          }}</span>&nbsp;&nbsp;{{
             studyWordList[wordIndex - 1].level.split(" ")[0]
           }}&nbsp;&nbsp;{{ studyWordList[wordIndex - 1].require }}]
         </span>
@@ -263,7 +269,7 @@
             :style="{
               color: isSetting ? 'grey' : 'blue',
             }"
-            >({{ testLength - groupNumber * (testRound - 1) }})</span
+            >({{ testedNewCount }}/{{ testLength }})</span
           >
           <span
             v-if="initReciter || addWord"
@@ -2452,7 +2458,11 @@
                   </button>
 
                   <span
-                    v-if="!isTrans || (tested[index] && tested[index] !== 0)"
+                    v-if="
+                      !isTrans ||
+                      testDone[index] ||
+                      (tested[index] && tested[index] !== 0)
+                    "
                     style="
                       display: inline-block;
                       width: 45%;
@@ -2464,8 +2474,8 @@
                     >{{ newWord.word
                     }}<span
                       v-if="
-                        tested[index] &&
-                        tested[index] !== 0 &&
+                        (testDone[index] ||
+                          (tested[index] && tested[index] !== 0)) &&
                         getUkPhonetic(newWord)
                       "
                       style="
@@ -2477,7 +2487,11 @@
                     ></span
                   >
                   <span
-                    v-if="isTrans && (!tested[index] || tested[index] == 0)"
+                    v-if="
+                      isTrans &&
+                      !testDone[index] &&
+                      (!tested[index] || tested[index] == 0)
+                    "
                     style="
                       display: inline-block;
                       width: 45%;
@@ -2488,7 +2502,11 @@
                     "
                   ></span>
                   <span
-                    v-if="(tested[index] && tested[index] !== 0) || isTrans"
+                    v-if="
+                      testDone[index] ||
+                      (tested[index] && tested[index] !== 0) ||
+                      isTrans
+                    "
                     style="
                       display: inline-block;
                       flex-grow: 1;
@@ -2498,7 +2516,11 @@
                     >{{ newWord.partOfSpeech }}</span
                   >
                   <span
-                    v-if="(!tested[index] || tested[index] == 0) && !isTrans"
+                    v-if="
+                      (!tested[index] || tested[index] == 0) &&
+                      !isTrans &&
+                      !testDone[index]
+                    "
                     style="
                       display: inline-block;
                       flex-grow: 1;
@@ -2547,17 +2569,27 @@
                       >audiotrack</i
                     >
                   </button>
+                  <!-- 答题后保留「不会/会」占位（不可见不可点），使右侧按钮组宽度
+                       与答题前一致，避免左侧 flex 区变宽导致释义位置漂移 -->
                   <button
-                    v-if="!testDone[index]"
-                    style="border-radius: 5px; background: white; color: red"
+                    :style="{
+                      borderRadius: '5px',
+                      background: 'white',
+                      color: 'red',
+                      visibility: testDone[index] ? 'hidden' : 'visible',
+                    }"
                     @click.stop="answered(index, 0)"
                   >
                     不会
                   </button>
                   &nbsp;&nbsp;
                   <button
-                    v-if="!testDone[index]"
-                    style="border-radius: 5px; background: white; color: green"
+                    :style="{
+                      borderRadius: '5px',
+                      background: 'white',
+                      color: 'green',
+                      visibility: testDone[index] ? 'hidden' : 'visible',
+                    }"
                     @click.stop="answered(index, 1)"
                   >
                     会
@@ -2573,12 +2605,31 @@
                     "
                   >
                     <i
-                      style="font-size: 1em"
+                      style="font-size: 1.5em"
                       :style="{
                         color: !editWord ? 'springgreen' : 'red',
                       }"
                       class="material-icons"
                       >drive_file_rename_outline</i
+                    >
+                  </button>
+                  <button
+                    v-if="testDone[index]"
+                    class="action"
+                    name="buttons"
+                    title="拼读练习"
+                    @click.stop="
+                      wordIndex = index + 1;
+                      practicePhonics();
+                    "
+                  >
+                    <i
+                      style="font-size: 1.5em"
+                      :style="{
+                        color: !editWord ? 'springgreen' : 'red',
+                      }"
+                      class="material-icons"
+                      >audiotrack</i
                     >
                   </button>
                 </div>
@@ -2595,7 +2646,7 @@
           </ul>
           <p style="text-align: center">
             <button
-              v-if="testLength - groupNumber * testRound > 0"
+              v-if="quickAllDone"
               class="action"
               style="
                 border-radius: 5px;
@@ -2603,6 +2654,31 @@
                 padding: 5px;
                 background: green;
                 color: white;
+              "
+              @click.stop="close"
+            >
+              已全部完成
+            </button>
+            <button
+              v-else-if="quickCanGoNextGroup"
+              class="action"
+              :disabled="!quickAllAnswered"
+              :style="
+                quickAllAnswered
+                  ? {
+                      borderRadius: '5px',
+                      cursor: 'pointer',
+                      padding: '5px',
+                      background: 'green',
+                      color: 'white',
+                    }
+                  : {
+                      borderRadius: '5px',
+                      cursor: 'not-allowed',
+                      padding: '5px',
+                      background: 'gray',
+                      color: '#dddddd',
+                    }
               "
               @click.stop="toNextGroup"
             >
@@ -5740,6 +5816,19 @@ export default {
       sRange: "option5",
       isReview: false,
       groupNumber: 10,
+      // 题型五（快刷列表自测）：新词游标指向 testAllList 中尚未取用的起点，
+      // carryOverWords 保存上一组带过来的错题对象引用（再次作答时不改掌握程度/收藏），
+      // wrongOnlyGroup 表示本组全是上一组错题（没有新词），按钮需常驻直到全答对
+      quickNewWordCursor: 0,
+      quickCarryOverWords: [],
+      quickWrongOnlyGroup: false,
+      // 题型五：每个词累计答错次数（{ word, count }，按对象引用跨组累计），
+      // 用于按"答错 N 次后收藏"阈值判定收藏；不写入词表文件
+      quickWrongCounts: [],
+      // 本次旧词复习已完成测试的新词数（错题重测不计，跨组累计）
+      testedNewCount: 0,
+      // 已计数的词对象引用，防止同一词被多个答题入口或重复作答重复计数
+      testedCountedWords: [],
       keyWord: "",
       fromOnline: false,
       wordDataResolver: null,
@@ -6160,6 +6249,40 @@ export default {
   computed: {
     ...mapState(["req", "user", "oldReq"]),
 
+    // 题型五：当前组是否全部作答（testDone 用 $set 写入，保证这里能及时重算）
+    quickAllAnswered() {
+      return (
+        this.studyWordList.length > 0 &&
+        this.studyWordList.every(
+          (w, i) => this.testDone[i] === 2 || this.testDone[i] === 3
+        )
+      );
+    },
+
+    // 题型五：本组是否有错题
+    quickHasWrong() {
+      return this.studyWordList.some((w, i) => this.testDone[i] === 3);
+    },
+
+    // 题型五：是否还显示"下一组"。还有未取用的新词、本组是纯错题组、
+    // 或本组已出现错题时一直显示（未答完则禁用），循环刷到全对为止。
+    quickCanGoNextGroup() {
+      return (
+        this.quickNewWordCursor < this.testAllList.length ||
+        this.quickWrongOnlyGroup ||
+        this.quickHasWrong
+      );
+    },
+
+    // 题型五：新词已用尽且本组全部答对 → 按钮变为"已全部完成"，点击回首页
+    quickAllDone() {
+      return (
+        this.quickAllAnswered &&
+        !this.quickHasWrong &&
+        this.quickNewWordCursor >= this.testAllList.length
+      );
+    },
+
     // 当前词表：与“单词演练”使用同一份词表，不受旧词复习分组影响
     exportCurrentList() {
       return this.initSList;
@@ -6187,7 +6310,7 @@ export default {
 
     availableLevelOptions() {
       const allLevels = this.wordList
-        .map((word) => word.level.split("；")[0]) // 获取每个单词的内置分类字符串
+        .map((word) => String(word.level || "").split("；")[0]) // 获取每个单词的内置分类字符串（level 缺失时按空串处理）
         .filter((lev) => lev && lev.trim() !== "") // 过滤掉空值
         .flatMap((lev) =>
           lev
@@ -6610,6 +6733,12 @@ export default {
       );
     },
     nb() {
+      if (this.showQuickTest1 && this.isTesting) {
+        // 题型五：wordIndex 只是最近点击的行号，改按本组实际已作答数统计
+        return this.studyWordList.filter(
+          (w, i) => this.testDone[i] === 2 || this.testDone[i] === 3
+        ).length;
+      }
       return this.wordIndex;
     },
     ttl() {
@@ -7151,21 +7280,18 @@ export default {
         // 会导致删除最后一个单词时不触发保存）
         if (!this.wordListLoaded) return;
         this.reconcileOrderTables();
-        if (this.addBatchWord && !this.fromBuildIn) {
-          if (this.batchSaveTimer) {
-            clearTimeout(this.batchSaveTimer);
-            this.batchSaveTimer = null;
-          }
-          this.batchSaveTimer = setTimeout(() => {
-            this.saveToWordListFile();
-          }, 3000);
-        } else {
-          if (this.batchSaveTimer) {
-            clearTimeout(this.batchSaveTimer);
-            this.batchSaveTimer = null;
-          }
-          this.saveToWordListFile();
+        // 无论批量添加还是答题改掌握程度，都合并到一次延迟写入：
+        // 答题时 user1/user2 高频变动，逐次全表重写既慢又占 I/O。
+        // beforeDestroy 会补存尚未触发的 timer，不会丢数据。
+        if (this.batchSaveTimer) {
+          clearTimeout(this.batchSaveTimer);
+          this.batchSaveTimer = null;
         }
+        const saveDelay = this.addBatchWord && !this.fromBuildIn ? 3000 : 800;
+        this.batchSaveTimer = setTimeout(() => {
+          this.batchSaveTimer = null;
+          this.saveToWordListFile();
+        }, saveDelay);
         if (this.isStudying && this.showPhonics) {
           this.setFormdata();
         } else if (this.isStudying && this.showSelect) {
@@ -7560,7 +7686,7 @@ export default {
       ) {
         this.readTestWord();
       }
-      if (this.showPhonics) {
+      if (this.showPhonics && this.studyWordList[this.wordIndex - 1]) {
         this.readContent = this.studyWordList[this.wordIndex - 1].word;
         this.setFormdata();
       }
@@ -8801,9 +8927,10 @@ export default {
       if (this.audioRecorded && this.audioRecorded.removeEventListener) {
         this.audioRecorded.removeEventListener("ended", this.endRecPlay, false);
       }
-      if (this.audio && this.audio.removeEventListener) {
-        this.audio.removeEventListener("ended", this.endUtter, false);
-      }
+      // 单词朗读/释义朗读的 ended 回调注册在 hookWordEnd / hookDefEnd 里，
+      // 旧代码移除的 endUtter 从未注册过，导致这些回调残留。改为移除真实回调。
+      this.removeWordEndHooks();
+      this.removeDefEndHooks();
       if (item && item.trim() !== "") {
         let i = 0;
         item = item + " ";
@@ -8830,69 +8957,103 @@ export default {
       } else this.handleRead();
     },
 
+    // 题型五：从上一组带过来的错题再次作答时，只记录对错，
+    // 不再改掌握程度/检测日期/收藏（与"本组错题复习"的 isReview 行为一致）
+    isQuickCarryOver(word) {
+      return this.showQuickTest1 && this.quickCarryOverWords.indexOf(word) !== -1;
+    },
+
+    // 右上角进度 x：累计已完成测试的新词数。
+    // 同一个词只计一次；错题重测（isReview / 题型五接力错题）不计。
+    countTestedNew(word) {
+      if (!this.isTesting) return;
+      if (this.isReview || this.isQuickCarryOver(word)) return;
+      if (!word || this.testedCountedWords.indexOf(word) !== -1) return;
+      this.testedCountedWords.push(word);
+      this.testedNewCount = this.testedCountedWords.length;
+    },
+
+    // 统一解析逗号分隔的掌握程度字段：user1/user2 为"级别,收藏标记,日期"，
+    // temp3 为"user1错标,user2错标"。缺字段时回退默认值，避免散落的
+    // split(",")[n] 取到 undefined 拼出 "xxx,undefined" 之类脏数据。
+    parseMastery(str) {
+      const parts = String(str == null ? "" : str).split(",");
+      const pick = (i, fallback) =>
+        parts[i] === undefined || parts[i] === "" ? fallback : parts[i];
+      return { level: pick(0, "0"), fav: pick(1, "0"), date: pick(2, "0") };
+    },
+
+    // 题型五：某词累计答错次数 +1，返回累计值。按词对象引用计数，
+    // 跨组接力仍是同一对象，因此切组不会丢失累计；不写入词表文件。
+    bumpQuickWrongCount(word) {
+      if (!word) return 0;
+      let entry = null;
+      for (let i = 0; i < this.quickWrongCounts.length; i++) {
+        if (this.quickWrongCounts[i].word === word) {
+          entry = this.quickWrongCounts[i];
+          break;
+        }
+      }
+      if (!entry) {
+        entry = { word: word, count: 0 };
+        this.quickWrongCounts.push(entry);
+      }
+      entry.count += 1;
+      return entry.count;
+    },
+
+    // 题型五收藏判定：累计答错次数达到"答错 N 次后收藏"阈值（wrongAddToFav，
+    // 默认 1 即首次答错）才写收藏位。接力错题重测也计入累计，否则"累计"
+    // 无从生效；但掌握程度/检测日期仍由 skipMastery 控制，接力错题不改。
+    favByQuickWrongCount(word) {
+      const n = parseInt(this.wrongAddToFav, 10);
+      const threshold = Number.isInteger(n) && n >= 1 ? n : 1;
+      const count = this.bumpQuickWrongCount(word);
+      if (count < threshold) return;
+      const field = this.isUser2 ? "user2" : "user1";
+      const fav = this.parseMastery(word[field]);
+      if (fav.fav === "1") return;
+      word[field] = fav.level + ",1," + fav.date;
+    },
+
     answered(index, an) {
-      this.tested[this.wordIndex - 1] = 0;
-      this.wordIndex = index;
+      // 同步守卫：同一行只结算一次。模板的 v-if 更新是异步的，
+      // 同一 tick 内双击会在 DOM 更新前二次调用，导致掌握程度被加两次。
+      if (this.testDone[index] === 2 || this.testDone[index] === 3) return;
+      this.$set(this.tested, this.wordIndex - 1, 0);
       this.wordIndex = index + 1;
-      this.tested[index] = 1;
+      this.$set(this.tested, index, 1);
+      const word = this.studyWordList[index];
+      this.countTestedNew(word);
+      const skipMastery = this.isReview || this.isQuickCarryOver(word);
+      const date = Date.now();
+      const field = this.isUser2 ? "user2" : "user1";
       if (an == 1) {
-        this.testDone[index] = 2;
-        if (this.isTesting && !this.isUser2) {
-          if (!this.isReview) {
-            const fav =
-              Number(
-                this.studyWordList[this.wordIndex - 1].user1.split(",")[0]
-              ) + 1;
-            const date = Date.now();
-            this.studyWordList[this.wordIndex - 1].user1 =
-              fav +
-              "," +
-              this.studyWordList[this.wordIndex - 1].user1.split(",")[1] +
-              "," +
-              date;
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              "0," + this.studyWordList[this.wordIndex - 1].temp3.split(",")[1];
-          }
-        } else if (this.isTesting && this.isUser2) {
-          if (!this.isReview) {
-            const fav =
-              Number(
-                this.studyWordList[this.wordIndex - 1].user2.split(",")[0]
-              ) + 1;
-            const date = Date.now();
-            this.studyWordList[this.wordIndex - 1].user2 =
-              fav +
-              "," +
-              this.studyWordList[this.wordIndex - 1].user2.split(",")[1] +
-              "," +
-              date;
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              this.studyWordList[this.wordIndex - 1].temp3.split(",")[0] + ",0";
-          }
+        this.$set(this.testDone, index, 2);
+        if (this.isTesting && !skipMastery) {
+          const m = this.parseMastery(word[field]);
+          const t = this.parseMastery(word.temp3);
+          word[field] = Number(m.level) + 1 + "," + m.fav + "," + date;
+          word.temp3 = this.isUser2 ? t.level + ",0" : "0," + t.fav;
         }
       } else {
-        this.testDone[index] = 3;
-        if (this.isTesting && !this.isUser2) {
-          if (!this.isReview) {
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              "1," + this.studyWordList[this.wordIndex - 1].temp3.split(",")[1];
-            const date = Date.now();
-            this.studyWordList[this.wordIndex - 1].user1 =
-              (this.disableAwareness ? "0," : "1,") +
-              this.studyWordList[this.wordIndex - 1].user1.split(",")[1] +
-              "," +
-              date;
+        this.$set(this.testDone, index, 3);
+        if (this.isTesting) {
+          // 掌握程度/检测日期：isReview 与题型五接力错题均不改
+          if (!skipMastery) {
+            const m = this.parseMastery(word[field]);
+            const t = this.parseMastery(word.temp3);
+            word.temp3 = this.isUser2 ? t.level + ",1" : "1," + t.fav;
+            word[field] =
+              (this.disableAwareness ? "0," : "1,") + m.fav + "," + date;
           }
-        } else if (this.isTesting && this.isUser2) {
-          if (!this.isReview) {
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              this.studyWordList[this.wordIndex - 1].temp3.split(",")[0] + ",1";
-            const date = Date.now();
-            this.studyWordList[this.wordIndex - 1].user2 =
-              (this.disableAwareness ? "0," : "1,") +
-              this.studyWordList[this.wordIndex - 1].user2.split(",")[1] +
-              "," +
-              date;
+          // 收藏判定：题型五按每词累计答错次数（接力错题重测也计入），
+          // 其他题型沿用原有的错题轮次判断
+          if (this.showQuickTest1) {
+            this.favByQuickWrongCount(word);
+          } else if (!this.isReview && this.wrongNum == this.wrongAddToFav) {
+            const fav = this.parseMastery(word[field]);
+            word[field] = fav.level + ",1," + fav.date;
           }
         }
       }
@@ -8925,9 +9086,15 @@ export default {
     },
 
     async saveNow() {
+      // 设置先无条件落到浏览器本地缓存。settingArr 监听器在 settingLoaded
+      // 为 false 时尚未写入，销毁前的最后一次改动会在这里兜底，避免丢失。
+      window.localStorage.setItem(
+        "wordReciterSettings",
+        JSON.stringify(this.settingArr)
+      );
       // 设置随词表一起写入 PDJ-WordList.txt，备份/还原词表时可同时恢复设置；
       // 词表尚未加载完成时不写文件（避免用空词表覆盖服务器文件），
-      // 设置仍保留在浏览器本地缓存，待后续保存时一并写入
+      // 设置已保留在浏览器本地缓存，待后续保存时一并写入
       if (!this.wordListLoaded) return;
       await this.saveToWordListFile();
     },
@@ -9505,6 +9672,7 @@ export default {
 
     clzHandleSelect(option) {
       if (this.clzIsAnswered) return;
+      if (this.isTesting) this.countTestedNew(this.studyWordList[this.wordIndex - 1]);
       this.clzSelectedOption = option;
       this.clzIsAnswered = true;
       if (this.isTesting) this.isAnswered = true;
@@ -9515,84 +9683,35 @@ export default {
           this.studyWordList[this.wordIndex - 1].word.toLowerCase()
         : true;
       this.combineLetterCorrect = combineLetterCorrect;
+      const word = this.studyWordList[this.wordIndex - 1];
+      const field = this.isUser2 ? "user2" : "user1";
       if (option === this.clzCorrectAnswer && combineLetterCorrect) {
-        if (this.isTesting && !this.isUser2) {
+        if (this.isTesting) {
           this.isCorrect = true;
           this.tested[this.wordIndex - 1] = 0;
           if (!this.isReview) {
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              "0," + this.studyWordList[this.wordIndex - 1].temp3.split(",")[1];
-            const fav =
-              Number(
-                this.studyWordList[this.wordIndex - 1].user1.split(",")[0]
-              ) + 1;
-            const date = Date.now();
-            this.studyWordList[this.wordIndex - 1].user1 =
-              fav +
-              "," +
-              this.studyWordList[this.wordIndex - 1].user1.split(",")[1] +
-              "," +
-              date;
-          }
-        } else if (this.isTesting && this.isUser2) {
-          this.isCorrect = true;
-          this.tested[this.wordIndex - 1] = 0;
-          if (!this.isReview) {
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              this.studyWordList[this.wordIndex - 1].temp3.split(",")[0] + ",0";
-            const fav =
-              Number(
-                this.studyWordList[this.wordIndex - 1].user2.split(",")[0]
-              ) + 1;
-            const date = Date.now();
-            this.studyWordList[this.wordIndex - 1].user2 =
-              fav +
-              "," +
-              this.studyWordList[this.wordIndex - 1].user2.split(",")[1] +
-              "," +
-              date;
+            const m = this.parseMastery(word[field]);
+            const t = this.parseMastery(word.temp3);
+            word.temp3 = this.isUser2 ? t.level + ",0" : "0," + t.fav;
+            word[field] = Number(m.level) + 1 + "," + m.fav + "," + Date.now();
           }
         }
         audioPath = this.urla.split("/api/")[0] + "/static/right.mp3";
         this.readFromCache(audioPath);
       } else {
-        if (this.isTesting && !this.isUser2) {
+        if (this.isTesting) {
           this.isCorrect = false;
           this.tested[this.wordIndex - 1] = 1;
           if (!this.isReview) {
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              "1," + this.studyWordList[this.wordIndex - 1].temp3.split(",")[1];
-            const date = Date.now();
-            this.studyWordList[this.wordIndex - 1].user1 =
-              (this.disableAwareness ? "0," : "1,") +
-              this.studyWordList[this.wordIndex - 1].user1.split(",")[1] +
-              "," +
-              date;
+            const m = this.parseMastery(word[field]);
+            const t = this.parseMastery(word.temp3);
+            word.temp3 = this.isUser2 ? t.level + ",1" : "1," + t.fav;
+            word[field] =
+              (this.disableAwareness ? "0," : "1,") + m.fav + "," + Date.now();
           }
           if (this.wrongNum == this.wrongAddToFav) {
-            this.studyWordList[this.wordIndex - 1].user1 =
-              this.studyWordList[this.wordIndex - 1].user1.split(",")[0] +
-              ",1," +
-              this.studyWordList[this.wordIndex - 1].user1.split(",")[2];
-          }
-        } else if (this.isTesting && this.isUser2) {
-          this.isCorrect = false;
-          this.tested[this.wordIndex - 1] = 1;
-          if (!this.isReview) {
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              this.studyWordList[this.wordIndex - 1].temp3.split(",")[0] + ",1";
-            const date = Date.now();
-            this.studyWordList[this.wordIndex - 1].user2 =
-              (this.disableAwareness ? "0," : "1,") +
-              this.studyWordList[this.wordIndex - 1].user2.split(",")[1] +
-              "," +
-              date;
-          }
-          if (this.wrongNum == this.wrongAddToFav) {
-            this.studyWordList[this.wordIndex - 1].user2 =
-              this.studyWordList[this.wordIndex - 1].user2.split(",")[0] +
-              ",1," +
-              this.studyWordList[this.wordIndex - 1].user2.split(",")[2];
+            const fav = this.parseMastery(word[field]);
+            word[field] = fav.level + ",1," + fav.date;
           }
         }
         audioPath = this.urla.split("/api/")[0] + "/static/wrong.mp3";
@@ -10016,10 +10135,19 @@ export default {
       this.testLength = this.studyWordList.length;
       this.testAllList = this.studyWordList;
       this.testRound = 1;
+      // 进入新一轮复习：进度计数从此刻选定词表重新开始
+      this.testedNewCount = 0;
+      this.testedCountedWords = [];
       // 分组单词数钳制为≥1的整数（清空输入或手输负数时避免空组/丢词）
       const gn = parseInt(this.groupNumber, 10);
       const safeGn = Number.isInteger(gn) && gn >= 1 ? gn : 1;
       this.studyWordList = this.studyWordList.slice(0, safeGn);
+      // 题型五：新词游标指向本组之后，清空上一轮的错题接力状态
+      this.quickNewWordCursor = this.studyWordList.length;
+      this.quickCarryOverWords = [];
+      this.quickWrongOnlyGroup = false;
+      // 新一轮复习：每个词的答错累计重新计数
+      this.quickWrongCounts = [];
       // 每组按单词演练的词表顺序依次选取，组内随机打乱出题
       this.toShuffle(1);
       // 队列被替换后索引必须回到首词，否则会按旧索引取到 undefined；
@@ -10416,6 +10544,7 @@ export default {
     checkAnswser() {
       // 同一个词只判一次，防止回车连按或重复触发造成重复计数
       if (this.isAnswered) return;
+      if (this.isTesting) this.countTestedNew(this.studyWordList[this.wordIndex - 1]);
       this.cleanUp();
       let audioPath = null;
       let resultStr = "";
@@ -10446,74 +10575,30 @@ export default {
       ) {
         this.isCorrect = true;
         this.tested[this.wordIndex - 1] = 0;
-        if (!this.isUser2) {
-          if (!this.isReview) {
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              "0," + this.studyWordList[this.wordIndex - 1].temp3.split(",")[1];
-
-            let fav =
-              Number(
-                this.studyWordList[this.wordIndex - 1].user1.split(",")[0]
-              ) + 1;
-            this.studyWordList[this.wordIndex - 1].user1 =
-              fav +
-              "," +
-              this.studyWordList[this.wordIndex - 1].user1.split(",")[1] +
-              "," +
-              date;
-          }
-        } else {
-          if (!this.isReview) {
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              this.studyWordList[this.wordIndex - 1].temp3.split(",")[0] + ",0";
-            let fav =
-              Number(
-                this.studyWordList[this.wordIndex - 1].user2.split(",")[0]
-              ) + 1;
-            this.studyWordList[this.wordIndex - 1].user2 =
-              fav +
-              "," +
-              this.studyWordList[this.wordIndex - 1].user2.split(",")[1] +
-              "," +
-              date;
-          }
+        if (!this.isReview) {
+          const word = this.studyWordList[this.wordIndex - 1];
+          const field = this.isUser2 ? "user2" : "user1";
+          const m = this.parseMastery(word[field]);
+          const t = this.parseMastery(word.temp3);
+          word.temp3 = this.isUser2 ? t.level + ",0" : "0," + t.fav;
+          word[field] = Number(m.level) + 1 + "," + m.fav + "," + date;
         }
         audioPath = this.urla.split("/api/")[0] + "/static/right.mp3";
       } else {
         this.isCorrect = false;
         this.tested[this.wordIndex - 1] = 1;
-        if (!this.isUser2) {
-          if (!this.isReview) {
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              "1," + this.studyWordList[this.wordIndex - 1].temp3.split(",")[1];
-            this.studyWordList[this.wordIndex - 1].user1 =
-              (this.disableAwareness ? "0," : "1,") +
-              this.studyWordList[this.wordIndex - 1].user1.split(",")[1] +
-              "," +
-              date;
-          }
-          if (this.wrongNum == this.wrongAddToFav) {
-            this.studyWordList[this.wordIndex - 1].user1 =
-              this.studyWordList[this.wordIndex - 1].user1.split(",")[0] +
-              ",1," +
-              this.studyWordList[this.wordIndex - 1].user1.split(",")[2];
-          }
-        } else {
-          if (!this.isReview) {
-            this.studyWordList[this.wordIndex - 1].temp3 =
-              this.studyWordList[this.wordIndex - 1].temp3.split(",")[0] + ",1";
-            this.studyWordList[this.wordIndex - 1].user2 =
-              (this.disableAwareness ? "0," : "1,") +
-              this.studyWordList[this.wordIndex - 1].user2.split(",")[1] +
-              "," +
-              date;
-          }
-          if (this.wrongNum == this.wrongAddToFav) {
-            this.studyWordList[this.wordIndex - 1].user2 =
-              this.studyWordList[this.wordIndex - 1].user2.split(",")[0] +
-              ",1," +
-              this.studyWordList[this.wordIndex - 1].user2.split(",")[2];
-          }
+        const word = this.studyWordList[this.wordIndex - 1];
+        const field = this.isUser2 ? "user2" : "user1";
+        if (!this.isReview) {
+          const m = this.parseMastery(word[field]);
+          const t = this.parseMastery(word.temp3);
+          word.temp3 = this.isUser2 ? t.level + ",1" : "1," + t.fav;
+          word[field] =
+            (this.disableAwareness ? "0," : "1,") + m.fav + "," + date;
+        }
+        if (this.wrongNum == this.wrongAddToFav) {
+          const fav = this.parseMastery(word[field]);
+          word[field] = fav.level + ",1," + fav.date;
         }
         audioPath = this.urla.split("/api/")[0] + "/static/wrong.mp3";
       }
@@ -11135,10 +11220,48 @@ export default {
       }
     },
 
+    // 题型五：只打乱新词副本，上一组的错题保持置顶
+    shuffleWordCopy(list) {
+      const arr = list.slice();
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    },
+
     toNextGroup() {
       // 与 initTest 相同的钳制，保证分组切片正确
       const gn = parseInt(this.groupNumber, 10);
       const safeGn = Number.isInteger(gn) && gn >= 1 ? gn : 1;
+
+      if (this.showQuickTest1) {
+        // 题型五：本组错题置顶，再用未取用的新词补足到每组数量；
+        // 新词用尽时只带错题（若既无错题也无新词则结束测试）
+        const wrongWords = this.studyWordList.filter(
+          (w, i) => this.testDone[i] === 3
+        );
+        const needNew = Math.max(0, safeGn - wrongWords.length);
+        const newWords = this.testAllList.slice(
+          this.quickNewWordCursor,
+          this.quickNewWordCursor + needNew
+        );
+        if (wrongWords.length === 0 && newWords.length === 0) {
+          alert("已无未测试单词和错题，点击'确定'结束测试。");
+          this.close();
+          return;
+        }
+        this.quickNewWordCursor += newWords.length;
+        this.quickCarryOverWords = wrongWords.slice();
+        this.quickWrongOnlyGroup = newWords.length === 0;
+        this.studyWordList = wrongWords.concat(this.shuffleWordCopy(newWords));
+        this.wrongNum = 1;
+        this.roundDone = false;
+        this.testRound = this.testRound + 1;
+        this.isTest();
+        return;
+      }
+
       if (this.testLength - safeGn * this.testRound <= 0) {
         alert("已无未测试单词，点击'确定'结束测试。");
         this.close();
@@ -11160,6 +11283,24 @@ export default {
     // 之前用 x 判断是否为数字导致索引复位分支永远不成立
     isTest() {
       if (this.isInstruction) return;
+      // 从首页进入新一轮复习时重置进度计数；切组（toNextGroup 调用）时
+      // initReciter 已为 false，不会清零，保证 x 跨组累计
+      if (this.initReciter) {
+        this.testedNewCount = 0;
+        this.testedCountedWords = [];
+        // 从首页重新进入时清空每词答错累计（切组时不清，保留累计）
+        this.quickWrongCounts = [];
+      }
+      // 题型五：从首页再次进入复习时重新开第一组，避免沿用上次会话的
+      // 新词游标/接力错题状态导致分组错乱
+      if (
+        this.initReciter &&
+        this.showQuickTest1 &&
+        this.testAllList.length > 0
+      ) {
+        this.studyWordList = this.testAllList.slice();
+        this.initTest();
+      }
       this.wrongNum = 1;
       this.roundDone = false;
       this.tested = [];
@@ -14296,9 +14437,10 @@ export default {
       if (this.audioRecorded && this.audioRecorded.removeEventListener) {
         this.audioRecorded.removeEventListener("ended", this.endRecPlay, false);
       }
-      if (this.audio && this.audio.removeEventListener) {
-        this.audio.removeEventListener("ended", this.endUtter, false);
-      }
+      // 单词朗读/释义朗读的 ended 回调注册在 hookWordEnd / hookDefEnd 里，
+      // 旧代码移除的 endUtter 从未注册过，导致这些回调残留。改为移除真实回调。
+      this.removeWordEndHooks();
+      this.removeDefEndHooks();
       if (this.readCount != 0) {
         this.touches = 0;
         if (this.timeOutId2) clearTimeout(this.timeOutId2);
