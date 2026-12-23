@@ -555,7 +555,13 @@
                   type="text"
                   placeholder="多值用空格分开"
                 />
-                <div class="candidate-list" v-if="uniquePaperTags?.length">
+                <div
+                  class="candidate-list"
+                  v-if="
+                    paperTagsFor(testFilterForm.user, testFilterForm.subject)
+                      .length
+                  "
+                >
                   <span
                     @click="editHave(4)"
                     class="candidate-label paper-candidate-edit"
@@ -564,7 +570,10 @@
                   >
                   <span
                     class="candidate-item"
-                    v-for="tag in uniquePaperTags"
+                    v-for="tag in paperTagsFor(
+                      testFilterForm.user,
+                      testFilterForm.subject
+                    )"
                     :key="`test-paper-tags-${tag}`"
                     @click="appendPaperTag(testFilterForm, 'paperTags', tag)"
                   >
@@ -1490,7 +1499,13 @@
                   type="text"
                   placeholder="多值用空格分开"
                 />
-                <div class="candidate-list" v-if="uniquePaperTags?.length">
+                <div
+                  class="candidate-list"
+                  v-if="
+                    paperTagsFor(testFilterForm.user, testFilterForm.subject)
+                      .length
+                  "
+                >
                   <span
                     @click="editHave(4)"
                     class="candidate-label paper-candidate-edit"
@@ -1499,7 +1514,10 @@
                   >
                   <span
                     class="candidate-item"
-                    v-for="tag in uniquePaperTags"
+                    v-for="tag in paperTagsFor(
+                      testFilterForm.user,
+                      testFilterForm.subject
+                    )"
                     :key="`test-paper-tags-${tag}`"
                     @click="appendPaperTag(testFilterForm, 'paperTags', tag)"
                   >
@@ -1995,6 +2013,14 @@
           <label class="paper-auto-add-toggle">
             <input v-model="paperAutoAdd" type="checkbox" />
             将截图自动填入题卡题目和答案（适合于已订正的试卷）
+            <button
+              type="button"
+              class="paper-auto-add-help-btn"
+              title="查看帮助"
+              @click.stop="showPaperAutoAddHelp = true"
+            >
+              ?
+            </button>
           </label>
         </div>
 
@@ -2172,7 +2198,10 @@
                       autocomplete="off"
                     />
                   </div>
-                  <div class="candidate-list" v-if="uniquePaperTags?.length">
+                  <div
+                    class="candidate-list"
+                    v-if="paperTagsFor(paper.user, paper.subject).length"
+                  >
                     <span
                       @click="editHave(4)"
                       class="candidate-label paper-candidate-edit"
@@ -2181,7 +2210,7 @@
                     >
                     <span
                       class="candidate-item"
-                      v-for="tag in uniquePaperTags"
+                      v-for="tag in paperTagsFor(paper.user, paper.subject)"
                       :key="`paper-tags-${paper.id}-${tag}`"
                       @click="appendPaperTag(paper, 'paperTags', tag)"
                     >
@@ -2418,7 +2447,7 @@
             class="paper-add-question-btn"
             @click="addPaperQuestion"
           >
-            添加新题
+            {{ paperAutoAdd ? "批量添加新题" : "添加新题" }}
           </button>
           <button
             v-if="!paperEditTarget"
@@ -2751,30 +2780,6 @@
                 </div>
 
                 <div v-if="sections.mistakeItem">
-                  <div class="form-group" style="margin-bottom: 8px">
-                    <label>试卷标签（可不填）</label>
-                    <input
-                      v-model="form.paperTags"
-                      type="text"
-                      placeholder="多值用空格分开"
-                    />
-                    <div class="candidate-list" v-if="uniquePaperTags?.length">
-                      <span
-                        @click="editHave(4)"
-                        class="candidate-label paper-candidate-edit"
-                        title="点击重命名已有试卷标签"
-                        >已有：</span
-                      >
-                      <span
-                        class="candidate-item"
-                        v-for="tag in uniquePaperTags"
-                        :key="`form-paper-tags-${tag}`"
-                        @click="appendPaperTag(form, 'paperTags', tag)"
-                      >
-                        {{ tag }}
-                      </span>
-                    </div>
-                  </div>
                   <div style="border: 1px solid #ccc">
                     <!-- 工具栏 -->
                     <Toolbar
@@ -2792,6 +2797,33 @@
                       :defaultConfig="editorConfig4"
                       @onCreated="onCreated4"
                     />
+                  </div>
+                  <div class="form-group" style="margin-bottom: 8px">
+                    <label style="margin: 6px 0">试卷标签（可不填）</label>
+                    <input
+                      v-model="form.paperTags"
+                      type="text"
+                      placeholder="多值用空格分开"
+                    />
+                    <div
+                      class="candidate-list"
+                      v-if="paperTagsFor(form.user, form.subject).length"
+                    >
+                      <span
+                        @click="editHave(4)"
+                        class="candidate-label paper-candidate-edit"
+                        title="点击重命名已有试卷标签"
+                        >已有：</span
+                      >
+                      <span
+                        class="candidate-item"
+                        v-for="tag in paperTagsFor(form.user, form.subject)"
+                        :key="`form-paper-tags-${tag}`"
+                        @click="appendPaperTag(form, 'paperTags', tag)"
+                      >
+                        {{ tag }}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3244,9 +3276,47 @@
       <!-- 裁剪界面 -->
       <div class="image-viewer-modal" v-if="imgSrc">
         <div v-if="paperAutoFlow" class="paper-auto-crop-title">
-          第{{ paperAutoQuestionNo }}题：{{
-            cropMode === "crop" ? "答案截图" : "题卡题目截图(擦除手写答案)"
-          }}
+          <template v-if="cropMode === 'crop'">
+            答案截图 （已有{{ paperAutoCrops.length }}道错题）
+          </template>
+          <template v-else>
+            第{{ paperAutoQuestionNoText }}题：题卡题目截图(擦除手写答案)
+          </template>
+        </div>
+        <!-- 已有错题缩略图：点击「截取为错题」后显示，可收起避免遮挡截取区域 -->
+        <div
+          v-if="paperAutoFlow && cropMode === 'crop' && paperAutoCrops.length"
+          class="paper-auto-crop-thumbs-wrap"
+          :class="{ 'is-collapsed': paperAutoCropThumbsCollapsed }"
+        >
+          <div class="paper-auto-crop-thumbs">
+            <div class="paper-auto-crop-thumbs-title">
+              已有错题（{{ paperAutoCrops.length }}）
+            </div>
+            <div class="paper-auto-crop-thumbs-list">
+              <button
+                v-for="(crop, cropIdx) in paperAutoCrops"
+                :key="`paper-auto-thumb-${cropIdx}`"
+                type="button"
+                class="paper-auto-crop-thumb"
+                :title="`查看第 ${cropIdx + 1} 张截图`"
+                @click.stop="previewPaperAutoCrop(cropIdx)"
+              >
+                <img :src="crop.answerUrl" :alt="`第 ${cropIdx + 1} 张截图`" />
+                <span>{{ cropIdx + 1 }}</span>
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="paper-auto-crop-thumbs-toggle"
+            :title="
+              paperAutoCropThumbsCollapsed ? '展开已有错题' : '收起已有错题'
+            "
+            @click.stop="togglePaperAutoCropThumbs"
+          >
+            {{ paperAutoCropThumbsCollapsed ? "▶" : "◀" }}
+          </button>
         </div>
         <!-- 图片预览区域 -->
         <div v-show="cropMode === 'crop'" class="crop-stage">
@@ -3404,8 +3474,25 @@
           <div class="crop-toolbar-row crop-toolbar-actions">
             <template v-if="cropMode === 'crop'">
               <button @click="closeCrop" class="zoom-btn">取消</button>
-              <button @click="crop" style="background: wheat">
-                {{ paperAutoFlow ? "下一步" : "完成" }}
+              <button
+                v-if="paperAutoFlow"
+                type="button"
+                title="保存当前截图并继续截取下一道错题"
+                @click="addPaperAutoCrop"
+              >
+                截取为错题
+              </button>
+              <button
+                @click="crop"
+                :disabled="paperAutoFlow && !paperAutoCrops.length"
+                :title="
+                  paperAutoFlow && !paperAutoCrops.length
+                    ? '请先点击「截取为错题」添加截图'
+                    : ''
+                "
+                style="background: wheat"
+              >
+                {{ paperAutoFlow ? "下一步" : "截取后完成" }}
               </button>
               <button
                 v-if="(fromPic === 10 || fromPic === 12) && !paperAutoFlow"
@@ -3413,11 +3500,21 @@
                 title="先截取当前区域，再手动擦除笔迹"
                 @click="enterEraserMode"
               >
-                擦除
+                截取后擦除
               </button>
             </template>
             <template v-else>
               <button v-if="!eraserFromCrop" @click="erCancel" class="zoom-btn">
+                取消
+              </button>
+              <button v-if="paperAutoFlow" @click="closeCrop" class="zoom-btn">
+                取消
+              </button>
+              <button
+                v-if="eraserFromCrop && !paperAutoFlow"
+                @click="closeCrop"
+                class="zoom-btn"
+              >
                 取消
               </button>
               <button
@@ -3427,7 +3524,14 @@
               >
                 重做
               </button>
-              <button @click="erDone" style="background: wheat">完成</button>
+              <button @click="erDone" style="background: wheat">
+                {{
+                  paperAutoFlow &&
+                  paperAutoCropIndex < paperAutoCrops.length - 1
+                    ? "下一步"
+                    : "完成"
+                }}
+              </button>
             </template>
           </div>
         </div>
@@ -3474,6 +3578,42 @@
           {{
             eraserFromCrop ? "在已截取题目答案上，" : ""
           }}用手指/鼠标擦除答案笔迹，颜色默认为纸色。
+        </div>
+
+        <!-- 已有错题预览 -->
+        <div
+          v-if="
+            previewPaperAutoCropIndex !== null &&
+            paperAutoCrops[previewPaperAutoCropIndex]
+          "
+          class="paper-auto-crop-preview"
+          @click.self="closePaperAutoCropPreview"
+        >
+          <div class="paper-auto-crop-preview-inner" @click.stop>
+            <div class="paper-auto-crop-preview-head">
+              已有错题 第{{ previewPaperAutoCropIndex + 1 }}张 / 共{{
+                paperAutoCrops.length
+              }}张
+            </div>
+            <img
+              :src="
+                paperAutoCrops[previewPaperAutoCropIndex].questionUrl ||
+                paperAutoCrops[previewPaperAutoCropIndex].answerUrl
+              "
+              alt="已有错题预览"
+            />
+            <div class="paper-auto-crop-preview-actions">
+              <button
+                type="button"
+                @click="deletePaperAutoCrop(previewPaperAutoCropIndex)"
+              >
+                删除
+              </button>
+              <button type="button" @click="closePaperAutoCropPreview">
+                关闭
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -3681,7 +3821,12 @@
                   type="text"
                   placeholder="多值用空格分开"
                 />
-                <div class="candidate-list" v-if="uniquePaperTags?.length">
+                <div
+                  class="candidate-list"
+                  v-if="
+                    paperTagsFor(filterForm.user, filterForm.subject).length
+                  "
+                >
                   <span
                     @click="editHave(4)"
                     class="candidate-label paper-candidate-edit"
@@ -3690,7 +3835,10 @@
                   >
                   <span
                     class="candidate-item"
-                    v-for="tag in uniquePaperTags"
+                    v-for="tag in paperTagsFor(
+                      filterForm.user,
+                      filterForm.subject
+                    )"
                     :key="`filter-paper-tags-${tag}`"
                     @click="appendPaperTag(filterForm, 'paperTags', tag)"
                   >
@@ -6039,7 +6187,13 @@
                   type="text"
                   placeholder="多值用空格分开"
                 />
-                <div class="candidate-list" v-if="uniquePaperTags?.length">
+                <div
+                  class="candidate-list"
+                  v-if="
+                    paperTagsFor(paperFilterForm.user, paperFilterForm.subject)
+                      .length
+                  "
+                >
                   <span
                     @click="editHave(4)"
                     class="candidate-label paper-candidate-edit"
@@ -6048,7 +6202,10 @@
                   >
                   <span
                     class="candidate-item"
-                    v-for="tag in uniquePaperTags"
+                    v-for="tag in paperTagsFor(
+                      paperFilterForm.user,
+                      paperFilterForm.subject
+                    )"
                     :key="`paperlist-paper-tags-${tag}`"
                     @click="appendPaperTag(paperFilterForm, 'paperTags', tag)"
                   >
@@ -6714,6 +6871,40 @@
         </div>
         <div style="text-align: right">
           <button @click="showQuestionEditorHelp = false" class="save-btn">
+            关闭
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" v-if="showPaperAutoAddHelp" style="z-index: 2500">
+      <div class="modal-content">
+        <h3>整理错题本最简步骤：</h3>
+        <div style="margin: 15px 0; line-height: 1.8">
+          <p>
+            1.
+            先在每张纸质试卷上用红色或蓝色彩笔圈出错题，使其一目了然。然后在错题边上写下分析，正确答案等。再用手机对所有试卷进行拍照。
+          </p>
+          <p>
+            2.
+            在手机浏览器中点击'选择并上传试卷'以批量上传试卷，然后点击'存为草稿'。
+          </p>
+          <p>
+            3.
+            可改用电脑浏览器继续编辑，更加清晰、方便。先点击每张试卷缩略图左上角的编辑，截取出规整的试卷，记住试卷科目，种类，并填入用户、科目、试卷标签。
+          </p>
+          <p>
+            4.
+            点击'批量添加新题'按钮，可通过切换试卷和点击'截取为错题'来依次截取各张卷子上的所有错题(作为错题答案)。在截取所有错题后，点击下一步，逐一擦除每道错题的答案部分(作为题卡题目)。在完成后将会自动生成所有错题的题卡题目和答案。当然，也可分批处理，每次只截取一张试卷上的错题，以免任务过重(中途无法存为草稿)。
+          </p>
+          <p>
+            5.
+            点击'全部保存'按钮，将这些题目和试卷添加入错题本。也可在中途点击'存为草稿'以方便之后继续编辑。
+          </p>
+          <p>这种方法免费、高效、准确。</p>
+        </div>
+        <div style="text-align: right">
+          <button @click="showPaperAutoAddHelp = false" class="save-btn">
             关闭
           </button>
         </div>
@@ -7591,9 +7782,15 @@ export default {
       paperCropQuestionUid: null,
       paperCropField: "",
       paperAutoAdd: true,
+      showPaperAutoAddHelp: false,
       paperAutoFlow: false,
-      paperAutoQuestionNo: 1,
-      paperAutoAnswerUrl: "",
+      paperAutoBaseQuestionNo: 1,
+      paperAutoCropIndex: 0,
+      paperAutoCrops: [],
+      // 正在预览的已有错题下标；null 表示未打开预览
+      previewPaperAutoCropIndex: null,
+      // 左侧已有错题悬浮条是否收起
+      paperAutoCropThumbsCollapsed: false,
       paperMetaOpen: null,
       // 从试卷列表进入编辑时存放被编辑试卷的信息；为 null 表示普通「从试卷添加题目」
       paperEditTarget: null,
@@ -7687,6 +7884,15 @@ export default {
   },
   computed: {
     ...mapState(["req", "user"]),
+    // 擦除阶段当前题号：本轮截图的序号（从 1 开始），
+    // 不包含「从试卷添加题目」页里已添加的错题
+    paperAutoCurrentQuestionNo() {
+      return this.paperAutoCropIndex + 1;
+    },
+    // 擦除阶段显示「本轮序号/本轮截图总数」
+    paperAutoQuestionNoText() {
+      return `${this.paperAutoCurrentQuestionNo}/${this.paperAutoCrops.length}`;
+    },
     allowSync() {
       return this.autoSync && !this.onOffline;
     },
@@ -8107,26 +8313,48 @@ export default {
         ...new Set([...subClassesFromMistaker, ...subClassesFromSummary]),
       ].sort((a, b) => a.localeCompare(b, "zh-CN", { numeric: true }));
     },
-    // 试卷标签候选：汇总所有错题记录上的 paperTags（空格分隔多值）后去重排序
-    uniquePaperTags() {
-      const tags = new Set();
-      (this.mistaker || []).forEach((item) => {
-        String(item.paperTags || "")
+    // 试卷标签候选索引：同时按「全部」「用户」「科目」「用户+科目」汇总，用户支持多值
+    paperTagsIndex() {
+      const index = {
+        all: new Set(),
+        byUser: new Map(),
+        bySubject: new Map(),
+        byPair: new Map(),
+      };
+      const put = (map, key, tags) => {
+        if (!key) return;
+        let set = map.get(key);
+        if (!set) {
+          set = new Set();
+          map.set(key, set);
+        }
+        tags.forEach((t) => set.add(t));
+      };
+      const add = (user, subject, rawTags) => {
+        const users = String(user || "")
           .trim()
           .split(/\s+/)
-          .filter(Boolean)
-          .forEach((t) => tags.add(t));
-      });
-      (this.paperAddForm?.originalImgUrls || []).forEach((p) => {
-        String(p.paperTags || "")
+          .filter(Boolean);
+        const subj = String(subject || "").trim();
+        const tags = String(rawTags || "")
           .trim()
           .split(/\s+/)
-          .filter(Boolean)
-          .forEach((t) => tags.add(t));
-      });
-      return [...tags].sort((a, b) =>
-        a.localeCompare(b, "zh-CN", { numeric: true })
+          .filter(Boolean);
+        if (!tags.length) return;
+        tags.forEach((t) => index.all.add(t));
+        put(index.bySubject, subj, tags);
+        users.forEach((u) => {
+          put(index.byUser, u, tags);
+          put(index.byPair, `${u}\u0000${subj}`, tags);
+        });
+      };
+      (this.mistaker || []).forEach((item) =>
+        add(item.user, item.subject, item.paperTags)
       );
+      (this.paperAddForm?.originalImgUrls || []).forEach((p) =>
+        add(p.user, p.subject, p.paperTags)
+      );
+      return index;
     },
 
     questionTypeMap() {
@@ -8351,7 +8579,7 @@ export default {
     todayDate() {
       return new Date().toLocaleDateString("sv-SE");
     },
-    // 试卷列表：按用户+科目分类，每份试卷按添加日期排序
+    // 试卷列表：按用户+科目分类，每份试卷按添加日期从新到旧排序
     groupedPapers() {
       const groups = new Map();
       // paperKey -> 已生成的 paper 对象；同一份试卷被多道题共享时合并其试卷标签
@@ -8416,7 +8644,7 @@ export default {
       const list = [...groups.values()];
       list.forEach((group) => {
         group.papers.sort((a, b) =>
-          (a.addDate || "").localeCompare(b.addDate || "")
+          (b.addDate || "").localeCompare(a.addDate || "")
         );
       });
       list.sort((a, b) =>
@@ -11438,7 +11666,12 @@ export default {
               aspectRatio: 0,
               viewMode: 0,
               dragMode: "move",
-              autoCropArea: 0.58,
+              // 仅编辑已有图片（显示「截取并退出 / 截取后擦除」）时默认截取框为 95%，其他入口保持 58%
+              autoCropArea:
+                (this.fromPic === 10 || this.fromPic === 12) &&
+                !this.paperAutoFlow
+                  ? 0.98
+                  : 0.58,
               background: false,
               responsive: true,
               restore: true,
@@ -12209,10 +12442,17 @@ export default {
         this.closeCrop();
         return;
       }
-      // 自动添加流程：答案截图 + 擦除结果生成新题
+      // 自动添加流程：写回当前截图的擦除结果；还有下一张就继续擦除，否则批量生成题目
       if (this.paperAutoFlow) {
-        this.finishPaperAutoAdd(dataUrl);
-        this.closeCrop();
+        const crop = this.paperAutoCrops[this.paperAutoCropIndex];
+        if (crop) crop.questionUrl = dataUrl;
+        if (this.paperAutoCropIndex < this.paperAutoCrops.length - 1) {
+          this.paperAutoCropIndex += 1;
+          this.startPaperAutoErase();
+        } else {
+          this.finishPaperAutoAdd();
+          this.closeCrop();
+        }
         return;
       }
       // 保存为对应项目的内容：截取流程走裁剪写回逻辑，直接进入则替换原图片
@@ -12243,9 +12483,23 @@ export default {
     },
     crop() {
       if (!this.cropper) return;
-
+      // 勾选了「将截图自动填入题卡题目和答案」时，下一步只处理左侧已有错题，
+      // 不再截取当前框选区域（当前区域需通过「截取为错题」显式存入）
+      if (this.paperAutoFlow) {
+        this.proceedPaperAutoErase();
+        return;
+      }
       this.cropper.crop();
       this.getCroppedImage();
+    },
+    // 从已有错题队列的第一张开始擦除
+    proceedPaperAutoErase() {
+      if (!this.paperAutoCrops.length) {
+        alert("请先点击「截取为错题」添加至少一张截图。");
+        return;
+      }
+      this.paperAutoCropIndex = 0;
+      this.startPaperAutoErase();
     },
     getCroppedImage() {
       if (!this.cropper) return;
@@ -12258,14 +12512,7 @@ export default {
       if (!canvas) return;
       const dataUrl = canvas.toDataURL("image/webp", quality);
       if (this.paperAutoFlow) {
-        // 自动添加流程：答案截图先存下，再进入擦除得到题卡题目
-        this.paperAutoAnswerUrl = dataUrl;
-        this.destroyCropper();
-        this.eraserFromCrop = true;
-        this.cropMode = "erase";
-        this.$nextTick(() => {
-          this.initEraserCanvas(dataUrl);
-        });
+        this.proceedPaperAutoErase();
         return;
       }
       this.applyCroppedImage(dataUrl);
@@ -13999,11 +14246,12 @@ export default {
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     },
-    // 自动添加：先截取答案，再擦除得到题卡题目，完成后生成新题
+    // 自动添加：连续截取多张答案截图，再逐张擦除得到题卡题目，最后统一生成多道题
     startPaperAutoAdd() {
       this.paperAutoFlow = true;
-      this.paperAutoQuestionNo = this.paperAddForm.questions.length + 1;
-      this.paperAutoAnswerUrl = "";
+      this.paperAutoBaseQuestionNo = this.paperAddForm.questions.length + 1;
+      this.paperAutoCropIndex = 0;
+      this.paperAutoCrops = [];
       this.paperCropQuestionUid = null;
       this.paperCropField = "";
       const questions = this.paperAddForm.questions;
@@ -14018,23 +14266,83 @@ export default {
       }
       this.selectPaperCropPage(pageIndex);
     },
-    finishPaperAutoAdd(questionImgUrl) {
-      const question = this.createPaperQuestion();
+    // 把当前裁剪框存为一张答案截图，再重置裁剪框继续框下一道题
+    addPaperAutoCrop() {
+      if (!this.paperAutoFlow || this.cropMode !== "crop" || !this.cropper)
+        return;
+      const dataUrl = this.getCurrentCropDataUrl();
+      if (!dataUrl || dataUrl === this.imgSrc) return;
+      this.paperAutoCrops.push({
+        answerUrl: dataUrl,
+        cropPaperIndex: this.tempIndex,
+        questionUrl: "",
+      });
+      // 重置裁剪框，保留同一张试卷图片和当前页码
+      this.cropper.reset();
+      if (document.activeElement && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
+    },
+    // 查看已有错题（左侧缩略图入口）
+    previewPaperAutoCrop(index) {
+      if (!this.paperAutoCrops[index]) return;
+      this.previewPaperAutoCropIndex = index;
+    },
+    closePaperAutoCropPreview() {
+      this.previewPaperAutoCropIndex = null;
+    },
+    // 收起/展开左侧已有错题悬浮条
+    togglePaperAutoCropThumbs() {
+      this.paperAutoCropThumbsCollapsed = !this.paperAutoCropThumbsCollapsed;
+    },
+    // 删除一张已有错题；若在擦除阶段删除，顺带修正当前处理下标
+    deletePaperAutoCrop(index) {
+      if (index < 0 || index >= this.paperAutoCrops.length) return;
+      this.paperAutoCrops.splice(index, 1);
+      this.previewPaperAutoCropIndex = null;
+      if (this.paperAutoCropIndex > index) {
+        this.paperAutoCropIndex -= 1;
+      } else if (this.paperAutoCropIndex >= this.paperAutoCrops.length) {
+        this.paperAutoCropIndex = Math.max(0, this.paperAutoCrops.length - 1);
+      }
+    },
+    // 进入队列中某一张截图的擦除步骤
+    startPaperAutoErase() {
+      const crop = this.paperAutoCrops[this.paperAutoCropIndex];
+      if (!crop) {
+        this.closeCrop();
+        return;
+      }
+      this.destroyCropper();
+      this.eraserFromCrop = true;
+      this.cropMode = "erase";
+      this.$nextTick(() => {
+        this.initEraserCanvas(crop.answerUrl);
+      });
+    },
+    // 队列全部擦除完成后统一生成题目：每张截图用它自己来源的试卷页
+    finishPaperAutoAdd() {
       const imageHtml = (url) =>
         `<p><img src="${url}" alt="试卷截图" style="max-width:100%;height:auto;" /></p>`;
-      question.answer = imageHtml(this.paperAutoAnswerUrl);
-      question.question = imageHtml(questionImgUrl);
-      this.$set(question.sections, "questionCard", true);
-      this.$set(question.sections, "answerAnalysis", true);
-      const sourcePaper = this.paperAddForm.originalImgUrls[this.tempIndex];
-      if (sourcePaper) {
-        question.sourcePapers = [sourcePaper.id];
-        question.lastCropPaperIndex = this.tempIndex;
-      }
-      this.paperAddForm.questions.push(question);
+      const questions = this.paperAutoCrops.map((crop) => {
+        const question = this.createPaperQuestion();
+        question.answer = imageHtml(crop.answerUrl);
+        question.question = imageHtml(crop.questionUrl);
+        this.$set(question.sections, "questionCard", true);
+        this.$set(question.sections, "answerAnalysis", true);
+        const sourcePaper =
+          this.paperAddForm.originalImgUrls[crop.cropPaperIndex];
+        if (sourcePaper) {
+          question.sourcePapers = [sourcePaper.id];
+          question.lastCropPaperIndex = crop.cropPaperIndex;
+        }
+        return question;
+      });
+      if (!questions.length) return;
+      this.paperAddForm.questions.push(...questions);
       this.$nextTick(() => {
         document
-          .getElementById(`paper-question-${question.uid}`)
+          .getElementById(`paper-question-${questions[0].uid}`)
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     },
@@ -14375,10 +14683,7 @@ export default {
         alert("请先添加试卷图片！");
         return;
       }
-      if (!this.paperAddForm.questions.length && !isPaperEdit) {
-        alert("请先点击“添加新题”添加至少一道题目！");
-        return;
-      }
+      // 允许只有试卷没有题目：无需强制添加题目
 
       // 过滤掉题卡题目、答案、解析、音频和来源截图全为空的题目
       const questionsWithContent = this.paperAddForm.questions.filter(
@@ -14394,10 +14699,7 @@ export default {
           "某些题的题卡题目、答案、解析都为空，是否忽略保存这些题目。"
         );
         if (!ignoreEmpty) return;
-        if (!questionsWithContent.length) {
-          alert("没有可保存的题目，请继续编辑。");
-          return;
-        }
+        // 忽略空题后可能只剩试卷没有题目，仍允许保存
       }
 
       const allPapers = this.paperAddForm.originalImgUrls;
@@ -14415,13 +14717,8 @@ export default {
             p.user.trim() === uniformUser && p.subject.trim() === uniformSubject
         );
 
-      this.paperAddSaving = true;
-      // 普通添加：全部保存时清除草稿；编辑模式不动草稿，避免误清用户的添加草稿
-      if (!isPaperEdit) {
-        this.removePaperAddDraft();
-        this.clearLegacyPaperAddDraft();
-      }
       try {
+        this.paperAddSaving = true;
         // 试卷 id -> 全局序号（用于 originalText 中的 alt 标注）
         const paperPos = new Map(allPapers.map((p, i) => [p.id, i + 1]));
         const buildOriginalText = (papers) =>
@@ -14571,6 +14868,19 @@ export default {
         const standaloneCount = standalonePapers.length;
         const questionItemCount = newItems.length - standaloneCount;
 
+        // 保存前先确认（只有试卷没有题目时同样确认）；取消则留在当前页面
+        if (!isPaperEdit) {
+          const ok = confirm(
+            `是否将${allPapers.length}张试卷和${questionItemCount}道题目存入错题本？` +
+              (standaloneCount
+                ? `其中${standaloneCount}张试卷未关联题目，可在“试卷列表”中查看。`
+                : "")
+          );
+          if (!ok) return;
+          this.removePaperAddDraft();
+          this.clearLegacyPaperAddDraft();
+        }
+
         // 记住第一张试卷的用户/科目，作为下次上传新试卷的默认值
         const firstPaper = this.paperAddForm.originalImgUrls[0];
         this.tempUser = firstPaper?.user?.trim() || "";
@@ -14603,12 +14913,10 @@ export default {
             questions: [],
           };
           this.switchView("home");
-          alert(
-            `成功保存 ${questionItemCount} 道题目！` +
-              (standaloneCount
-                ? `\n另有 ${standaloneCount} 张未关联题目的试卷已保存，可在“试卷列表”中查看。`
-                : "")
-          );
+          this.msg = "全部保存成功";
+          setTimeout(() => {
+            this.msg = "";
+          }, 2000);
         }
       } catch (error) {
         console.error("从试卷保存题目失败：", error);
@@ -14918,6 +15226,32 @@ export default {
       });
       return [...set].join(" ");
     },
+    // 已有试卷标签：用户为空则不限用户，科目为空则不限科目，都为空则显示全部
+    paperTagsFor(user, subject) {
+      const users = String(user || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      const subj = String(subject || "").trim();
+      const index = this.paperTagsIndex;
+      let sets;
+      if (!users.length && !subj) {
+        sets = [index.all];
+      } else if (!users.length) {
+        sets = [index.bySubject.get(subj)];
+      } else if (!subj) {
+        sets = users.map((u) => index.byUser.get(u));
+      } else {
+        sets = users.map((u) => index.byPair.get(`${u}\u0000${subj}`));
+      }
+      const tags = new Set();
+      sets.forEach((set) => {
+        if (set) set.forEach((t) => tags.add(t));
+      });
+      return [...tags].sort((a, b) =>
+        a.localeCompare(b, "zh-CN", { numeric: true })
+      );
+    },
     // 试卷列表筛选：单值字段（用户/科目）点选候选时直接赋值
     setPaperFilter(field, value) {
       this.$set(this.paperFilterForm, field, value);
@@ -14952,8 +15286,11 @@ export default {
       this.eraserStrokeCount = 0;
       this.eraserMoveMode = false;
       this.paperAutoFlow = false;
-      this.paperAutoQuestionNo = 1;
-      this.paperAutoAnswerUrl = "";
+      this.paperAutoBaseQuestionNo = 1;
+      this.paperAutoCropIndex = 0;
+      this.paperAutoCrops = [];
+      this.previewPaperAutoCropIndex = null;
+      this.paperAutoCropThumbsCollapsed = false;
       this.imgSrc = "";
       this.paperCropQuestionUid = null;
       this.paperCropField = "";
@@ -16542,12 +16879,253 @@ export default {
   user-select: none;
 }
 
+.paper-auto-add-help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid #888;
+  border-radius: 50%;
+  background: #fff;
+  color: #666;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.paper-auto-add-help-btn:hover {
+  border-color: #409eff;
+  background: #409eff;
+  color: #fff;
+}
+
 .paper-auto-crop-title {
   padding: 10px 12px 0;
   color: wheat;
   font-size: 15px;
   font-weight: 600;
   text-align: center;
+}
+
+/* 自动添加截图流程：左侧已有错题缩略图（可整体向左收起） */
+.paper-auto-crop-thumbs-wrap {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  bottom: 96px;
+  z-index: 3010;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.paper-auto-crop-thumbs {
+  flex: 0 0 auto;
+  width: 108px;
+  height: 100%;
+  margin-left: 8px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid rgba(245, 222, 179, 0.55);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.65);
+  pointer-events: auto;
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.paper-auto-crop-thumbs-wrap.is-collapsed .paper-auto-crop-thumbs {
+  transform: translateX(-124px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.paper-auto-crop-thumbs-toggle {
+  position: absolute;
+  left: 116px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid rgba(245, 222, 179, 0.55);
+  border-left: none;
+  border-radius: 0 4px 4px 0;
+  background: rgba(0, 0, 0, 0.65);
+  color: wheat;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: left 0.2s ease;
+}
+
+.paper-auto-crop-thumbs-wrap.is-collapsed .paper-auto-crop-thumbs-toggle {
+  left: 0;
+  border-left: 1px solid rgba(245, 222, 179, 0.55);
+  border-right: none;
+  border-radius: 0 4px 4px 0;
+}
+
+.paper-auto-crop-thumbs-title {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+  color: wheat;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.paper-auto-crop-thumbs-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.paper-auto-crop-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  height: 88px;
+  padding: 0;
+  border: 1px solid rgba(245, 222, 179, 0.6);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #222;
+  cursor: pointer;
+}
+
+.paper-auto-crop-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.paper-auto-crop-thumb span {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.72);
+  color: wheat;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* 已有错题预览 */
+.paper-auto-crop-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 3040;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.88);
+}
+
+.paper-auto-crop-preview-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.paper-auto-crop-preview-head {
+  flex: 0 0 auto;
+  color: wheat;
+  font-size: 14px;
+  text-align: center;
+}
+
+.paper-auto-crop-preview-inner img {
+  max-width: 100%;
+  max-height: calc(100vh - 160px);
+  object-fit: contain;
+  background: #fff;
+}
+
+.paper-auto-crop-preview-actions {
+  display: flex;
+  gap: 48px;
+  flex: 0 0 auto;
+}
+
+.paper-auto-crop-preview-actions button {
+  min-width: 96px;
+  padding: 8px 16px;
+  border: 1px solid wheat;
+  border-radius: 4px;
+  background: transparent;
+  color: wheat;
+  cursor: pointer;
+}
+
+.paper-auto-crop-preview-actions button:first-child {
+  border-color: #e57373;
+  color: #ffcdd2;
+}
+
+@media (max-width: 600px) {
+  .paper-auto-crop-thumbs-wrap {
+    bottom: 120px;
+  }
+
+  .paper-auto-crop-thumbs {
+    width: 76px;
+  }
+
+  .paper-auto-crop-thumbs-wrap.is-collapsed .paper-auto-crop-thumbs {
+    transform: translateX(-92px);
+  }
+
+  .paper-auto-crop-thumbs-toggle {
+    left: 84px;
+  }
+
+  .paper-auto-crop-thumbs-title {
+    font-size: 11px;
+  }
+
+  .paper-auto-crop-thumb {
+    height: 64px;
+  }
+
+  .paper-auto-crop-preview {
+    padding: 12px;
+  }
+
+  .paper-auto-crop-preview-head {
+    font-size: 12px;
+  }
+
+  .paper-auto-crop-preview-inner img {
+    max-height: calc(100vh - 180px);
+  }
+
+  .paper-auto-crop-preview-actions {
+    gap: 32px;
+  }
+
+  .paper-auto-crop-preview-actions button {
+    min-width: 80px;
+    padding: 8px 12px;
+  }
 }
 
 .paper-basic-section {
@@ -16688,6 +17266,13 @@ export default {
   flex: 1 1 auto;
   min-width: 96px;
   padding: 10px 16px;
+}
+
+.crop-toolbar-actions button:disabled {
+  background: #888 !important;
+  color: #ddd;
+  cursor: not-allowed;
+  opacity: 0.7;
 }
 
 .eraser-toolbar-row {

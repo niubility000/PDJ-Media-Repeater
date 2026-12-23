@@ -46,19 +46,6 @@
           }"
         >
         </span>
-        <button
-          v-if="!isSingle"
-          class="action"
-          @click="toggleLoopRange"
-          @dblclick.prevent
-          :title="rangeLoopActive ? '关闭循环播放' : '设置循环播放'"
-        >
-          <i
-            :style="{ color: mediaLoop ? '#ff9800' : 'grey' }"
-            class="material-icons"
-            >loop</i
-          >
-        </button>
         <span
           @click="switchShowList()"
           :style="{
@@ -94,10 +81,7 @@
         <button
           v-if="isSingle"
           :disabled="
-            loading ||
-            favList.length == 0 ||
-            isSetting ||
-            showRevision
+            loading || favList.length == 0 || isSetting || showRevision
           "
           class="action"
           @click="playFavList"
@@ -158,6 +142,20 @@
           :title="$t('repeater.switchsubtitleLanguages')"
         >
           <i :style="subSwitch" class="material-icons">closed_caption</i>
+        </button>
+        <!-- 普通播放模式下用“设置循环播放”取代“播放收藏列表”，放在切换字幕按钮之后 -->
+        <button
+          v-if="!isSingle"
+          class="action"
+          @click="toggleLoopRange"
+          @dblclick.prevent
+          :title="rangeLoopActive ? '关闭循环播放' : '设置循环播放'"
+        >
+          <i
+            :style="{ color: mediaLoop ? '#ff9800' : 'blue' }"
+            class="material-icons"
+            >cyclone</i
+          >
         </button>
 
         <button
@@ -507,7 +505,10 @@
               </p>
             </div>
             <div class="popUp-footer loop-range-footer">
-              <button class="popUp-default-button loop-range-cancel" @click="cancelLoopRange">
+              <button
+                class="popUp-default-button loop-range-cancel"
+                @click="cancelLoopRange"
+              >
                 取消
               </button>
               <button class="popUp-default-button" @click="confirmLoopRange">
@@ -12681,7 +12682,9 @@ export default {
           "loopRangeSettingsByMedia",
           JSON.stringify(all)
         );
-      } catch (e) {}
+      } catch (e) {
+        // 本地存储不可用（隐私模式/配额已满）时忽略，不影响循环播放
+      }
     },
 
     // ===== 区间循环播放（普通播放模式：第一句~第二句，循环 z 次）=====
@@ -12768,9 +12771,12 @@ export default {
         if (this.rangeLoopMode === "full") {
           media.currentTime = 0;
         } else {
-          media.currentTime = this.srtSubtitles[this.loopRangeStart - 1].startTime;
+          media.currentTime =
+            this.srtSubtitles[this.loopRangeStart - 1].startTime;
         }
-      } catch (e) {}
+      } catch (e) {
+        // 媒体尚未就绪、无法设置 currentTime 时忽略
+      }
 
       // 完整循环：用 ended 事件精确判断“播到尾”，到结尾回到开头重播
       if (this.rangeLoopMode === "full") {
@@ -12783,7 +12789,9 @@ export default {
           }
           try {
             media.currentTime = 0;
-          } catch (e) {}
+          } catch (e) {
+            // 媒体已卸载、无法回到开头时忽略
+          }
           const p = media.play();
           if (p && p.catch) p.catch(() => {});
         };
@@ -12808,7 +12816,9 @@ export default {
       if (media) {
         try {
           media.pause();
-        } catch (e) {}
+        } catch (e) {
+          // 媒体已卸载、无法暂停时忽略
+        }
       }
     },
 
@@ -12857,10 +12867,11 @@ export default {
       }
 
       // 模式B：逐句跳转，播完第 n 句立即跳到第 n+1 句起始时间，跳过无字幕段
+      // 若上一句结束与下一句开始相差不超过 2 秒，则不 seek，连续播放这段间隔
       let cur = this.rangeLoopCurSentence;
       if (cur < x || cur > y) cur = x;
-      const curEnd = Math.min(this.srtSubtitles[cur - 1].endTime, dur);
-      if (currentTime >= curEnd) {
+      let curEnd = Math.min(this.srtSubtitles[cur - 1].endTime, dur);
+      while (currentTime >= curEnd) {
         if (cur >= y) {
           this.rangeLoopRound++;
           if (this.rangeLoopRound >= z) {
@@ -12868,11 +12879,20 @@ export default {
             return;
           }
           cur = x;
-        } else {
-          cur++;
+          this.rangeLoopCurSentence = cur;
+          media.currentTime = this.srtSubtitles[cur - 1].startTime;
+          return;
         }
+        const gap =
+          this.srtSubtitles[cur].startTime - this.srtSubtitles[cur - 1].endTime;
+        cur++;
         this.rangeLoopCurSentence = cur;
-        media.currentTime = this.srtSubtitles[cur - 1].startTime;
+        if (gap > 2) {
+          media.currentTime = this.srtSubtitles[cur - 1].startTime;
+          return;
+        }
+        // 间隔很短（或重叠）：不跳转，继续播放，下一轮 timeupdate 再判断新的一句
+        curEnd = Math.min(this.srtSubtitles[cur - 1].endTime, dur);
       }
     },
 
